@@ -1,5 +1,5 @@
 import { parseArtifact, serializeArtifact, toCompactArtifact } from './serialization';
-import type { PagesState, WireframePage } from './pages';
+import { flattenPagesState, type PagesState, type WireframePage } from './pages';
 import type { Artifact } from './types';
 
 const STORAGE_KEY = 'wireframe.artifact.v1';
@@ -37,11 +37,11 @@ export function parsePagesState(json: string): PagesState | null {
       return match ? Math.max(highest, Number(match[1])) : highest;
     }, 0);
     const storedNextPage = Number(input.nextPage);
-    return {
+    return flattenPagesState({
       pages,
       activePageId,
       nextPage: Math.max(Number.isFinite(storedNextPage) ? storedNextPage : 1, highestPageNumber + 1)
-    };
+    });
   } catch {
     return null;
   }

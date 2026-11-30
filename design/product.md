@@ -173,7 +173,7 @@ Design canvas tokens:
 ### Template rules
 
 - One outer artboard per artifact in the MVP.
-- The design canvas may contain multiple fixed-size screen frame objects; these are flow containers, not separate page documents.
+- The design canvas may contain multiple fixed-size screen frame objects; these are flow containers inside one infinite board, not separate page documents.
 - Template choice happens at creation time.
 - Template regions are ordinary semantic objects after creation.
 - The canvas outside the artboard is neutral gray.

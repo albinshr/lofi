@@ -28,7 +28,7 @@ import {
   type ResizeCorner,
   type Tool
 } from './interaction';
-import { activePage, addPage, createPagesState, removePage, replaceActiveArtifact, type PagesState } from './pages';
+import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
 import { loadLocalPages, saveLocalPages } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
@@ -677,29 +677,7 @@ export default function App() {
     const result = addScreen(artifactRef.current, kind, { x: camera.x, y: camera.y });
     commitScene(result.artifact);
     setSelection([result.id]);
-  }
-
-  function newPage(): void {
-    cancelActiveStroke();
-    setSelection([]);
-    setPagesState((current) => addPage(current));
-  }
-
-  function deleteCurrentPage(): void {
-    if (pagesState.pages.length <= 1) return;
-    const page = activePage(pagesState);
-    if (!window.confirm(`Delete ${page.artifact.title || 'this page'}?`)) return;
-    cancelActiveStroke();
-    setSelection([]);
-    cameraByPage.current.delete(page.id);
-    setPagesState((current) => removePage(current, page.id));
-  }
-
-  function changePage(id: string): void {
-    if (id === pagesState.activePageId || !pagesState.pages.some((page) => page.id === id)) return;
-    cancelActiveStroke();
-    setSelection([]);
-    setPagesState((current) => ({ ...current, activePageId: id }));
+    applyCamera(fitCameraToArtifact(result.artifact, viewportSizeRef.current));
   }
 
   return (
@@ -741,20 +719,6 @@ export default function App() {
         <button type="button" className="icon-button" aria-label="Add desktop screen" title="Add desktop screen" onClick={() => insertScreen('desktop')}>
           <ScreenIcon kind="desktop" />
         </button>
-        <span className="toolbar-divider" />
-        <button type="button" className="icon-button" aria-label="New page" title="New page" onClick={newPage}>
-          <PlusIcon />
-        </button>
-        <button type="button" className="icon-button" aria-label="Delete page" title="Delete page" onClick={deleteCurrentPage} disabled={pagesState.pages.length <= 1}>
-          <TrashIcon />
-        </button>
-        {pagesState.pages.length > 1 ? (
-          <select className="page-select" aria-label="Page" value={pagesState.activePageId} onChange={(event) => changePage(event.target.value)}>
-            {pagesState.pages.map((page, index) => (
-              <option key={page.id} value={page.id}>{page.artifact.title || `Page ${index + 1}`}</option>
-            ))}
-          </select>
-        ) : null}
       </header>
 
       <main
@@ -868,13 +832,7 @@ function ScreenIcon({ kind }: { kind: ScreenKind }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1" /><path d="M9 20 L15 20" /><path d="M12 16 L12 20" /></svg>;
 }
 
-function TrashIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7 L20 7" /><path d="M9 7 L9 4 L15 4 L15 7" /><path d="M7 7 L8 20 L16 20 L17 7" /><path d="M10 11 L10 17" /><path d="M14 11 L14 17" /></svg>;
-}
 
-function PlusIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 L12 19" /><path d="M5 12 L19 12" /></svg>;
-}
 
 function preserveIdCounters(snapshot: Artifact, current: Artifact): Artifact {
   const restored = cloneArtifact(snapshot);

@@ -116,12 +116,6 @@ button.active {
   background: var(--wf-color-chrome-border);
 }
 
-.page-select {
-  width: 86px;
-  height: 30px;
-  border-color: var(--wf-color-chrome-border);
-  background: var(--wf-color-paper);
-}
 
 .canvas-viewport {
   position: relative;

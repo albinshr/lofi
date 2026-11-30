@@ -58,12 +58,11 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 
 The default board is unbounded. There is no fixed artboard edge. Mobile and desktop frames are movable placeholder windows inside the board, not limits on where drawing can happen.
 
-### Pages and screen frames
+### Single board and screen frames
 
-- The page-plus control creates a blank independent board.
-- The page-trash control deletes the current page after confirmation; the final remaining page cannot be deleted.
+- The artifact is one infinite board. There are no page creation, deletion, or switching controls.
 - Mobile and desktop controls insert fixed-size placeholder frames near the current viewport center.
-- Screen frames are content containers inside a board. They are not separate pages.
+- Screen frames are content containers inside the board, not pages.
 
 ### Navigation
 

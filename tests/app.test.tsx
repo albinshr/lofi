@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import App from '../src/App';
 
 describe('minimal app shell', () => {
-  it('exposes drawing, autosnap, screen, and page controls', () => {
+  it('exposes drawing, autosnap, and screen controls without page chrome', () => {
     vi.stubGlobal('localStorage', {
       getItem: () => null,
       setItem: () => undefined,
@@ -17,11 +17,11 @@ describe('minimal app shell', () => {
     expect(markup).toContain('aria-label="Select (V)"');
     expect(markup).toContain('aria-label="Draw (D)"');
     expect(markup).toContain('aria-label="Erase (E)"');
-    expect(markup).toContain('aria-label="New page"');
     expect(markup).toContain('Toggle autosnap');
     expect(markup).toContain('Add mobile screen');
     expect(markup).toContain('Add desktop screen');
-    expect(markup).toContain('Delete page');
+    expect(markup).not.toContain('New page');
+    expect(markup).not.toContain('Delete page');
     expect(markup).toContain('Text (T)');
     expect(markup).not.toContain('Refine');
     expect(markup).not.toContain('Send');
