@@ -227,10 +227,12 @@ export default function App() {
         applyCamera(fitCameraToArtifact(copy.artifact, viewportSizeRef.current));
         return;
       }
-      if (key === 'v') setTool('select');
-      if (key === 'd' || key === 's') setTool('draw');
-      if (key === 'e') setTool('erase');
-      if (key === 't') setTool('text');
+      if (!mod && !event.altKey && !event.isComposing) {
+        const entry = tools.find(({ shortcut }) => shortcut.toLowerCase() === key);
+        if (entry) setTool(entry.id);
+        else if (key === 's') setTool('draw'); // Existing sketch alias.
+        else if (key === 'a' && !event.repeat) toggleAutosnap();
+      }
       if (key === 'delete' || key === 'backspace') deleteSelection();
       if (key === 'escape') handleEscape();
       if (event.key.startsWith('Arrow')) nudgeSelection(event.key, event.shiftKey ? 8 : 1, event);
@@ -682,6 +684,12 @@ export default function App() {
     setSelection([]);
   }
 
+  function toggleAutosnap(): void {
+    const next = !autosnap;
+    setAutosnap(next);
+    localStorage.setItem('wireframe.autosnap', next ? 'on' : 'off');
+  }
+
   function insertScreen(kind: ScreenKind): void {
     const camera = cameraRef.current;
     const result = addScreen(artifactRef.current, kind, { x: camera.x, y: camera.y });
@@ -700,6 +708,7 @@ export default function App() {
               type="button"
               className={`tool-button ${tool === entry.id ? 'active' : ''}`}
               aria-pressed={tool === entry.id}
+              aria-keyshortcuts={entry.shortcut}
               onClick={() => setTool(entry.id)}
               aria-label={`${entry.label} (${entry.shortcut})`}
               title={`${entry.label} (${entry.shortcut})`}
@@ -713,12 +722,9 @@ export default function App() {
           className={`icon-button ${autosnap ? 'active' : ''}`}
           aria-label="Toggle autosnap"
           aria-pressed={autosnap}
-          title={autosnap ? 'Autosnap on' : 'Autosnap off'}
-          onClick={() => setAutosnap((value) => {
-            const next = !value;
-            localStorage.setItem('wireframe.autosnap', next ? 'on' : 'off');
-            return next;
-          })}
+          aria-keyshortcuts="A"
+          title={`Autosnap ${autosnap ? 'on' : 'off'} (A)`}
+          onClick={toggleAutosnap}
         >
           <SnapIcon />
         </button>

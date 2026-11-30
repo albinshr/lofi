@@ -33,6 +33,20 @@
   check(scene().rev === rev + 1, `undo: rev ${rev} → ${scene().rev}; expected ${rev + 1}`);
   await press('z', { ctrlKey: true, shiftKey: true });
   check(scene().rev === rev + 2, `redo: rev ${scene().rev}; expected ${rev + 2}`);
+  for (const [key, label] of [['v', 'Select'], ['d', 'Draw'], ['e', 'Erase'], ['t', 'Text']]) {
+    await press(key);
+    check(document.querySelector(`[aria-label="${label} (${key.toUpperCase()})"]`).ariaPressed === 'true', `${key} should select ${label}`);
+  }
+  const snap = document.querySelector('[aria-label="Toggle autosnap"]');
+  const wasOn = snap.ariaPressed === 'true';
+  await press('a');
+  check(snap.ariaPressed === String(!wasOn), 'A should toggle autosnap');
+  check(localStorage.getItem('wireframe.autosnap') === (wasOn ? 'off' : 'on'), 'snap preference should persist');
+  await press('a', { repeat: true });
+  await press('a', { ctrlKey: true });
+  check(snap.ariaPressed === String(!wasOn), 'repeat and Ctrl+A must not toggle autosnap');
+  await press('a');
+  check(snap.ariaPressed === String(wasOn), 'second A should restore autosnap');
   if (failures.length) throw new Error(failures.join('; '));
   return 'keyboard regression checks passed';
 })()

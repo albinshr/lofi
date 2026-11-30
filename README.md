@@ -40,6 +40,8 @@ npm run typecheck
 npm run build
 ```
 
+On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. These shortcuts do not run while editing text.
+
 ## Portable build
 
 `npm run build` creates `dist/wireframe-standalone.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness.
