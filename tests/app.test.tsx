@@ -24,7 +24,13 @@ describe('minimal app shell', () => {
     expect(markup).not.toContain('New page');
     expect(markup).not.toContain('Delete page');
     expect(markup).toContain('Text (T)');
-    expect(markup).not.toContain('Refine');
-    expect(markup).not.toContain('Send');
+    expect(markup).toContain('Project prompt');
+    expect(markup).toContain('Generate artifact');
+    expect(markup).toContain('Send');
+    expect(markup).toContain('Refine');
+    expect(markup).toContain('Previous version');
+    expect(markup).toContain('Next version');
+    expect(markup).toContain('Approve');
+    expect(markup).toContain('Build handoff');
   });
 });

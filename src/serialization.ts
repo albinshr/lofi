@@ -4,9 +4,18 @@ import type { Artifact, Point, SceneEdge, SceneNode } from './types';
 
 export type ProjectionMode = 'summary' | 'diff' | 'selection' | 'viewport' | 'full';
 
-type CompactNode = Record<string, unknown> & { id: string; primitive: string };
-type CompactEdge = Record<string, unknown> & { id: string; kind: string };
+export type CompactNode = Record<string, unknown> & { id: string; primitive: string };
+export type CompactEdge = Record<string, unknown> & { id: string; kind: string };
 export type CompactArtifact = Record<string, unknown> & { id: string; nodes: CompactNode[]; edges: CompactEdge[] };
+
+export interface SceneDiff {
+  sinceRev: number;
+  rev: number;
+  upsertNodes: CompactNode[];
+  upsertEdges: CompactEdge[];
+  deleteNodes: string[];
+  deleteEdges: string[];
+}
 
 export function toCompactArtifact(artifact: Artifact): CompactArtifact {
   const compact: CompactArtifact = {
@@ -190,7 +199,7 @@ export function summaryMarkdown(artifact: Artifact): string {
   return lines.join('\n');
 }
 
-export function diffArtifacts(base: Artifact, current: Artifact) {
+export function diffArtifacts(base: Artifact, current: Artifact): SceneDiff {
   const baseNodes = new Map(base.nodes.map((node) => [node.id, node]));
   const currentNodes = new Map(current.nodes.map((node) => [node.id, node]));
   const baseEdges = new Map(base.edges.map((edge) => [edge.id, edge]));
@@ -205,6 +214,34 @@ export function diffArtifacts(base: Artifact, current: Artifact) {
     deleteNodes: [...baseNodes.keys()].filter((id) => !currentNodes.has(id)),
     deleteEdges: [...baseEdges.keys()].filter((id) => !currentEdges.has(id))
   };
+}
+
+export function applySceneDiff(base: Artifact, diff: SceneDiff): Artifact {
+  if (diff.sinceRev !== base.rev) throw new Error(`stale diff: sinceRev ${diff.sinceRev}, scene rev ${base.rev}`);
+  const next = structuredClone(base);
+  const upsertNodes = new Map(diff.upsertNodes.map((node) => [node.id, parseNode(node)]));
+  const upsertEdges = new Map(diff.upsertEdges.map((edge) => [edge.id, parseEdge(edge)]));
+  const deleteNodes = new Set(diff.deleteNodes);
+  const deleteEdges = new Set(diff.deleteEdges);
+
+  next.nodes = base.nodes
+    .filter((node) => !deleteNodes.has(node.id))
+    .map((node) => upsertNodes.get(node.id) ?? structuredClone(node));
+  for (const [id, node] of upsertNodes) {
+    if (!base.nodes.some((entry) => entry.id === id)) next.nodes.push(node);
+  }
+
+  next.edges = base.edges
+    .filter((edge) => !deleteEdges.has(edge.id))
+    .map((edge) => upsertEdges.get(edge.id) ?? structuredClone(edge));
+  for (const [id, edge] of upsertEdges) {
+    if (!base.edges.some((entry) => entry.id === id)) next.edges.push(edge);
+  }
+
+  next.rev = diff.rev;
+  next.metadata.nextNode = Math.max(Number(next.metadata.nextNode ?? 1), nextCounter(next.nodes.map((node) => node.id), 'n'));
+  next.metadata.nextEdge = Math.max(Number(next.metadata.nextEdge ?? 1), nextCounter(next.edges.map((edge) => edge.id), 'e'));
+  return next;
 }
 
 function diffProjection(artifact: Artifact, base?: Artifact) {

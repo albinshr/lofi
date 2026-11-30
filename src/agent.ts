@@ -1,3 +1,4 @@
+import { inferAiEdgeRole, inferAiNodeRole } from './ai';
 import { cloneArtifact } from './scene';
 import { syncScreenParents } from './screens';
 import { distanceToBounds } from './geometry';
@@ -48,6 +49,7 @@ export function buildMockRefinement(artifact: Artifact): RefinementPreview {
     if (!changes.includes(reason)) changes.push(reason);
   };
   const proposedPositions = new Map<string, Point>();
+  const proposedRoles = new Map<string, string>();
 
   for (const node of artifact.nodes) {
     if (node.source === 'template' || isScreenNode(node)) continue;
@@ -66,6 +68,7 @@ export function buildMockRefinement(artifact: Artifact): RefinementPreview {
     const inferred = inferRole(node);
     if (inferred && inferred.role !== node.role) {
       ops.push({ op: 'set', id: node.id, field: 'role', value: inferred.role });
+      proposedRoles.set(node.id, inferred.role);
       targets.add(node.id);
       changes.push(`inferred ${node.id} as ${inferred.role}`);
       if (inferred.confidence < 0.8) uncertainty.push(`${node.id}: role ${inferred.role} is uncertain (${inferred.confidence})`);
@@ -90,6 +93,16 @@ export function buildMockRefinement(artifact: Artifact): RefinementPreview {
       } else {
         uncertainty.push(`${edge.id}: endpoint connection remains ambiguous`);
       }
+    }
+
+    const sourceRole = fromId ? proposedRoles.get(fromId) ?? artifact.nodes.find((node) => node.id === fromId)?.role : undefined;
+    const targetRole = toId ? proposedRoles.get(toId) ?? artifact.nodes.find((node) => node.id === toId)?.role : undefined;
+    const inferredEdge = inferAiEdgeRole(edge.label, sourceRole, targetRole);
+    if (inferredEdge && inferredEdge.role !== edge.role) {
+      ops.push({ op: 'set', id: edge.id, field: 'role', value: inferredEdge.role });
+      targets.add(edge.id);
+      changes.push(`inferred ${edge.id} as ${inferredEdge.role}`);
+      if (inferredEdge.confidence < 0.8) uncertainty.push(`${edge.id}: role ${inferredEdge.role} is uncertain (${inferredEdge.confidence})`);
     }
   }
 
@@ -173,6 +186,10 @@ function horizontallyRelated(a: SceneNode, b: SceneNode, positions: Map<string, 
 
 function inferRole(node: SceneNode): { role: string; confidence: number } | undefined {
   const label = node.label.trim().toLowerCase();
+  if (node.primitive !== 'text') {
+    const aiRole = inferAiNodeRole(node.label);
+    if (aiRole) return aiRole;
+  }
   if (node.primitive === 'ellipse' && /%$/.test(label)) return { role: 'progress', confidence: 0.84 };
   if (node.primitive === 'box' && /^(save|submit|send|start|continue|sign in|log in|cancel|ok)$/i.test(label)) return { role: 'button', confidence: 0.86 };
   if (node.primitive === 'image') return { role: 'image', confidence: 0.9 };
@@ -249,7 +266,16 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
   }
   next.rev = artifact.rev + 1;
   next.metadata.updatedBy = 'agent';
+  next.metadata.nextNode = Math.max(Number(next.metadata.nextNode ?? 1), nextIdCounter(next.nodes.map((node) => node.id), 'n'));
+  next.metadata.nextEdge = Math.max(Number(next.metadata.nextEdge ?? 1), nextIdCounter(next.edges.map((edge) => edge.id), 'e'));
   return syncScreenParents(next);
+}
+
+function nextIdCounter(ids: string[], prefix: string): number {
+  return ids.reduce((highest, id) => {
+    if (!id.startsWith(prefix)) return highest;
+    return Math.max(highest, Number(id.slice(prefix.length)) || 0);
+  }, 0) + 1;
 }
 
 function markRefined(object: SceneNode | SceneEdge): void {

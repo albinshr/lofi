@@ -1,0 +1,210 @@
+{
+  "id": "a1",
+  "kind": "ai-rd-system",
+  "template": "design",
+  "title": "Train a small model and use evaluation feedback to choose the next...",
+  "rev": 0,
+  "nodes": [
+    {
+      "id": "n1",
+      "primitive": "box",
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 192,
+        "height": 72
+      },
+      "role": "ai.objective",
+      "label": "Train a small model and use evaluation feedback to choose the next...",
+      "source": "agent",
+      "confidence": 0.9
+    },
+    {
+      "id": "n2",
+      "primitive": "box",
+      "bounds": {
+        "x": 0,
+        "y": 180,
+        "width": 192,
+        "height": 72
+      },
+      "role": "ai.dataset",
+      "label": "Dataset",
+      "source": "agent",
+      "confidence": 0.86
+    },
+    {
+      "id": "n3",
+      "primitive": "box",
+      "bounds": {
+        "x": 280,
+        "y": 0,
+        "width": 192,
+        "height": 72
+      },
+      "role": "ai.experiment",
+      "label": "Experiment",
+      "source": "agent",
+      "confidence": 0.86
+    },
+    {
+      "id": "n4",
+      "primitive": "box",
+      "bounds": {
+        "x": 560,
+        "y": 0,
+        "width": 192,
+        "height": 72
+      },
+      "role": "ai.training-run",
+      "label": "Training run",
+      "source": "agent",
+      "confidence": 0.86
+    },
+    {
+      "id": "n5",
+      "primitive": "box",
+      "bounds": {
+        "x": 840,
+        "y": 0,
+        "width": 192,
+        "height": 72
+      },
+      "role": "ai.model",
+      "label": "Model",
+      "source": "agent",
+      "confidence": 0.86
+    },
+    {
+      "id": "n6",
+      "primitive": "box",
+      "bounds": {
+        "x": 1120,
+        "y": 0,
+        "width": 192,
+        "height": 72
+      },
+      "role": "ai.evaluation",
+      "label": "Evaluation",
+      "source": "agent",
+      "confidence": 0.86
+    },
+    {
+      "id": "n7",
+      "primitive": "box",
+      "bounds": {
+        "x": 1400,
+        "y": 0,
+        "width": 192,
+        "height": 72
+      },
+      "role": "ai.output",
+      "label": "Output",
+      "source": "agent",
+      "confidence": 0.78
+    },
+    {
+      "id": "n8",
+      "primitive": "box",
+      "bounds": {
+        "x": 840,
+        "y": 240,
+        "width": 192,
+        "height": 72
+      },
+      "role": "ai.feedback",
+      "label": "Feedback",
+      "source": "agent",
+      "confidence": 0.86
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "kind": "arrow",
+      "role": "ai.selects",
+      "label": "selects",
+      "fromId": "n1",
+      "toId": "n3",
+      "source": "agent",
+      "confidence": 0.84
+    },
+    {
+      "id": "e2",
+      "kind": "arrow",
+      "role": "ai.consumes",
+      "label": "feeds",
+      "fromId": "n2",
+      "toId": "n3",
+      "source": "agent",
+      "confidence": 0.84
+    },
+    {
+      "id": "e3",
+      "kind": "arrow",
+      "role": "ai.triggers",
+      "label": "starts",
+      "fromId": "n3",
+      "toId": "n4",
+      "source": "agent",
+      "confidence": 0.84
+    },
+    {
+      "id": "e4",
+      "kind": "arrow",
+      "role": "ai.trains",
+      "label": "trains",
+      "fromId": "n4",
+      "toId": "n5",
+      "source": "agent",
+      "confidence": 0.84
+    },
+    {
+      "id": "e5",
+      "kind": "arrow",
+      "role": "ai.evaluates",
+      "label": "evaluates",
+      "fromId": "n5",
+      "toId": "n6",
+      "source": "agent",
+      "confidence": 0.84
+    },
+    {
+      "id": "e6",
+      "kind": "arrow",
+      "role": "ai.feeds-back",
+      "label": "results",
+      "fromId": "n6",
+      "toId": "n8",
+      "source": "agent",
+      "confidence": 0.84
+    },
+    {
+      "id": "e7",
+      "kind": "arrow",
+      "role": "ai.triggers",
+      "label": "next experiment",
+      "fromId": "n8",
+      "toId": "n3",
+      "source": "agent",
+      "confidence": 0.84
+    },
+    {
+      "id": "e8",
+      "kind": "arrow",
+      "role": "ai.produces",
+      "label": "report",
+      "fromId": "n6",
+      "toId": "n7",
+      "source": "agent",
+      "confidence": 0.84
+    }
+  ],
+  "metadata": {
+    "createdBy": "agent",
+    "updatedBy": "agent",
+    "nextNode": 9,
+    "nextEdge": 9,
+    "prompt": "Train a small model and use evaluation feedback to choose the next experiment"
+  }
+}

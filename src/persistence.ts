@@ -1,10 +1,12 @@
 import { parseArtifact, serializeArtifact, toCompactArtifact } from './serialization';
 import { flattenPagesState, type PagesState, type WireframePage } from './pages';
+import { parseVersionHistory, serializeVersionHistory, type VersionHistory } from './versions';
 import type { Artifact } from './types';
 
 const STORAGE_KEY = 'wireframe.artifact.v1';
 const RAW_STROKE_KEY = 'wireframe.raw-strokes.v1';
 const PAGES_KEY = 'wireframe.pages.v1';
+const VERSIONS_KEY = 'wireframe.version-history.v1';
 
 export function saveLocalPages(state: PagesState): void {
   localStorage.setItem(PAGES_KEY, serializePagesState(state));
@@ -61,6 +63,17 @@ export function loadLocalPages(): PagesState | null {
     activePageId: 'p1',
     nextPage: 2
   };
+}
+
+export function saveLocalVersionHistory(history: VersionHistory): void {
+  localStorage.setItem(VERSIONS_KEY, serializeVersionHistory(history));
+}
+
+export function loadLocalVersionHistory(artifactId: string): VersionHistory | null {
+  const stored = localStorage.getItem(VERSIONS_KEY);
+  if (!stored) return null;
+  const parsed = parseVersionHistory(stored);
+  return parsed?.artifactId === artifactId ? parsed : null;
 }
 
 export function saveLocalArtifact(artifact: Artifact): void {

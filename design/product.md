@@ -85,6 +85,16 @@ Edges describe data flow, control flow, dependency, selection, evaluation, trigg
 
 Agent-generated diagrams should be based on what the user wants to build, not on a fixed template. The agent should infer the minimum useful structure from the prompt, ask only blocking questions, and leave uncertain roles unknown. Users repair the design by moving blocks, editing labels, connecting edges, or giving feedback in conversation.
 
+Generation guidance:
+
+- Use artifact kind `ai-rd-system` for research, experiment, training, evaluation, model-development, and agentic-workflow prompts unless the user is clearly designing an interface.
+- Start with the smallest readable loop: objective, data, experiment or training run, model or checkpoint, evaluation, feedback, and output.
+- Add hypothesis, metric, agent, researcher, compute, storage, or data-pipeline blocks only when the prompt implies them.
+- Use semantic edge roles such as `ai.consumes`, `ai.trains`, `ai.evaluates`, `ai.triggers`, and `ai.feeds-back`; do not use visual formatting to encode meaning.
+- Keep feedback loops explicit and editable. A typical training loop connects evaluation or metric results to feedback, then feedback to the next experiment or training run.
+
+Canonical compact example: [`examples/ai-rd-feedback-loop.json`](../examples/ai-rd-feedback-loop.json).
+
 The MVP uses these diagrams as design artifacts. It does not execute visual logic, provision infrastructure, or orchestrate experiments.
 
 Template reference images are stored locally:

@@ -4,7 +4,7 @@ export type Source = 'user' | 'agent' | 'template';
 export type Status = 'draft' | 'proposed' | 'refined';
 export type Intent = 'artifact' | 'command' | 'parameter' | 'target' | 'context' | 'unknown';
 export type TemplateKind = 'mobile' | 'desktop' | 'design';
-export type ArtifactKind = 'ui-wireframe' | 'architecture' | 'flow' | 'design-doc' | 'mixed';
+export type ArtifactKind = 'ui-wireframe' | 'architecture' | 'flow' | 'design-doc' | 'ai-rd-system' | 'mixed';
 
 export interface Point {
   x: number;

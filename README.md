@@ -15,11 +15,12 @@ Wireframe is a semantic sketchpad for software and AI system design inside agent
 ## Project creation flow
 
 1. User prompts the agent with the wireframe skill and describes the project.
-2. Agent generates a simple editable wireframe before implementation.
-3. User views the wireframe, moves or edits objects, and gives feedback.
-4. Agent applies feedback as a new version.
-5. User navigates backward and forward through versions and repeats feedback.
-6. After explicit approval, the agent builds the application from the approved semantic scene.
+2. Agent generates a simple editable wireframe or AI R&D system diagram before implementation.
+3. User views the artifact, moves or edits objects, and gives feedback.
+4. Agent previews the recognized input, inferred action, affected targets, and uncertainty before any mutation.
+5. Applying the preview creates an immutable version snapshot.
+6. User navigates backward and forward through versions, compares, reverts, and repeats feedback.
+7. After explicit approval, the agent builds from the approved semantic scene through the implementation handoff packet.
 
 ## Adoption standard
 
@@ -65,7 +66,18 @@ npm run typecheck
 npm run build
 ```
 
-On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. These shortcuts do not run while editing text.
+Quickstart:
+
+1. Run `npm run dev` and open the local URL.
+2. Describe an app or AI research system in **Project prompt**, then choose **Generate artifact**.
+3. Move blocks, edit text, draw shapes, or connect arrows.
+4. Type feedback such as `close the feedback loop`, choose **Refine**, review the preview, then choose **Apply preview**.
+5. Use the version arrows to move backward and forward. Use **Compare** and **Revert** to inspect or restore an earlier snapshot.
+6. Choose **Approve**, then **Build handoff** to export the approved compact scene for implementation.
+
+A compact AI R&D feedback-loop example lives at [`examples/ai-rd-feedback-loop.json`](examples/ai-rd-feedback-loop.json).
+
+On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **R** to refine, **Enter** to apply an active preview, **C** to compare, and **Cmd/Ctrl+Enter** to copy or download the send packet. These shortcuts do not run while editing text.
 
 ## Portable build
 
@@ -80,4 +92,4 @@ npm run preview
 Then open `http://127.0.0.1:4173/wireframe-standalone.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
 
 
-The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile/desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.
+The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, AI R&D generation, immutable versions, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile/desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.

@@ -1,0 +1,252 @@
+import { cloneArtifact } from './scene';
+import { diffArtifacts, parseArtifact, summaryMarkdown, toCompactArtifact, type CompactArtifact } from './serialization';
+import type { Artifact } from './types';
+
+export type VersionOrigin = 'generated' | 'refinement' | 'checkpoint' | 'revert';
+
+export interface ArtifactVersion {
+  id: string;
+  rev: number;
+  artifact: Artifact;
+  baseVersionId: string | null;
+  origin: VersionOrigin;
+  note: string;
+}
+
+export interface VersionHistory {
+  artifactId: string;
+  versions: ArtifactVersion[];
+  activeVersionId: string;
+  approvedVersionId: string | null;
+  nextVersion: number;
+}
+
+export interface ImplementationHandoff {
+  format: 'wireframe-implementation-handoff/v1';
+  approvedVersion: {
+    id: string;
+    rev: number;
+    baseVersionId: string | null;
+    origin: VersionOrigin;
+    note: string;
+  };
+  artifact: {
+    id: string;
+    rev: number;
+    kind: Artifact['kind'];
+    status: 'ready';
+  };
+  scene: CompactArtifact;
+  summaryMarkdown: string;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  for (const child of Object.values(value)) {
+    if (child && typeof child === 'object') deepFreeze(child);
+  }
+  return value;
+}
+
+function freezeHistory(history: VersionHistory): VersionHistory {
+  Object.freeze(history.versions);
+  return Object.freeze(history);
+}
+
+function makeVersion(id: string, artifact: Artifact, baseVersionId: string | null, origin: VersionOrigin, note: string): ArtifactVersion {
+  return deepFreeze({
+    id,
+    rev: artifact.rev,
+    artifact: cloneArtifact(artifact),
+    baseVersionId,
+    origin,
+    note
+  });
+}
+
+export function createVersionHistory(artifact: Artifact, origin: VersionOrigin = 'generated', note = 'Initial artifact'): VersionHistory {
+  const version = makeVersion('v1', artifact, null, origin, note);
+  return freezeHistory({
+    artifactId: artifact.id,
+    versions: [version],
+    activeVersionId: version.id,
+    approvedVersionId: null,
+    nextVersion: 2
+  });
+}
+
+export function appendVersion(
+  history: VersionHistory,
+  artifact: Artifact,
+  options: { origin?: VersionOrigin; note?: string; baseVersionId?: string | null } = {}
+): { history: VersionHistory; version: ArtifactVersion } {
+  const id = `v${history.nextVersion}`;
+  const version = makeVersion(
+    id,
+    artifact,
+    options.baseVersionId === undefined ? history.activeVersionId : options.baseVersionId,
+    options.origin ?? 'checkpoint',
+    options.note ?? 'Artifact version'
+  );
+  const next = freezeHistory({
+    ...history,
+    versions: [...history.versions, version],
+    activeVersionId: id,
+    nextVersion: history.nextVersion + 1
+  });
+  return { history: next, version };
+}
+
+export function getVersion(history: VersionHistory, id: string): ArtifactVersion | undefined {
+  return history.versions.find((version) => version.id === id);
+}
+
+export function getActiveVersion(history: VersionHistory): ArtifactVersion {
+  return getVersion(history, history.activeVersionId) ?? history.versions[history.versions.length - 1];
+}
+
+export function versionIndex(history: VersionHistory, id = history.activeVersionId): number {
+  return history.versions.findIndex((version) => version.id === id);
+}
+
+export function selectVersion(history: VersionHistory, id: string): VersionHistory {
+  if (!getVersion(history, id) || history.activeVersionId === id) return history;
+  return freezeHistory({ ...history, activeVersionId: id });
+}
+
+export function stepVersion(history: VersionHistory, direction: 'previous' | 'next'): VersionHistory {
+  const index = versionIndex(history);
+  const nextIndex = direction === 'previous' ? index - 1 : index + 1;
+  const version = history.versions[nextIndex];
+  return version ? selectVersion(history, version.id) : history;
+}
+
+export function approveVersion(history: VersionHistory, id = history.activeVersionId): VersionHistory {
+  if (!getVersion(history, id)) return history;
+  return freezeHistory({ ...history, approvedVersionId: id });
+}
+
+export function scenesEquivalent(a: Artifact, b: Artifact): boolean {
+  const diff = diffArtifacts(a, b);
+  return diff.upsertNodes.length === 0 && diff.upsertEdges.length === 0 && diff.deleteNodes.length === 0 && diff.deleteEdges.length === 0;
+}
+
+export function checkpointWorkingCopy(history: VersionHistory, artifact: Artifact): { history: VersionHistory; checkpoint?: ArtifactVersion } {
+  const active = getActiveVersion(history);
+  if (scenesEquivalent(active.artifact, artifact)) return { history };
+  const appended = appendVersion(history, artifact, {
+    origin: 'checkpoint',
+    note: 'Working copy checkpoint',
+    baseVersionId: history.activeVersionId
+  });
+  return { history: appended.history, checkpoint: appended.version };
+}
+
+export function nextRevisionNumber(history: VersionHistory, baseRev: number): number {
+  const highestVersionRev = history.versions.reduce((highest, version) => Math.max(highest, version.rev), 0);
+  return Math.max(baseRev + 1, highestVersionRev + 1);
+}
+
+export function artifactForVersion(history: VersionHistory, version: ArtifactVersion): Artifact {
+  const artifact = cloneArtifact(version.artifact);
+  artifact.status = history.approvedVersionId === version.id ? 'ready' : 'draft';
+  return artifact;
+}
+
+export function createImplementationHandoff(history: VersionHistory): ImplementationHandoff {
+  if (!history.approvedVersionId) throw new Error('implementation handoff requires an approved version');
+  const version = getVersion(history, history.approvedVersionId);
+  if (!version) throw new Error(`approved version ${history.approvedVersionId} is missing`);
+  const artifact = artifactForVersion(history, version);
+  artifact.status = 'ready';
+  artifact.metadata.approvedVersionId = version.id;
+  return {
+    format: 'wireframe-implementation-handoff/v1',
+    approvedVersion: {
+      id: version.id,
+      rev: version.rev,
+      baseVersionId: version.baseVersionId,
+      origin: version.origin,
+      note: version.note
+    },
+    artifact: {
+      id: artifact.id,
+      rev: artifact.rev,
+      kind: artifact.kind,
+      status: 'ready'
+    },
+    scene: toCompactArtifact(artifact),
+    summaryMarkdown: summaryMarkdown(artifact)
+  };
+}
+
+export function serializeVersionHistory(history: VersionHistory): string {
+  return JSON.stringify({
+    format: 'wireframe-version-history/v1',
+    artifactId: history.artifactId,
+    activeVersionId: history.activeVersionId,
+    approvedVersionId: history.approvedVersionId,
+    nextVersion: history.nextVersion,
+    versions: history.versions.map((version) => ({
+      id: version.id,
+      rev: version.rev,
+      baseVersionId: version.baseVersionId,
+      origin: version.origin,
+      note: version.note,
+      artifact: toCompactArtifact(version.artifact)
+    }))
+  });
+}
+
+export function parseVersionHistory(json: string): VersionHistory | null {
+  try {
+    const input = JSON.parse(json) as {
+      format?: unknown;
+      artifactId?: unknown;
+      activeVersionId?: unknown;
+      approvedVersionId?: unknown;
+      nextVersion?: unknown;
+      versions?: unknown;
+    };
+    if (input.format !== 'wireframe-version-history/v1' || typeof input.artifactId !== 'string' || !Array.isArray(input.versions) || input.versions.length === 0) return null;
+    const versions: ArtifactVersion[] = [];
+    for (const entry of input.versions) {
+      if (!entry || typeof entry !== 'object') return null;
+      const candidate = entry as { id?: unknown; rev?: unknown; baseVersionId?: unknown; origin?: unknown; note?: unknown; artifact?: unknown };
+      if (typeof candidate.id !== 'string' || !candidate.artifact) return null;
+      const artifact = parseArtifact(JSON.stringify(candidate.artifact));
+      versions.push(makeVersion(
+        candidate.id,
+        artifact,
+        typeof candidate.baseVersionId === 'string' ? candidate.baseVersionId : null,
+        isVersionOrigin(candidate.origin) ? candidate.origin : 'checkpoint',
+        typeof candidate.note === 'string' ? candidate.note : 'Artifact version'
+      ));
+    }
+    const highestVersionNumber = versions.reduce((highest, version) => {
+      const match = /^v(\d+)$/.exec(version.id);
+      return match ? Math.max(highest, Number(match[1])) : highest;
+    }, 0);
+    const activeVersionId = typeof input.activeVersionId === 'string' && versions.some((version) => version.id === input.activeVersionId)
+      ? input.activeVersionId
+      : versions[versions.length - 1].id;
+    const approvedVersionId = typeof input.approvedVersionId === 'string' && versions.some((version) => version.id === input.approvedVersionId)
+      ? input.approvedVersionId
+      : null;
+    return freezeHistory({
+      artifactId: input.artifactId,
+      versions,
+      activeVersionId,
+      approvedVersionId,
+      nextVersion: Math.max(Number(input.nextVersion) || 1, highestVersionNumber + 1)
+    });
+  } catch {
+    return null;
+  }
+}
+
+function isVersionOrigin(value: unknown): value is VersionOrigin {
+  return value === 'generated' || value === 'refinement' || value === 'checkpoint' || value === 'revert';
+}
+

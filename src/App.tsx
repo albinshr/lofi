@@ -29,11 +29,31 @@ import {
   type Tool
 } from './interaction';
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
-import { loadLocalPages, saveLocalPages } from './persistence';
+import { downloadText, loadLocalPages, loadLocalVersionHistory, saveLocalPages, saveLocalVersionHistory } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, type ScreenKind } from './screens';
 import { textHeight } from './text';
+import { applyPatch, type RefinementPreview } from './agent';
+import { buildFeedbackRefinement } from './feedback';
+import { generateProjectArtifact } from './project';
+import { createAgentPacket } from './serialization';
+import {
+  appendVersion,
+  approveVersion,
+  artifactForVersion,
+  checkpointWorkingCopy,
+  createImplementationHandoff,
+  createVersionHistory,
+  getActiveVersion,
+  getVersion,
+  nextRevisionNumber,
+  selectVersion,
+  stepVersion,
+  versionIndex,
+  type ArtifactVersion,
+  type VersionHistory
+} from './versions';
 import type { Artifact, Bounds, Point, SceneNode, StrokePoint } from './types';
 
 const tools: Array<{ id: Tool; label: string; shortcut: string }> = [
@@ -64,6 +84,13 @@ export default function App() {
   const [marquee, setMarquee] = useState<{ start: Point; current: Point } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [editingText, setEditingText] = useState<TextEditing | null>(null);
+  const [versionHistory, setVersionHistoryState] = useState<VersionHistory | null>(() => loadLocalVersionHistory(activePage(pagesState).artifact.id));
+  const [projectPrompt, setProjectPrompt] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [preview, setPreview] = useState<RefinementPreview | null>(null);
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareSide, setCompareSide] = useState<'current' | 'previous'>('current');
+  const [agentStatus, setAgentStatus] = useState('');
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -78,6 +105,12 @@ export default function App() {
   const cameraByPage = useRef(new Map<string, CameraState>());
   const strokeZoomRef = useRef(1);
   const editingTextRef = useRef<TextEditing | null>(null);
+  const versionHistoryRef = useRef<VersionHistory | null>(versionHistory);
+
+  function updateVersionHistory(next: VersionHistory | null): void {
+    versionHistoryRef.current = next;
+    setVersionHistoryState(next);
+  }
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -108,6 +141,16 @@ export default function App() {
   useEffect(() => {
     saveLocalPages(pagesState);
   }, [pagesState]);
+
+  useEffect(() => {
+    if (versionHistory) saveLocalVersionHistory(versionHistory);
+  }, [versionHistory]);
+
+  useEffect(() => {
+    if (!versionHistoryRef.current && (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0)) {
+      updateVersionHistory(createVersionHistory(artifactRef.current, 'checkpoint', 'Existing working artifact'));
+    }
+  }, []);
 
   useEffect(() => {
     if (tool !== 'draw') cancelActiveStroke();
@@ -227,6 +270,26 @@ export default function App() {
         applyCamera(fitCameraToArtifact(copy.artifact, viewportSizeRef.current));
         return;
       }
+      if (mod && key === 'enter') {
+        event.preventDefault();
+        void sendCurrentArtifact();
+        return;
+      }
+      if (!mod && key === 'r' && !event.repeat) {
+        event.preventDefault();
+        requestRefinement();
+        return;
+      }
+      if (!mod && key === 'c' && !event.repeat) {
+        event.preventDefault();
+        cycleCompare();
+        return;
+      }
+      if (!mod && key === 'enter' && preview) {
+        event.preventDefault();
+        applyActivePreview();
+        return;
+      }
       if (!mod && !event.altKey && !event.isComposing) {
         const entry = tools.find(({ shortcut }) => shortcut.toLowerCase() === key);
         if (entry) setTool(entry.id);
@@ -284,14 +347,30 @@ export default function App() {
     setPagesState((current) => replaceActiveArtifact(current, next));
   }
 
+  function nextWorkspaceRev(baseRev: number): number {
+    const history = versionHistoryRef.current;
+    return history ? nextRevisionNumber(history, baseRev) : baseRev + 1;
+  }
+
+  function endReviewState(): void {
+    setPreview(null);
+    setCompareMode(false);
+    setCompareSide('current');
+  }
+
+  function editingLocked(): boolean {
+    return compareMode;
+  }
+
   function commitScene(next: Artifact): void {
     const currentArtifact = artifactRef.current;
     undoStack.current.push(cloneArtifact(currentArtifact));
     redoStack.current = [];
     const committed = cloneArtifact(next);
-    committed.rev = currentArtifact.rev + 1;
+    committed.rev = nextWorkspaceRev(currentArtifact.rev);
     committed.status = 'draft';
     committed.metadata.updatedBy = 'user';
+    endReviewState();
     setActiveArtifact(committed);
   }
 
@@ -299,9 +378,10 @@ export default function App() {
     undoStack.current.push(cloneArtifact(original));
     redoStack.current = [];
     const committed = cloneArtifact(artifactRef.current);
-    committed.rev = original.rev + 1;
+    committed.rev = nextWorkspaceRev(original.rev);
     committed.status = 'draft';
     committed.metadata.updatedBy = 'user';
+    endReviewState();
     setActiveArtifact(committed);
   }
 
@@ -309,7 +389,8 @@ export default function App() {
     const previous = undoStack.current.pop();
     if (!previous) return;
     redoStack.current.push(cloneArtifact(artifactRef.current));
-    setActiveArtifact(preserveIdCounters(previous, artifactRef.current));
+    endReviewState();
+    setActiveArtifact(preserveIdCounters(previous, artifactRef.current, nextWorkspaceRev(artifactRef.current.rev)));
     setSelection([]);
   }
 
@@ -317,7 +398,8 @@ export default function App() {
     const next = redoStack.current.pop();
     if (!next) return;
     undoStack.current.push(cloneArtifact(artifactRef.current));
-    setActiveArtifact(preserveIdCounters(next, artifactRef.current));
+    endReviewState();
+    setActiveArtifact(preserveIdCounters(next, artifactRef.current, nextWorkspaceRev(artifactRef.current.rev)));
     setSelection([]);
   }
 
@@ -377,7 +459,7 @@ export default function App() {
   }
 
   function onBackgroundPointerDown(event: React.PointerEvent<SVGSVGElement>): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || editingLocked()) return;
     const point = toWorld(event);
     if (spaceDown) {
       dragRef.current = { type: 'pan', startClient: { x: event.clientX, y: event.clientY }, startCamera: cameraRef.current };
@@ -450,7 +532,7 @@ export default function App() {
     const point = toWorld(event);
     const targetNode = event.target instanceof Element ? event.target.closest('[data-node-id]') : null;
     const targetIsText = targetNode?.getAttribute('data-primitive') === 'text';
-    if (tool === 'text' && !dragRef.current && !targetIsText) {
+    if (tool === 'text' && !dragRef.current && !targetIsText && !editingLocked()) {
       startTextEditing(point);
       return;
     }
@@ -486,7 +568,7 @@ export default function App() {
   }
 
   function finishStroke(stroke: StrokePoint[], rawStroke: StrokePoint[] = stroke): void {
-    if (stroke.length < 2) return;
+    if (stroke.length < 2 || editingLocked()) return;
     const strokeZoom = strokeZoomRef.current;
     const [result] = recognizeStrokeAtZoom(stroke, strokeZoom, { snap: autosnap });
     if (!result) return;
@@ -561,7 +643,7 @@ export default function App() {
 
   function finishTextEditing(): void {
     const edit = editingTextRef.current;
-    if (!edit) return;
+    if (!edit || editingLocked()) return;
     setTextEditingState(null);
     const label = edit.value.replace(/\s+$/,'');
     const currentArtifact = artifactRef.current;
@@ -604,6 +686,7 @@ export default function App() {
   }
 
   function eraseAt(point: Point): void {
+    if (editingLocked()) return;
     const currentArtifact = artifactRef.current;
     const hit = hitTest(currentArtifact, point, 6 / cameraRef.current.zoom);
     const id = hit.node?.id ?? hit.edge?.id;
@@ -613,7 +696,7 @@ export default function App() {
   }
 
   function onNodePointerDown(event: React.PointerEvent<SVGElement>, id: string): void {
-    if (spaceDown) return;
+    if (spaceDown || editingLocked()) return;
     const node = artifactRef.current.nodes.find((entry) => entry.id === id);
     if (tool === 'text' && node?.primitive === 'text') {
       event.stopPropagation();
@@ -635,7 +718,7 @@ export default function App() {
   }
 
   function onEdgePointerDown(event: React.PointerEvent<SVGElement>, id: string): void {
-    if (spaceDown) return;
+    if (spaceDown || editingLocked()) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     if (tool === 'erase') {
       event.stopPropagation();
@@ -650,27 +733,27 @@ export default function App() {
   }
 
   function onResizeHandlePointerDown(event: React.PointerEvent<SVGElement>, id: string, corner: ResizeCorner): void {
-    if (spaceDown || tool !== 'select') return;
+    if (spaceDown || tool !== 'select' || editingLocked()) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = { type: 'resize', start: toWorld(event), original: cloneArtifact(artifactRef.current), id, corner, moved: false };
   }
 
   function onEndpointPointerDown(event: React.PointerEvent<SVGElement>, id: string, end: EdgeEnd): void {
-    if (spaceDown || tool !== 'select') return;
+    if (spaceDown || tool !== 'select' || editingLocked()) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = { type: 'endpoint', original: cloneArtifact(artifactRef.current), id, end, moved: false };
   }
 
   function deleteSelection(): void {
-    if (selection.length === 0) return;
+    if (selection.length === 0 || editingLocked()) return;
     commitScene(removeIds(artifactRef.current, expandScreenSelection(artifactRef.current, selection)));
     setSelection([]);
   }
 
   function nudgeSelection(key: string, amount: number, event: KeyboardEvent): void {
-    if (selection.length === 0) return;
+    if (selection.length === 0 || editingLocked()) return;
     event.preventDefault();
     const dx = key === 'ArrowLeft' ? -amount : key === 'ArrowRight' ? amount : 0;
     const dy = key === 'ArrowUp' ? -amount : key === 'ArrowDown' ? amount : 0;
@@ -680,6 +763,15 @@ export default function App() {
   function handleEscape(): void {
     if (activeStroke.length > 0 || strokeRef.current.length > 0) {
       cancelActiveStroke();
+      return;
+    }
+    if (preview) {
+      setPreview(null);
+      return;
+    }
+    if (compareMode) {
+      setCompareMode(false);
+      setCompareSide('current');
       return;
     }
     setSelection([]);
@@ -692,12 +784,176 @@ export default function App() {
   }
 
   function insertScreen(kind: ScreenKind): void {
+    if (editingLocked()) return;
     const camera = cameraRef.current;
     const result = addScreen(artifactRef.current, kind, { x: camera.x, y: camera.y });
     commitScene(result.artifact);
     setSelection([result.id]);
     applyCamera(fitCameraToArtifact(result.artifact, viewportSizeRef.current));
   }
+
+  function generateInitialArtifact(): void {
+    if (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0) {
+      setAgentStatus('The board already has content. Refine it instead of generating over it.');
+      return;
+    }
+    const generated = generateProjectArtifact(projectPrompt);
+    generated.rev = 0;
+    const history = createVersionHistory(generated, 'generated', 'Agent-generated first artifact');
+    undoStack.current = [];
+    redoStack.current = [];
+    endReviewState();
+    updateVersionHistory(history);
+    setActiveArtifact(cloneArtifact(generated));
+    setAgentStatus(`Generated ${generated.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe'} as v1.`);
+    applyCamera(fitCameraToArtifact(generated, viewportSizeRef.current));
+  }
+
+  async function sendCurrentArtifact(): Promise<void> {
+    const packet = createAgentPacket(artifactRef.current, 'interpret', 'summary');
+    const serialized = JSON.stringify(packet, null, 2);
+    try {
+      if (!navigator.clipboard) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(serialized);
+      setAgentStatus(`Copied compact agent packet for rev ${artifactRef.current.rev}.`);
+    } catch {
+      downloadText('wireframe-agent-packet.json', serialized);
+      setAgentStatus('Clipboard unavailable. Downloaded the agent packet instead.');
+    }
+  }
+
+  function requestRefinement(): void {
+    if (artifactRef.current.nodes.length === 0 && artifactRef.current.edges.length === 0) {
+      setAgentStatus('Generate or draw an artifact before requesting refinement.');
+      return;
+    }
+    const nextPreview = buildFeedbackRefinement(artifactRef.current, feedback);
+    setCompareMode(false);
+    setCompareSide('current');
+    setPreview(nextPreview);
+    setAgentStatus(nextPreview.patch.ops.length === 0 ? 'Preview ready with no safe changes.' : 'Preview ready. Apply it only if the interpretation is correct.');
+  }
+
+  function applyActivePreview(): void {
+    const currentPreview = preview;
+    if (!currentPreview || currentPreview.patch.ops.length === 0) return;
+    const base = artifactRef.current;
+    if (currentPreview.baseRev !== base.rev) {
+      setAgentStatus(`Preview is stale: baseRev ${currentPreview.baseRev}, scene rev ${base.rev}. Request refinement again.`);
+      return;
+    }
+    try {
+      const refined = applyPatch(base, currentPreview.patch);
+      let history = versionHistoryRef.current ?? createVersionHistory(base, 'checkpoint', 'Initial working artifact');
+      history = checkpointWorkingCopy(history, base).history;
+      refined.rev = nextRevisionNumber(history, base.rev);
+      const appended = appendVersion(history, refined, {
+        origin: 'refinement',
+        baseVersionId: history.activeVersionId,
+        note: feedback.trim() || currentPreview.changeList[0] || 'Agent refinement'
+      });
+      undoStack.current.push(cloneArtifact(base));
+      redoStack.current = [];
+      updateVersionHistory(appended.history);
+      setActiveArtifact(cloneArtifact(refined));
+      setPreview(null);
+      setCompareMode(false);
+      setCompareSide('current');
+      setFeedback('');
+      setSelection([]);
+      setAgentStatus(`Applied preview as ${appended.version.id} (rev ${refined.rev}).`);
+    } catch (error) {
+      setAgentStatus(error instanceof Error ? error.message : 'Could not apply preview.');
+    }
+  }
+
+  function navigateVersions(direction: 'previous' | 'next'): void {
+    const existing = versionHistoryRef.current;
+    if (!existing) return;
+    const checkpointed = checkpointWorkingCopy(existing, artifactRef.current).history;
+    if (checkpointed !== existing) updateVersionHistory(checkpointed);
+    const stepped = stepVersion(checkpointed, direction);
+    if (stepped === checkpointed) return;
+    const version = getActiveVersion(stepped);
+    undoStack.current = [];
+    redoStack.current = [];
+    endReviewState();
+    updateVersionHistory(stepped);
+    setActiveArtifact(artifactForVersion(stepped, version));
+    setSelection([]);
+    setAgentStatus(`Viewing ${version.id} from ${version.baseVersionId ? `base ${version.baseVersionId}` : 'the initial artifact'}.`);
+  }
+
+  function cycleCompare(): void {
+    const base = compareBaseVersion(versionHistoryRef.current);
+    if (!base) {
+      setAgentStatus('No previous version is available to compare.');
+      return;
+    }
+    setPreview(null);
+    if (!compareMode) {
+      setCompareMode(true);
+      setCompareSide('previous');
+      return;
+    }
+    if (compareSide === 'previous') {
+      setCompareSide('current');
+      return;
+    }
+    setCompareMode(false);
+    setCompareSide('current');
+  }
+
+  function revertToCompareBase(): void {
+    const base = compareBaseVersion(versionHistoryRef.current);
+    const existing = versionHistoryRef.current;
+    if (!base || !existing) return;
+    const checkpointed = checkpointWorkingCopy(existing, artifactRef.current).history;
+    const selected = selectVersion(checkpointed, base.id);
+    undoStack.current = [];
+    redoStack.current = [];
+    endReviewState();
+    updateVersionHistory(selected);
+    setActiveArtifact(artifactForVersion(selected, base));
+    setSelection([]);
+    setAgentStatus(`Reverted the working copy to ${base.id}. Newer versions remain available.`);
+  }
+
+  function approveCurrentVersion(): void {
+    if (artifactRef.current.nodes.length === 0 && artifactRef.current.edges.length === 0) {
+      setAgentStatus('Generate or draw an artifact before approval.');
+      return;
+    }
+    let history = versionHistoryRef.current ?? createVersionHistory(artifactRef.current, 'checkpoint', 'Initial working artifact');
+    history = checkpointWorkingCopy(history, artifactRef.current).history;
+    const approved = approveVersion(history);
+    const active = getActiveVersion(approved);
+    updateVersionHistory(approved);
+    setActiveArtifact(artifactForVersion(approved, active));
+    setAgentStatus(`Approved ${active.id} for implementation.`);
+  }
+
+  function downloadImplementationHandoff(): void {
+    const history = versionHistoryRef.current;
+    if (!history) return;
+    try {
+      const handoff = createImplementationHandoff(history);
+      downloadText(`wireframe-${handoff.approvedVersion.id}-implementation-handoff.json`, JSON.stringify(handoff, null, 2));
+      setAgentStatus(`Downloaded implementation handoff for approved ${handoff.approvedVersion.id}.`);
+    } catch (error) {
+      setAgentStatus(error instanceof Error ? error.message : 'Implementation handoff requires approval.');
+    }
+  }
+
+  const activeVersion = versionHistory ? getActiveVersion(versionHistory) : null;
+  const activeVersionIndex = versionHistory ? versionIndex(versionHistory) : -1;
+  const compareBase = compareBaseVersion(versionHistory);
+  const renderedArtifact = compareMode && compareSide === 'previous' && compareBase ? compareBase.artifact : artifact;
+  const viewingOlderVersion = Boolean(versionHistory && activeVersionIndex >= 0 && activeVersionIndex < versionHistory.versions.length - 1);
+  const hasContent = artifact.nodes.length > 0 || artifact.edges.length > 0;
+  const canGenerate = !hasContent && !versionHistory;
+  const canGoPrevious = Boolean(versionHistory && activeVersionIndex > 0);
+  const canGoNext = Boolean(versionHistory && activeVersionIndex >= 0 && activeVersionIndex < versionHistory.versions.length - 1);
 
   return (
     <div className="app-shell">
@@ -751,10 +1007,12 @@ export default function App() {
         onPointerCancel={onPointerCancel}
       >
         <SceneSvg
-          artifact={artifact}
+          artifact={renderedArtifact}
           camera={camera}
           viewport={viewportSize}
-          selectedIds={selection}
+          selectedIds={compareMode ? [] : selection}
+          affectedIds={preview?.affectedTargets ?? []}
+          dimmed={compareMode && compareSide === 'previous'}
           activeStroke={activeStroke}
           marquee={marquee ? normalizeBounds(marquee.start, marquee.current) : null}
           onBackgroundPointerDown={onBackgroundPointerDown}
@@ -781,9 +1039,98 @@ export default function App() {
             }}
           />
         ) : null}
+
+        <aside className="agent-panel" aria-label="Agent loop" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="agent-row">
+            <label className="agent-field">
+              <span>Project prompt</span>
+              <input
+                value={projectPrompt}
+                placeholder="Describe the software or AI system"
+                onChange={(event) => setProjectPrompt(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && canGenerate) generateInitialArtifact();
+                }}
+              />
+            </label>
+            <button type="button" disabled={!canGenerate} onClick={generateInitialArtifact}>Generate artifact</button>
+          </div>
+          <div className="agent-row">
+            <label className="agent-field">
+              <span>Feedback</span>
+              <input
+                value={feedback}
+                placeholder="Example: close the feedback loop"
+                onChange={(event) => setFeedback(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && hasContent) requestRefinement();
+                }}
+              />
+            </label>
+            <button type="button" disabled={!hasContent} onClick={requestRefinement}>Refine</button>
+            <button type="button" disabled={!hasContent} onClick={() => void sendCurrentArtifact()}>Send</button>
+          </div>
+          <div className="agent-row version-row" aria-label="Version navigation">
+            <button type="button" aria-label="Previous version" disabled={!canGoPrevious} onClick={() => navigateVersions('previous')}>‹</button>
+            <span className="version-status" aria-live="polite">
+              {activeVersion && versionHistory ? `${activeVersion.id} · ${activeVersionIndex + 1}/${versionHistory.versions.length}` : 'No versions'}
+            </span>
+            <button type="button" aria-label="Next version" disabled={!canGoNext} onClick={() => navigateVersions('next')}>›</button>
+          </div>
+          <div className="agent-row version-actions">
+            <button type="button" disabled={!compareBase} aria-pressed={compareMode} onClick={cycleCompare}>Compare</button>
+            {compareMode ? <button type="button" onClick={revertToCompareBase}>Revert</button> : null}
+            <button type="button" disabled={!hasContent} onClick={approveCurrentVersion}>Approve</button>
+            <button type="button" disabled={!versionHistory?.approvedVersionId} onClick={downloadImplementationHandoff}>Build handoff</button>
+          </div>
+          <div className="agent-meta">
+            {compareMode ? <span>Compare: {compareSide === 'previous' ? `previous ${compareBase?.id}` : `current ${activeVersion?.id}`}</span> : null}
+            {viewingOlderVersion ? <span>Feedback will branch from {activeVersion?.id}.</span> : null}
+            {versionHistory?.approvedVersionId ? <span>Approved: {versionHistory.approvedVersionId}</span> : null}
+            {agentStatus ? <span role="status">{agentStatus}</span> : null}
+          </div>
+        </aside>
+
+        {preview ? (
+          <aside className="preview-panel" aria-label="Agent refinement preview" onPointerDown={(event) => event.stopPropagation()}>
+            <h2>Refinement preview</h2>
+            <p className="preview-base">
+              Base rev {preview.baseRev}
+              {viewingOlderVersion && activeVersion ? ` · branches from ${activeVersion.id}` : ''}
+            </p>
+            <section>
+              <h3>Recognized input</h3>
+              <ul>{preview.recognizedInput.map((item) => <li key={item}>{item}</li>)}</ul>
+            </section>
+            <section>
+              <h3>Inferred action</h3>
+              <ul>{preview.inferredActions.map((item) => <li key={item}>{item}</li>)}</ul>
+            </section>
+            <section>
+              <h3>Affected targets</h3>
+              <p>{preview.affectedTargets.length ? preview.affectedTargets.join(', ') : 'None'}</p>
+            </section>
+            <section>
+              <h3>Uncertainty</h3>
+              {preview.uncertainty.length ? <ul>{preview.uncertainty.map((item) => <li key={item}>{item}</li>)}</ul> : <p>None</p>}
+            </section>
+            <div className="preview-actions">
+              <button type="button" disabled={preview.patch.ops.length === 0} onClick={applyActivePreview}>Apply preview</button>
+              <button type="button" onClick={() => setPreview(null)}>Cancel preview</button>
+            </div>
+          </aside>
+        ) : null}
       </main>
     </div>
   );
+}
+
+function compareBaseVersion(history: VersionHistory | null): ArtifactVersion | null {
+  if (!history) return null;
+  const active = getActiveVersion(history);
+  if (active.baseVersionId) return getVersion(history, active.baseVersionId) ?? null;
+  const index = versionIndex(history, active.id);
+  return history.versions[index - 1] ?? null;
 }
 
 function fitCameraToArtifact(artifact: Artifact, viewport: ViewportSize): CameraState {
@@ -851,9 +1198,9 @@ function ScreenIcon({ kind }: { kind: ScreenKind }) {
 
 
 
-function preserveIdCounters(snapshot: Artifact, current: Artifact): Artifact {
+function preserveIdCounters(snapshot: Artifact, current: Artifact, minimumRev = current.rev + 1): Artifact {
   const restored = cloneArtifact(snapshot);
-  restored.rev = current.rev + 1;
+  restored.rev = Math.max(current.rev + 1, minimumRev);
   restored.metadata.nextNode = Math.max(Number(restored.metadata.nextNode ?? 1), Number(current.metadata.nextNode ?? 1));
   restored.metadata.nextEdge = Math.max(Number(restored.metadata.nextEdge ?? 1), Number(current.metadata.nextEdge ?? 1));
   return restored;

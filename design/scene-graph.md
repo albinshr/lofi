@@ -35,6 +35,7 @@ Artifact kinds:
 - `architecture`
 - `flow`
 - `design-doc`
+- `ai-rd-system`
 - `mixed`
 
 The kind may be inferred from the template and content, but the user or agent can correct it.

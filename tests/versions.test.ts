@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { cloneArtifact, createArtifact, makeEdge, makeNode } from '../src/scene';
+import {
+  appendVersion,
+  approveVersion,
+  artifactForVersion,
+  checkpointWorkingCopy,
+  createImplementationHandoff,
+  createVersionHistory,
+  getActiveVersion,
+  nextRevisionNumber,
+  parseVersionHistory,
+  serializeVersionHistory,
+  stepVersion
+} from '../src/versions';
+
+function artifactWithObjective() {
+  const artifact = createArtifact('design', 'Research loop', false);
+  artifact.kind = 'ai-rd-system';
+  artifact.nodes = [makeNode('n1', 'box', { x: 0, y: 0, width: 192, height: 72 }, { role: 'ai.objective', label: 'Improve eval reliability' })];
+  artifact.edges = [makeEdge('e1', 'arrow', { x: 96, y: 36 }, { x: 240, y: 36 }, { role: 'ai.selects', fromId: 'n1', toId: 'n1' })];
+  artifact.metadata.nextNode = 2;
+  artifact.metadata.nextEdge = 2;
+  return artifact;
+}
+
+describe('immutable version history', () => {
+  it('snapshots the first generated artifact without mutating it', () => {
+    const artifact = artifactWithObjective();
+    const before = structuredClone(artifact);
+    const history = createVersionHistory(artifact, 'generated', 'Agent-generated first artifact');
+
+    expect(artifact).toEqual(before);
+    expect(history.versions).toHaveLength(1);
+    expect(history.activeVersionId).toBe('v1');
+    expect(getActiveVersion(history).artifact).toEqual(artifact);
+    expect(Object.isFrozen(getActiveVersion(history).artifact)).toBe(true);
+  });
+
+  it('checkpoints working-copy edits, navigates backward and forward, and keeps every snapshot', () => {
+    const artifact = artifactWithObjective();
+    const initial = createVersionHistory(artifact, 'generated', 'Initial');
+    const edited = cloneArtifact(artifact);
+    edited.rev = 1;
+    edited.nodes[0].bounds.x = 24;
+
+    const checkpointed = checkpointWorkingCopy(initial, edited);
+    expect(checkpointed.checkpoint?.origin).toBe('checkpoint');
+    expect(checkpointed.history.versions).toHaveLength(2);
+
+    const back = stepVersion(checkpointed.history, 'previous');
+    expect(back.activeVersionId).toBe('v1');
+    const forward = stepVersion(back, 'next');
+    expect(forward.activeVersionId).toBe('v2');
+    expect(forward.versions).toHaveLength(2);
+  });
+
+  it('branches feedback from an older viewed version without deleting later versions', () => {
+    const artifact = artifactWithObjective();
+    const initial = createVersionHistory(artifact, 'generated', 'Initial');
+    const edited = cloneArtifact(artifact);
+    edited.rev = 1;
+    edited.nodes[0].bounds.x = 24;
+    const checkpointed = checkpointWorkingCopy(initial, edited).history;
+    const viewingOlder = stepVersion(checkpointed, 'previous');
+
+    const refined = cloneArtifact(artifact);
+    refined.nodes[0].role = 'ai.hypothesis';
+    refined.rev = nextRevisionNumber(viewingOlder, artifact.rev);
+    const appended = appendVersion(viewingOlder, refined, {
+      origin: 'refinement',
+      baseVersionId: viewingOlder.activeVersionId,
+      note: 'feedback on v1'
+    });
+
+    expect(appended.version.baseVersionId).toBe('v1');
+    expect(appended.history.versions).toHaveLength(3);
+    expect(appended.history.versions.map((version) => version.id)).toEqual(['v1', 'v2', 'v3']);
+    expect(appended.history.activeVersionId).toBe('v3');
+  });
+
+  it('uses monotonically increasing workspace revisions across branches', () => {
+    const artifact = artifactWithObjective();
+    const initial = createVersionHistory(artifact, 'generated', 'Initial');
+    const edited = cloneArtifact(artifact);
+    edited.rev = 1;
+    edited.nodes[0].bounds.x = 24;
+    const checkpointed = checkpointWorkingCopy(initial, edited).history;
+    const viewingOlder = stepVersion(checkpointed, 'previous');
+
+    expect(nextRevisionNumber(viewingOlder, artifact.rev)).toBe(2);
+  });
+
+  it('approves an immutable version and builds handoff from that approved scene', () => {
+    const artifact = artifactWithObjective();
+    const initial = createVersionHistory(artifact, 'generated', 'Initial');
+    const approved = approveVersion(initial, 'v1');
+    const handoff = createImplementationHandoff(approved);
+
+    expect(approved.approvedVersionId).toBe('v1');
+    expect(handoff.format).toBe('wireframe-implementation-handoff/v1');
+    expect(handoff.approvedVersion.id).toBe('v1');
+    expect(handoff.scene.status).toBe('ready');
+    expect(handoff.scene.nodes[0]).toMatchObject({ role: 'ai.objective', label: 'Improve eval reliability' });
+    expect(handoff.scene.edges[0]).toMatchObject({ role: 'ai.selects', fromId: 'n1', toId: 'n1' });
+    expect(artifactForVersion(approved, getActiveVersion(approved)).status).toBe('ready');
+  });
+
+  it('survives compact JSON serialization with versions, approval, roles, and parent links intact', () => {
+    const artifact = artifactWithObjective();
+    const initial = createVersionHistory(artifact, 'generated', 'Initial');
+    const edited = cloneArtifact(artifact);
+    edited.rev = 1;
+    edited.nodes[0].bounds.x = 24;
+    const checkpointed = checkpointWorkingCopy(initial, edited).history;
+    const approved = approveVersion(checkpointed, 'v1');
+
+    const parsed = parseVersionHistory(serializeVersionHistory(approved));
+    expect(parsed).not.toBeNull();
+    expect(parsed?.versions).toHaveLength(2);
+    expect(parsed?.approvedVersionId).toBe('v1');
+    expect(parsed?.versions[0].artifact.nodes[0].role).toBe('ai.objective');
+    expect(parsed?.versions[1].baseVersionId).toBe('v1');
+    expect(Object.isFrozen(parsed?.versions[0].artifact)).toBe(true);
+  });
+});

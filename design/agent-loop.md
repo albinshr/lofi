@@ -115,6 +115,26 @@ Every applied agent update creates an immutable version snapshot. Version naviga
 
 The agent must not start application implementation only because a wireframe exists. Implementation starts after the user explicitly approves the wireframe or asks the agent to build from it. The implementation handoff uses the approved version as its source of truth.
 
+Implementation handoff packet:
+
+```json
+{
+  "format": "wireframe-implementation-handoff/v1",
+  "approvedVersion": {
+    "id": "v3",
+    "rev": 8,
+    "baseVersionId": "v2",
+    "origin": "refinement",
+    "note": "close the feedback loop"
+  },
+  "artifact": { "id": "a1", "rev": 8, "kind": "ai-rd-system", "status": "ready" },
+  "scene": { "id": "a1", "nodes": [], "edges": [] },
+  "summaryMarkdown": "# AI R&D system"
+}
+```
+
+The handoff scene is the full compact scene from the approved immutable version, not the mutable working copy. Approval metadata does not rewrite the stored scene snapshot.
+
 ### Review behavior
 
 - A refinement response may contain both preview and patch, so confirmation does not require a second agent call.
@@ -122,7 +142,8 @@ The agent must not start application implementation only because a wireframe exi
 - The refined scene becomes the working copy only after Apply.
 - A **Compare** control toggles between previous and refined versions.
 - Version navigation exposes previous and next snapshots, not only the latest compare pair.
-- Compare mode exposes **Revert**. Selecting it restores the previous snapshot as the working copy.
+- User-edited working copies may be checkpointed as immutable versions when needed to avoid losing work before navigation or approval.
+- Compare mode exposes **Revert**. Selecting it restores the previous snapshot as the working copy without deleting newer snapshots.
 - Review state ends when the user edits, reverts, sends, or refines again.
 - User approval marks the selected version as `ready` for implementation.
 - Editing or branching from a ready artifact returns the working artifact to draft state until the user approves a version again.

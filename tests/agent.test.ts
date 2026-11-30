@@ -28,6 +28,20 @@ describe('deterministic mock agent', () => {
     expect(preview.patch.ops.some((op) => op.op === 'set' && op.id === 'n1' && op.value === 'doc.question')).toBe(true);
   });
 
+  it('infers AI R&D node roles and semantic edge roles conservatively', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('n1', 'box', { x: 0, y: 0, width: 192, height: 72 }, { label: 'Training run' }),
+      makeNode('n2', 'box', { x: 280, y: 0, width: 192, height: 72 }, { label: 'Evaluation harness' })
+    ];
+    artifact.edges = [makeEdge('e1', 'arrow', { x: 192, y: 36 }, { x: 280, y: 36 }, { fromId: 'n1', toId: 'n2' })];
+    const preview = buildMockRefinement(artifact);
+
+    expect(preview.patch.ops.some((op) => op.op === 'set' && op.id === 'n1' && op.field === 'role' && op.value === 'ai.training-run')).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'set' && op.id === 'n2' && op.field === 'role' && op.value === 'ai.evaluation')).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'set' && op.id === 'e1' && op.field === 'role' && op.value === 'ai.evaluates')).toBe(true);
+  });
+
   it('applies a staged patch exactly once and rejects stale patches', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
