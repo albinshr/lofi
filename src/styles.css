@@ -151,3 +151,18 @@ button.active {
     transition: background-color 120ms ease, border-color 120ms ease;
   }
 }
+
+.text-editor {
+  position: absolute;
+  z-index: 15;
+  border: 1px solid var(--wf-color-accent);
+  border-radius: 2px;
+  background: var(--wf-color-paper);
+  color: var(--wf-color-ink);
+  padding: 0;
+  font-family: var(--wf-font-family);
+  line-height: 1.25;
+  resize: none;
+  outline: none;
+  overflow: hidden;
+}

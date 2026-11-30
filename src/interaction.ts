@@ -4,7 +4,7 @@ import { cloneArtifact } from './scene';
 import { expandScreenSelection, syncScreenParents } from './screens';
 import type { Artifact, Bounds, Point, SceneNode } from './types';
 
-export type Tool = 'select' | 'draw' | 'erase';
+export type Tool = 'select' | 'draw' | 'erase' | 'text';
 export type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 export type EdgeEnd = 'from' | 'to';
 

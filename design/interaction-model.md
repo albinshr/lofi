@@ -24,6 +24,14 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - Slow mouse/trackpad input receives light adaptive smoothing. Raw strokes remain local debugging data.
 - Draw a small head at the end of the same line stroke to make an arrow.
 
+### Text
+
+- Select the text tool or press `T`, then click the board to create text.
+- Text commits when the editor loses focus or when the user presses `Cmd/Ctrl+Enter`.
+- `Escape` cancels the active text edit.
+- Double-click existing text to edit it. Clicking existing text with the text tool also opens it for editing.
+- Text remains a semantic scene node; the textarea is temporary editing chrome, not the source of truth.
+
 ### Editing
 
 - Click selects.
@@ -72,6 +80,7 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 | Select | `V` |
 | Draw | `D` |
 | Erase | `E` |
+| Text | `T` |
 | Send to agent | `Cmd/Ctrl+Enter` |
 | Refine with agent | `R` when not editing text |
 | Apply active preview | `Enter` when not editing text |

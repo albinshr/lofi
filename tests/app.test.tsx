@@ -22,7 +22,7 @@ describe('minimal app shell', () => {
     expect(markup).toContain('Add mobile screen');
     expect(markup).toContain('Add desktop screen');
     expect(markup).toContain('Delete page');
-    expect(markup).not.toContain('Text (T)');
+    expect(markup).toContain('Text (T)');
     expect(markup).not.toContain('Refine');
     expect(markup).not.toContain('Send');
   });

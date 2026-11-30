@@ -14,6 +14,7 @@ import {
 } from './spatial';
 import { isScreenNode } from './screens';
 import type { Artifact, Bounds, Point, SceneEdge, SceneNode } from './types';
+import { wrapText } from './text';
 
 type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 type EdgeEnd = 'from' | 'to';
@@ -568,24 +569,6 @@ function EdgeSelection({
 function pathData(node: SceneNode): string {
   if (!node.points || node.points.length === 0) return '';
   return node.points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
-}
-
-function wrapText(text: string, width: number, fontSize: number): string[] {
-  const maxChars = Math.max(4, Math.floor(width / (fontSize * 0.55)));
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (candidate.length > maxChars && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = candidate;
-    }
-  }
-  if (line) lines.push(line);
-  return lines.length ? lines : [''];
 }
 
 function colorVar(token: string): string {

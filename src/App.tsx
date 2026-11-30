@@ -4,6 +4,7 @@ import {
   clampZoom,
   panCameraByScreenDelta,
   screenToWorld,
+  worldToScreen,
   worldRebaseOffset,
   zoomCameraAt,
   type CameraState,
@@ -32,13 +33,24 @@ import { loadLocalPages, saveLocalPages } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, expandScreenSelection, type ScreenKind } from './screens';
+import { textHeight } from './text';
 import type { Artifact, Bounds, Point, SceneNode, StrokePoint } from './types';
 
 const tools: Array<{ id: Tool; label: string; shortcut: string }> = [
   { id: 'select', label: 'Select', shortcut: 'V' },
   { id: 'draw', label: 'Draw', shortcut: 'D' },
-  { id: 'erase', label: 'Erase', shortcut: 'E' }
+  { id: 'erase', label: 'Erase', shortcut: 'E' },
+  { id: 'text', label: 'Text', shortcut: 'T' }
 ];
+
+interface TextEditing {
+  id: string | null;
+  x: number;
+  y: number;
+  width: number;
+  value: string;
+  role: string;
+}
 
 export default function App() {
   const [pagesState, setPagesState] = useState<PagesState>(() => loadLocalPages() ?? createPagesState());
@@ -51,6 +63,7 @@ export default function App() {
   const [activeStroke, setActiveStroke] = useState<StrokePoint[]>([]);
   const [marquee, setMarquee] = useState<{ start: Point; current: Point } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
+  const [editingText, setEditingText] = useState<TextEditing | null>(null);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -64,6 +77,7 @@ export default function App() {
   const activePageIdRef = useRef(pagesState.activePageId);
   const cameraByPage = useRef(new Map<string, CameraState>());
   const strokeZoomRef = useRef(1);
+  const editingTextRef = useRef<TextEditing | null>(null);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -206,6 +220,7 @@ export default function App() {
       if (key === 'v') setTool('select');
       if (key === 'd' || key === 's') setTool('draw');
       if (key === 'e') setTool('erase');
+      if (key === 't') setTool('text');
       if (key === 'delete' || key === 'backspace') deleteSelection();
       if (key === 'escape') handleEscape();
       if (event.key.startsWith('Arrow')) nudgeSelection(event.key, (event.shiftKey ? 8 : 1) / cameraRef.current.zoom, event);
@@ -360,12 +375,13 @@ export default function App() {
     } else if (tool === 'erase') {
       dragRef.current = { type: 'erase' };
       eraseAt(point);
+    } else if (tool === 'text') {
     } else {
       dragRef.current = { type: 'marquee', start: point };
       setMarquee({ start: point, current: point });
       setSelection([]);
     }
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (tool !== 'text') event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>): void {
@@ -419,10 +435,15 @@ export default function App() {
   }
 
   function onPointerUp(event: React.PointerEvent<HTMLDivElement>): void {
+    const point = toWorld(event);
+    const targetNode = event.target instanceof Element ? event.target.closest('[data-node-id]') : null;
+    if (tool === 'text' && !dragRef.current && !targetNode) {
+      startTextEditing(point);
+      return;
+    }
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
-    const point = toWorld(event);
     if (drag.type === 'draw') {
       completeStroke(point, event.pointerType);
       return;
@@ -505,6 +526,70 @@ export default function App() {
     return similar ? { ...result.bounds, width: similar.bounds.width, height: similar.bounds.height } : result.bounds;
   }
 
+  function setTextEditingState(next: TextEditing | null): void {
+    editingTextRef.current = next;
+    setEditingText(next);
+  }
+
+  function startTextEditing(point: Point, node?: SceneNode): void {
+    setTextEditingState({
+      id: node?.id ?? null,
+      x: node?.bounds.x ?? point.x,
+      y: node?.bounds.y ?? point.y,
+      width: node?.bounds.width ?? 240,
+      value: node?.label ?? '',
+      role: node?.role ?? 'doc.paragraph'
+    });
+  }
+
+  function cancelTextEditing(): void {
+    setTextEditingState(null);
+  }
+
+  function finishTextEditing(): void {
+    const edit = editingTextRef.current;
+    if (!edit) return;
+    setTextEditingState(null);
+    const label = edit.value.replace(/\s+$/,'');
+    const currentArtifact = artifactRef.current;
+    if (!label) {
+      if (edit.id) {
+        commitScene(removeIds(currentArtifact, [edit.id]));
+        setSelection([]);
+      }
+      return;
+    }
+
+    const next = cloneArtifact(currentArtifact);
+    const height = textHeight(label, edit.width);
+    if (edit.id) {
+      const node = next.nodes.find((entry) => entry.id === edit.id);
+      if (!node) return;
+      node.label = label;
+      node.bounds.height = height;
+      node.parentId = containingScreenId(next, node.bounds);
+    } else {
+      const id = allocateNodeId(next);
+      next.nodes.push(makeNode(id, 'text', { x: edit.x, y: edit.y, width: edit.width, height }, {
+        role: edit.role,
+        label,
+        zIndex: 10 + next.nodes.length
+      }));
+      const created = next.nodes.find((node) => node.id === id);
+      if (created) created.parentId = containingScreenId(next, created.bounds);
+      setSelection([id]);
+    }
+    commitScene(next);
+  }
+
+  function onNodeDoubleClick(event: React.MouseEvent<SVGElement>, id: string): void {
+    const node = artifactRef.current.nodes.find((entry) => entry.id === id);
+    if (!node || node.primitive !== 'text') return;
+    event.stopPropagation();
+    setSelection([id]);
+    startTextEditing({ x: node.bounds.x, y: node.bounds.y }, node);
+  }
+
   function eraseAt(point: Point): void {
     const currentArtifact = artifactRef.current;
     const hit = hitTest(currentArtifact, point, 6 / cameraRef.current.zoom);
@@ -516,6 +601,12 @@ export default function App() {
 
   function onNodePointerDown(event: React.PointerEvent<SVGElement>, id: string): void {
     if (spaceDown) return;
+    const node = artifactRef.current.nodes.find((entry) => entry.id === id);
+    if (tool === 'text' && node?.primitive === 'text') {
+      event.stopPropagation();
+      startTextEditing({ x: node.bounds.x, y: node.bounds.y }, node);
+      return;
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     if (tool === 'erase') {
       event.stopPropagation();
@@ -687,10 +778,28 @@ export default function App() {
           marquee={marquee ? normalizeBounds(marquee.start, marquee.current) : null}
           onBackgroundPointerDown={onBackgroundPointerDown}
           onNodePointerDown={onNodePointerDown}
+          onNodeDoubleClick={onNodeDoubleClick}
           onEdgePointerDown={onEdgePointerDown}
           onResizeHandlePointerDown={onResizeHandlePointerDown}
           onEndpointPointerDown={onEndpointPointerDown}
         />
+        {editingText ? (
+          <textarea
+            className="text-editor"
+            aria-label="Edit text"
+            value={editingText.value}
+            autoFocus
+            style={textEditorStyle(editingText, camera, viewportSize)}
+            onPointerDown={(event) => event.stopPropagation()}
+            onChange={(event) => setTextEditingState({ ...editingText, value: event.target.value })}
+            onBlur={finishTextEditing}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Escape') cancelTextEditing();
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') finishTextEditing();
+            }}
+          />
+        ) : null}
       </main>
     </div>
   );
@@ -723,12 +832,27 @@ function fitCameraToArtifact(artifact: Artifact, viewport: ViewportSize): Camera
   };
 }
 
+function textEditorStyle(edit: TextEditing, camera: CameraState, viewport: ViewportSize): React.CSSProperties {
+  const topLeft = worldToScreen({ x: edit.x, y: edit.y }, camera, viewport);
+  const height = textHeight(edit.value || 'Text', edit.width);
+  return {
+    left: topLeft.x,
+    top: topLeft.y,
+    width: Math.max(80, edit.width * camera.zoom),
+    height: Math.max(34, height * camera.zoom),
+    fontSize: Math.max(8, 16 * camera.zoom)
+  };
+}
+
 function ToolIcon({ tool }: { tool: Tool }) {
   if (tool === 'select') {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 L18 12 L12 13.5 L15 20 L12 21 L9 14.5 L5 18 Z" /></svg>;
   }
   if (tool === 'draw') {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 L6.5 14.5 L16.5 4.5 L19.5 7.5 L9.5 17.5 Z" /><path d="M14.5 6.5 L17.5 9.5" /></svg>;
+  }
+  if (tool === 'text') {
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 5" /><path d="M12 5 L12 19" /><path d="M9 19 L15 19" /></svg>;
   }
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15 L12.5 7.5 L18 13 L10.5 20.5 L5 20.5 Z" /><path d="M11 9.5 L16 14.5" /><path d="M4 20.5 L20 20.5" /></svg>;
 }
