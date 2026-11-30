@@ -1,4 +1,4 @@
-import { boundsFromPoints, distance, roundBounds } from './geometry';
+import { boundsFromPoints, distance, distanceToSegment, roundBounds } from './geometry';
 import type { Bounds, Point, StrokePoint } from './types';
 
 export type RecognitionKind = 'box' | 'ellipse' | 'image' | 'line' | 'arrow' | 'path';
@@ -107,7 +107,10 @@ export function recognizeStroke(input: StrokePoint[], options: { snap?: boolean 
   }
 
   if (!closed) {
-    const straightLineScore = straightness >= 0.72 ? 0.38 + straightness * 0.46 : 0;
+    // Endpoint distance alone can make a long, bent annotation look straight.
+    const lineTolerance = Math.max(3, endDistance * 0.1);
+    const fitsLine = points.every((point) => distanceToSegment(point, points[0], points[points.length - 1]) <= lineTolerance);
+    const straightLineScore = straightness >= 0.72 && fitsLine ? 0.38 + straightness * 0.46 : 0;
     const lineScore = straightLineScore * (hook.score > 0 ? 1 - hook.score * 0.65 : 1);
     const arrowScore = hook.score > 0 ? 0.36 + hook.score * 0.42 + hook.bodyStraightness * 0.18 : 0;
     if (lineScore > 0) candidates.push({ kind: 'line', score: lineScore, from: points[0], to: points[points.length - 1] });

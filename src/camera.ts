@@ -20,7 +20,7 @@ export interface WorldBounds {
 
 export const MIN_ZOOM = 1e-12;
 export const MAX_ZOOM = 1e12;
-export const DEFAULT_CAMERA: CameraState = { x: 0, y: 0, zoom: 1 };
+export const DEFAULT_CAMERA: CameraState = { x: 0, y: 0, zoom: 0.6 };
 
 export function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return 1;

@@ -175,9 +175,9 @@ function edgeInsideScreen(artifact: Artifact, edge: SceneEdge, screenId: string,
 }
 
 function offsetBounds(bounds: Bounds, dx: number, dy: number): Bounds {
-  return { x: Math.round(bounds.x + dx), y: Math.round(bounds.y + dy), width: bounds.width, height: bounds.height };
+  return { ...bounds, ...offsetPoint(bounds, dx, dy) };
 }
 
 function offsetPoint(point: Point, dx: number, dy: number): Point {
-  return { x: Math.round(point.x + dx), y: Math.round(point.y + dy) };
+  return { x: point.x + dx, y: point.y + dy };
 }

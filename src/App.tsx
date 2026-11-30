@@ -32,7 +32,7 @@ import { activePage, createPagesState, replaceActiveArtifact, type PagesState } 
 import { loadLocalPages, saveLocalPages } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
-import { addScreen, containingScreenId, expandScreenSelection, type ScreenKind } from './screens';
+import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, type ScreenKind } from './screens';
 import { textHeight } from './text';
 import type { Artifact, Bounds, Point, SceneNode, StrokePoint } from './types';
 
@@ -217,13 +217,25 @@ export default function App() {
         applyCamera(fitCameraToArtifact(artifactRef.current, viewportSizeRef.current));
         return;
       }
-      if (key === 'v') setTool('select');
-      if (key === 'd' || key === 's') setTool('draw');
-      if (key === 'e') setTool('erase');
-      if (key === 't') setTool('text');
+      if (mod && key === 'd') {
+        if (selection.length !== 1) return;
+        const copy = duplicateScreen(artifactRef.current, selection[0]);
+        if (!copy) return;
+        event.preventDefault();
+        commitScene(copy.artifact);
+        setSelection([copy.id]);
+        applyCamera(fitCameraToArtifact(copy.artifact, viewportSizeRef.current));
+        return;
+      }
+      if (!mod && !event.altKey && !event.isComposing) {
+        const entry = tools.find(({ shortcut }) => shortcut.toLowerCase() === key);
+        if (entry) setTool(entry.id);
+        else if (key === 's') setTool('draw'); // Existing sketch alias.
+        else if (key === 'a' && !event.repeat) toggleAutosnap();
+      }
       if (key === 'delete' || key === 'backspace') deleteSelection();
       if (key === 'escape') handleEscape();
-      if (event.key.startsWith('Arrow')) nudgeSelection(event.key, (event.shiftKey ? 8 : 1) / cameraRef.current.zoom, event);
+      if (event.key.startsWith('Arrow')) nudgeSelection(event.key, event.shiftKey ? 8 : 1, event);
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key === ' ') setSpaceDown(false);
@@ -437,7 +449,8 @@ export default function App() {
   function onPointerUp(event: React.PointerEvent<HTMLDivElement>): void {
     const point = toWorld(event);
     const targetNode = event.target instanceof Element ? event.target.closest('[data-node-id]') : null;
-    if (tool === 'text' && !dragRef.current && !targetNode) {
+    const targetIsText = targetNode?.getAttribute('data-primitive') === 'text';
+    if (tool === 'text' && !dragRef.current && !targetIsText) {
       startTextEditing(point);
       return;
     }
@@ -672,6 +685,12 @@ export default function App() {
     setSelection([]);
   }
 
+  function toggleAutosnap(): void {
+    const next = !autosnap;
+    setAutosnap(next);
+    localStorage.setItem('wireframe.autosnap', next ? 'on' : 'off');
+  }
+
   function insertScreen(kind: ScreenKind): void {
     const camera = cameraRef.current;
     const result = addScreen(artifactRef.current, kind, { x: camera.x, y: camera.y });
@@ -690,6 +709,7 @@ export default function App() {
               type="button"
               className={`tool-button ${tool === entry.id ? 'active' : ''}`}
               aria-pressed={tool === entry.id}
+              aria-keyshortcuts={entry.shortcut}
               onClick={() => setTool(entry.id)}
               aria-label={`${entry.label} (${entry.shortcut})`}
               title={`${entry.label} (${entry.shortcut})`}
@@ -703,12 +723,9 @@ export default function App() {
           className={`icon-button ${autosnap ? 'active' : ''}`}
           aria-label="Toggle autosnap"
           aria-pressed={autosnap}
-          title={autosnap ? 'Autosnap on' : 'Autosnap off'}
-          onClick={() => setAutosnap((value) => {
-            const next = !value;
-            localStorage.setItem('wireframe.autosnap', next ? 'on' : 'off');
-            return next;
-          })}
+          aria-keyshortcuts="A"
+          title={`Autosnap ${autosnap ? 'on' : 'off'} (A)`}
+          onClick={toggleAutosnap}
         >
           <SnapIcon />
         </button>
@@ -836,6 +853,7 @@ function ScreenIcon({ kind }: { kind: ScreenKind }) {
 
 function preserveIdCounters(snapshot: Artifact, current: Artifact): Artifact {
   const restored = cloneArtifact(snapshot);
+  restored.rev = current.rev + 1;
   restored.metadata.nextNode = Math.max(Number(restored.metadata.nextNode ?? 1), Number(current.metadata.nextNode ?? 1));
   restored.metadata.nextEdge = Math.max(Number(restored.metadata.nextEdge ?? 1), Number(current.metadata.nextEdge ?? 1));
   return restored;

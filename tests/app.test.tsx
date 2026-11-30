@@ -20,6 +20,7 @@ describe('minimal app shell', () => {
     expect(markup).toContain('Toggle autosnap');
     expect(markup).toContain('Add mobile screen');
     expect(markup).toContain('Add desktop screen');
+    expect(markup).toContain('data-camera-zoom="0.6"');
     expect(markup).not.toContain('New page');
     expect(markup).not.toContain('Delete page');
     expect(markup).toContain('Text (T)');
