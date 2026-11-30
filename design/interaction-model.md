@@ -42,7 +42,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - Drag arrow endpoints to connect or disconnect them.
 - `Delete` or `Backspace` removes selected objects.
 - Erase removes drawn objects and edges, but never screen frames.
-- The small close control on a screen frame removes the frame and contained objects; drawing an X remains ordinary ink.
+- The small close control next to a screen frame's label removes the frame and contained objects; drawing an X remains ordinary ink.
 - Arrow keys move selection by `1px`.
 - `Shift+Arrow` moves selection by `8px`.
 - `Cmd/Ctrl+D` duplicates the selected screen frame and its contained objects.

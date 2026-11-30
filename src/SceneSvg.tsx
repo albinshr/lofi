@@ -363,13 +363,13 @@ function ScreenCloseControl({
   zoom: number;
   onClose?: (id: string) => void;
 }) {
-  const inset = 14 / zoom;
   const hitRadius = 12 / zoom;
   const ringRadius = 7 / zoom;
   const focusRadius = 9 / zoom;
   const arm = 3 / zoom;
-  const cx = node.bounds.x + node.bounds.width - inset;
-  const cy = node.bounds.y + inset;
+  const labelWidth = (node.label ?? '').length * 14 * 0.62;
+  const cx = node.bounds.x + labelWidth + 6 / zoom + ringRadius;
+  const cy = node.bounds.y - 17;
 
   function activate(event: React.MouseEvent<SVGElement> | React.KeyboardEvent<SVGElement>): void {
     event.preventDefault();

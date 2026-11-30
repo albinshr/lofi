@@ -81,4 +81,20 @@ describe('SVG rendering contract', () => {
     expect(markup).toContain('aria-label="Close Mobile 1"');
     expect(markup.match(/data-screen-close=/g)).toHaveLength(1);
   });
+
+  it('places the close control next to the screen label outside the frame', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('screen1', 'group', { x: 96, y: 96, width: 390, height: 844 }, { role: 'screen.mobile', label: 'Mobile 1' })
+    ];
+    const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} onScreenClose={() => undefined} />);
+
+    const control = markup.match(/data-screen-close="screen1"[\s\S]*?<circle cx="([\d.]+)" cy="([\d.]+)"/);
+    expect(control).not.toBeNull();
+    const cx = Number(control?.[1]);
+    const cy = Number(control?.[2]);
+    expect(cy).toBeLessThan(96);
+    expect(cx).toBeGreaterThan(96);
+    expect(cx).toBeLessThan(96 + 390);
+  });
 });
