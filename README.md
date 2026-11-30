@@ -1,15 +1,40 @@
 # Wireframe
 
-Wireframe is a semantic sketchpad for software design inside agentic development tools. It lets people draw UI wireframes, architecture diagrams, logic flows, design docs, and implementation ideas, then send structured artifacts to coding agents.
+Wireframe is a semantic sketchpad for software and AI system design inside agentic development tools. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and implementation ideas, then send structured artifacts to coding agents.
 
 ## Core ideas
 
 - Draw rough shapes; the system snaps one stroke into at most one clean primitive.
 - Use mobile, desktop, or open design-canvas templates.
+- Compose AI R&D systems from simple semantic blocks for hypotheses, datasets, training, models, evaluation, agents, compute, and feedback loops.
 - Keep visual output minimal: black, white, gray, and one functional accent.
 - Store artifacts as agent-readable scene graphs, not pixels.
 - Render with web-standard HTML/CSS/SVG.
 - Sync with agents through compact diffs and direct MCP where available.
+
+## Project creation flow
+
+1. User prompts the agent with the wireframe skill and describes the project.
+2. Agent generates a simple editable wireframe before implementation.
+3. User views the wireframe, moves or edits objects, and gives feedback.
+4. Agent applies feedback as a new version.
+5. User navigates backward and forward through versions and repeats feedback.
+6. After explicit approval, the agent builds the application from the approved semantic scene.
+
+## Adoption standard
+
+Wireframe is a tool for other people, not only a demo. Documentation and implementation should protect this adoption loop:
+
+1. Promise: state the outcome in one sentence and show the artifact early.
+2. Install: put the fastest install or run path before advanced architecture.
+3. First success: provide a copy-paste quickstart that produces a visible result in under five minutes.
+4. Examples: keep focused examples for each major feature plus one canonical end-to-end example.
+5. Defaults: work with no configuration; make configuration optional, explicit, and documented with exact defaults.
+6. Compatibility: keep the canonical example and core input format working across releases; call out breaking changes explicitly.
+7. Iteration: preserve fast feedback loops such as live reload or watch behavior where users author content.
+8. Safety: make privileged behavior opt-in and document exact permission requirements.
+9. Distribution: automate verification and release artifacts; do not rely on manual release steps.
+10. Contribution: separate user documentation from maintainer documentation and ask for reproduction context in issue templates.
 
 ## Documentation
 
@@ -39,6 +64,8 @@ npm test
 npm run typecheck
 npm run build
 ```
+
+On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. These shortcuts do not run while editing text.
 
 ## Portable build
 

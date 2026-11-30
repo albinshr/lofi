@@ -200,6 +200,38 @@ Flow roles:
 - `decision`
 - `input-output`
 
+AI R&D system roles:
+
+- `ai.objective`
+- `ai.hypothesis`
+- `ai.dataset`
+- `ai.data-pipeline`
+- `ai.experiment`
+- `ai.training-run`
+- `ai.model`
+- `ai.checkpoint`
+- `ai.evaluation`
+- `ai.metric`
+- `ai.agent`
+- `ai.researcher`
+- `ai.feedback`
+- `ai.compute`
+- `ai.storage`
+- `ai.output`
+
+Useful AI R&D edge roles:
+
+- `ai.consumes`
+- `ai.produces`
+- `ai.trains`
+- `ai.evaluates`
+- `ai.selects`
+- `ai.triggers`
+- `ai.depends-on`
+- `ai.feeds-back`
+
+These roles are semantic hints, not visual shapes or executable logic. Keep confidence low when the correct role is uncertain.
+
 Design-doc roles:
 
 - `doc.title`

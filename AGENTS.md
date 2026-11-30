@@ -36,6 +36,29 @@ Start with the row matching the task. Do not read every design file by default.
 12. Do not add command brushes or special intent tools. Use ordinary draw, selection, erase, and edge semantics.
 13. Agent mutations require preview before application: recognized input, inferred action, and affected targets.
 
+## User-facing tool principles
+
+- Treat the README as an adoption path: outcome first, install or run instructions second, quickstart third, advanced architecture after that.
+- Give every user-facing feature a focused example. Keep one canonical end-to-end example working as a regression check.
+- Prefer sensible defaults over required configuration. Document optional settings with exact default values.
+- Preserve backward-compatible core input and artifact behavior. Call out breaking changes explicitly.
+- Keep privileged or security-sensitive behavior opt-in and document exact permission requirements.
+- Treat automated verification, release artifacts, issue templates, and maintainer docs as part of the product, not optional cleanup.
+
+## Project creation loop
+
+When a user asks to create a project with Wireframe:
+
+1. Infer the project type and desired outcome from the prompt. Ask only blocking questions.
+2. Generate a simple editable wireframe or system diagram first. Do not start with application implementation.
+3. Let the user view the artifact, move or edit objects, draw extra intent, and give feedback in the normal conversation.
+4. Apply feedback through the agent preview boundary and commit each applied update as a new version.
+5. Preserve backward and forward navigation through versions. Use the currently viewed or explicitly selected version as the base for new feedback.
+6. Repeat the feedback loop until the user explicitly approves the artifact or asks for implementation.
+7. Build the application from the approved semantic scene, preserving user edits, labels, naming, and intent.
+
+For AI research or model-development projects, prefer a simple AI R&D system diagram over a UI wireframe unless the user is clearly designing an interface. Use a small set of semantic blocks for the research objective, data, experiment or training run, model, evaluation, feedback, and infrastructure. Keep the diagram editable like simple logic pieces; do not turn it into executable visual logic or infrastructure orchestration in the MVP.
+
 ## GitHub workflow
 
 When the repository is connected to GitHub:

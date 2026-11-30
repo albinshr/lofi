@@ -107,16 +107,25 @@ Draft
 
 Send is an action available in any state, not a lifecycle state by itself. Canceling a preview returns to the prior state without mutation.
 
+### Project creation versions
+
+Project creation starts when the user prompts the agent with the wireframe skill. The agent creates a simple editable wireframe before implementation. The user can view the artifact, move or edit objects, draw additional intent, and respond with feedback in the normal conversation.
+
+Every applied agent update creates an immutable version snapshot. Version navigation must let the user move backward and forward through snapshots without losing the working artifact. Feedback applies to the currently viewed or explicitly selected version. If the user gives feedback while viewing an older version, the agent must treat that version as the base and say so before applying changes.
+
+The agent must not start application implementation only because a wireframe exists. Implementation starts after the user explicitly approves the wireframe or asks the agent to build from it. The implementation handoff uses the approved version as its source of truth.
+
 ### Review behavior
 
 - A refinement response may contain both preview and patch, so confirmation does not require a second agent call.
 - Applying a preview creates a new version snapshot.
 - The refined scene becomes the working copy only after Apply.
 - A **Compare** control toggles between previous and refined versions.
+- Version navigation exposes previous and next snapshots, not only the latest compare pair.
 - Compare mode exposes **Revert**. Selecting it restores the previous snapshot as the working copy.
 - Review state ends when the user edits, reverts, sends, or refines again.
-- Sending the final implementation packet marks that version as `ready`.
-- Editing a ready artifact returns it to draft state.
+- User approval marks the selected version as `ready` for implementation.
+- Editing or branching from a ready artifact returns the working artifact to draft state until the user approves a version again.
 
 ### Change visibility
 

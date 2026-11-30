@@ -8,26 +8,27 @@ Product frame, design principles, user experience, artifact types, and starter t
 
 ## Product frame
 
-Wireframe is a semantic sketchpad for software design inside agentic development tools. It lets people draw UI wireframes, architecture diagrams, logic flows, design docs, and rough implementation ideas, then send those drawings to an agent as structured context.
+Wireframe is a semantic sketchpad for software and AI system design inside agentic development tools. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and rough implementation ideas, then send those drawings to an agent as structured context.
 
 It is not only a UI wireframing tool. It is a shared visual thinking surface for people and coding agents. The canvas is code-native: agents can inspect the same HTML/CSS/SVG structure and tokens that render the artifact.
 
 ### Primary loop
 
 ```text
-draw rough idea
-  -> snap into clean structure
-  -> send to agent
-  -> agent interprets or edits it
-  -> user reviews and draws more
-  -> repeat
-  -> final handoff for implementation
+user prompts agent with the wireframe skill
+  -> agent generates a simple editable wireframe
+  -> user views it, moves or edits objects, and gives feedback
+  -> agent updates the wireframe as a new version
+  -> user navigates backward and forward through versions
+  -> repeat until the user approves the wireframe
+  -> agent builds the application from the approved scene
 ```
 
 ### Audience
 
 - Developers sketching UI before asking an agent to build it.
 - Developers drawing architecture, data flow, or logic before implementation.
+- AI researchers and small teams designing training, evaluation, experiment, and agentic research systems without large-lab infrastructure.
 - Agents interpreting visual intent and editing structured diagrams.
 - People working inside VS Code, Cursor, Claude Code, Codex, Devin, or similar tools.
 
@@ -37,7 +38,7 @@ draw rough idea
 2. **Minimal styling.** Black, white, gray, and one functional accent color.
 3. **Sketch-first input.** The user draws approximately; the system normalizes geometry.
 4. **One shape at a time.** One stroke produces at most one primitive; recognition never merges or splits strokes in the MVP.
-5. **Software-design scope.** UI wireframes, architecture, flows, notes, and design docs share one model.
+5. **Software and AI-system scope.** UI wireframes, AI R&D system diagrams, architecture, flows, notes, and design docs share one model.
 6. **Semantics first.** Every object has structure an agent can inspect without image recognition.
 7. **Agent handoff is core.** The user can always send the current drawing to an agent.
 8. **Shared scene graph.** People edit visually; agents edit structurally; both edit the same artifact.
@@ -48,14 +49,14 @@ draw rough idea
 
 ### Basic flow
 
-1. User opens a wireframe tab or companion window.
-2. User chooses a starting template.
-3. User draws rough boxes, circles, arrows, labels, and notes.
-4. Each stroke snaps into a clean primitive when released.
-5. User selects **Send** to give the artifact to the agent.
-6. Agent interprets the drawing, asks questions, or edits the scene graph.
-7. User reviews changes, draws more, and sends again.
-8. When satisfied, user sends the final version as implementation context.
+1. User prompts the agent with the wireframe skill and describes the project.
+2. Agent creates or opens a wireframe artifact and generates a simple first version.
+3. User views the wireframe, moves or edits objects, changes text, and draws extra intent.
+4. User gives feedback to the agent in the normal conversation.
+5. Agent updates the artifact through the preview boundary and commits the applied result as a new version.
+6. User navigates backward and forward through versions or compares versions while deciding.
+7. User repeats feedback until satisfied, then explicitly approves the wireframe.
+8. Agent uses the approved semantic scene as implementation context and starts building the application.
 
 ### Main rule
 
@@ -63,7 +64,28 @@ The user should never need to understand the object model. The object model exis
 
 ## Artifact types and templates
 
-One artifact can represent a UI wireframe, architecture sketch, logic flow, design doc, or mixed design artifact. The template provides starting structure only; it does not limit what can be drawn.
+One artifact can represent a UI wireframe, architecture sketch, logic flow, design doc, AI R&D system diagram, or mixed design artifact. The template provides starting structure only; it does not limit what can be drawn.
+
+### AI R&D system diagrams
+
+AI R&D diagrams help small teams design frontier-model experiments and autonomous research systems before building infrastructure. They use the same open design canvas, boxes, text, and edges as other artifacts. They must feel closer to rearranging simple logic pieces than to using a formal diagramming notation.
+
+A first version should favor a small number of understandable blocks:
+
+- Research objective or hypothesis
+- Dataset or data pipeline
+- Experiment or training run
+- Model or checkpoint
+- Evaluation or metric
+- Agent, controller, or researcher feedback
+- Compute, storage, or external infrastructure
+- Output, deployment, or next experiment
+
+Edges describe data flow, control flow, dependency, selection, evaluation, triggering, or feedback. Feedback loops are first-class because AI R&D systems often use evaluation results to choose the next experiment.
+
+Agent-generated diagrams should be based on what the user wants to build, not on a fixed template. The agent should infer the minimum useful structure from the prompt, ask only blocking questions, and leave uncertain roles unknown. Users repair the design by moving blocks, editing labels, connecting edges, or giving feedback in conversation.
+
+The MVP uses these diagrams as design artifacts. It does not execute visual logic, provision infrastructure, or orchestrate experiments.
 
 Template reference images are stored locally:
 

@@ -15,6 +15,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Local geometric shape recognition and snapping.
 - Connected arrows/edges.
 - Multi-screen user flows on the design canvas using fixed-size screen frames.
+- AI R&D system diagrams using simple semantic blocks and typed edges.
 - Screen duplication for fast iteration.
 - Semantic roles and editable labels.
 - Design-doc text blocks and notes.
@@ -27,6 +28,8 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Interpretation preview before agent mutation.
 - Staged MCP patch application after user confirmation.
 - Compare previous/refined version.
+- Backward and forward navigation through version snapshots.
+- Explicit wireframe approval before implementation handoff.
 - Export or handoff of structured scene graph.
 
 ### Excluded
@@ -43,6 +46,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Collaboration between multiple people.
 - Hand-drawn rendering filters.
 - Automatic background sending to agents.
+- Executable visual logic, experiment orchestration, or infrastructure provisioning.
 
 ## Acceptance criteria
 
@@ -57,16 +61,19 @@ The design is working when:
 7. Arrows can connect objects and become first-class edges, including objects in different screen frames.
 8. A user can add, move, duplicate, and connect multiple mobile or desktop screen frames in one flow.
 9. Every object has structured primitive, role, label, bounds, parent, and status data.
-10. A design doc can contain editable headings, paragraphs, decisions, questions, diagrams, and notes.
-11. The user can send the artifact to an agent as a compact structured packet plus optional rendered visual context.
-12. The agent can refine alignment and semantics without needing image recognition.
-13. Agent interpretation preview shows recognized input, inferred action, affected targets, and uncertainty before mutation.
-14. Agent changes are visible and reversible.
-15. The user can iterate repeatedly and send the final artifact for implementation.
-16. The visual output remains black, white, gray, and one functional accent by default.
-17. Rendered nodes and edges are inspectable HTML/CSS/SVG with stable data attributes.
-18. Scene objects reference semantic token names rather than raw color values.
-19. Iterative agent sync uses revision diffs instead of resending unchanged full scenes.
-20. MCP-capable hosts can pull scene projections and stage scene patches directly.
-21. Staged patches mutate the working scene only after user confirmation.
-22. The UI exposes no tool or panel that does not serve the draw-send-refine loop.
+10. A user can compose a simple AI R&D experiment system with objective, dataset, training run, model, evaluation, and feedback edges without choosing specialized tools.
+11. The agent can infer AI R&D node and edge roles conservatively from labels and layout, leaving uncertain semantics unknown.
+12. A design doc can contain editable headings, paragraphs, decisions, questions, diagrams, and notes.
+13. The user can send the artifact to an agent as a compact structured packet plus optional rendered visual context.
+14. The agent can refine alignment and semantics without needing image recognition.
+15. Agent interpretation preview shows recognized input, inferred action, affected targets, and uncertainty before mutation.
+16. Agent changes are visible and reversible.
+17. The user can iterate repeatedly, navigate backward and forward through versions, approve the final artifact, and send that approved version for implementation.
+18. The agent does not start application implementation before explicit user approval or an explicit build request.
+19. The visual output remains black, white, gray, and one functional accent by default.
+20. Rendered nodes and edges are inspectable HTML/CSS/SVG with stable data attributes.
+21. Scene objects reference semantic token names rather than raw color values.
+22. Iterative agent sync uses revision diffs instead of resending unchanged full scenes.
+23. MCP-capable hosts can pull scene projections and stage scene patches directly.
+24. Staged patches mutate the working scene only after user confirmation.
+25. The UI exposes no tool or panel that does not serve the draw-send-refine loop.

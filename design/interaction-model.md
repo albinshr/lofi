@@ -61,7 +61,7 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 ### Single board and screen frames
 
 - The artifact is one infinite board. There are no page creation, deletion, or switching controls.
-- Mobile and desktop controls insert fixed-size placeholder frames near the current viewport center.
+- Mobile and desktop controls insert fixed-size placeholder frames near the current viewport center, then fit the camera so the screen arrangement is visible.
 - Screen frames are content containers inside the board, not pages.
 
 ### Navigation
