@@ -1,0 +1,136 @@
+# Token-efficient architecture
+
+Code-native rendering, compact serialization, response projections, revision sync, MCP, and token import.
+
+[Design index](README.md) · [Previous: Agent interaction loop](agent-loop.md) · [Next: Visual system](visual-system.md)
+
+---
+
+## Token-efficient code-native architecture
+
+Token efficiency is a product requirement, not an implementation detail. Agents should spend context on meaning, not on decoding pixels or repeatedly receiving unchanged state.
+
+### Rendering contract
+
+- Render the artifact as web-standard HTML/CSS/SVG, not WebGL or a proprietary scene format.
+- Use HTML for shell controls and overlays.
+- Use inline SVG for vector geometry, rendered text, guides, and selection affordances.
+- Do not use raster `<canvas>` or WebGL as the source-of-truth renderer.
+- Every rendered node exposes `data-node-id`, `data-role`, and `data-primitive`.
+- Every rendered edge exposes `data-edge-id`, `data-from`, and `data-to`.
+- Raster PNG export is derived output only, never the canonical representation.
+- Use CSS custom properties for visual tokens. Do not inline raw colors when a semantic token exists.
+
+This keeps the canvas inspectable with normal browser DOM/CSS knowledge. Agents can read the rendered structure directly, while the scene graph remains the precise source of truth.
+
+### Compact serialization rules
+
+- Use short stable IDs such as `n7` and `e2`; avoid long opaque IDs in common payloads.
+- Use integer coordinates and dimensions whenever possible.
+- Omit default values instead of serializing them repeatedly.
+- Store token names such as `ink` and `paper`, not raw hex values.
+- Store object references for connected edges, not duplicate endpoint geometry.
+- Do not embed base64 PNGs in normal agent payloads.
+- Prefer SVG references or generated snapshots over inline rendered markup.
+- Group repeated structure instead of expanding it when repetition is semantically exact.
+- Keep human-readable labels because they carry high semantic value per token.
+
+### Agent response modes
+
+Agents should request the smallest useful projection:
+
+| Mode | Contents | Use |
+|---|---|---|
+| `summary` | Artifact metadata, counts, top-level tree, labels, roles, edge summary | Orientation and planning |
+| `diff` | Changes since a known revision | Iteration and sync |
+| `selection` | Full data for selected node/edge IDs plus immediate relations | Focused editing |
+| `viewport` | Nodes/edges intersecting a bounds rectangle | Large canvas navigation |
+| `full` | Complete scene graph | Export, final handoff, or first load |
+
+`full` should not be the default iterative payload.
+
+### Staged interpretation budget
+
+Research favors feedforward, but continuous full-scene AI interpretation is too expensive. Wireframe uses staged interpretation:
+
+1. Local geometric recognition runs immediately without an LLM.
+2. Agent interpretation happens only after explicit Send/Refine or a host-approved incremental trigger.
+3. Agent requests use `diff`, `selection`, or `viewport` projections whenever possible.
+4. Interpretation responses may include both preview and patch in one response, avoiding a second agent call after user confirmation.
+5. Cache interpretation by artifact `rev` and changed object IDs; do not reinterpret unchanged objects.
+6. Do not send continuous full-scene prompts in the background.
+
+This preserves transparency without sacrificing token efficiency.
+
+### Revision and diff sync
+
+- Every applied mutation batch increments artifact `rev` by exactly 1.
+- Agents pass `baseRev` when writing.
+- The server rejects stale writes instead of silently overwriting newer user edits.
+- Responses return `rev` and changed IDs; include an inverse patch only when requested.
+- Unchanged objects are never resent in a diff response.
+- If the client has no local state, it may fetch `summary` first and hydrate only needed regions.
+
+Patch operations use semantic verbs:
+
+```json
+{
+  "baseRev": 12,
+  "ops": [
+    { "op": "move", "id": "n7", "x": 96, "y": 120 },
+    { "op": "set", "id": "n7", "field": "role", "value": "button" },
+    { "op": "connect", "edge": "e2", "from": "n7", "to": "n9" }
+  ]
+}
+```
+
+### Direct MCP sync
+
+Wireframe exposes an MCP server so agents can pull and push canvas changes directly. MCP is the preferred transport when the host supports it.
+
+Core resources:
+
+- `wireframe://artifacts`
+- `wireframe://artifact/{id}/summary`
+- `wireframe://artifact/{id}/scene`
+- `wireframe://artifact/{id}/tokens`
+- `wireframe://artifact/{id}/render.svg`
+
+Core tools:
+
+- `list_artifacts`
+- `get_artifact_summary`
+- `get_scene_diff`
+- `get_selection`
+- `get_viewport`
+- `stage_scene_patch`
+- `apply_staged_patch`
+- `discard_staged_patch`
+- `get_tokens`
+- `upsert_tokens`
+- `import_codebase_tokens`
+- `render_snapshot`
+
+MCP rules:
+
+- `get_scene_diff` requires `sinceRev` when the agent has prior state.
+- `stage_scene_patch` requires `baseRev` and does not mutate the working scene.
+- `apply_staged_patch` is a user-confirmed client operation. Untrusted agent sessions must not be able to apply their own staged patches directly.
+- `discard_staged_patch` drops a rejected proposal without changing `rev`.
+- If the transport cannot enforce that boundary, do not expose staged-patch application over MCP.
+- Reads default to `summary`; agents explicitly opt into heavier projections.
+- Subscriptions or notifications may be used when both client and server support them; otherwise agents poll `rev` cheaply.
+- MCP responses use the same compact serialization rules as the send packet.
+
+### Codebase token import
+
+Agents can import design tokens from a repository instead of recreating style rules manually.
+
+Import sources may include:
+
+- CSS custom properties.
+- Tailwind theme configuration.
+- Existing utility-class conventions.
+- Component-level constants when explicitly provided.
+
+The importer maps source tokens into Wireframe token names, records the source mapping, and preserves original names as aliases. This makes later code generation more direct and reduces translation tokens.

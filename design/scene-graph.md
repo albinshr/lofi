@@ -1,0 +1,222 @@
+# Semantic scene graph
+
+Artifact, node, edge, role, and relationship models shared by people and agents.
+
+[Design index](README.md) · [Previous: Interaction model](interaction-model.md) · [Next: Agent interaction loop](agent-loop.md)
+
+---
+
+## Semantic scene graph
+
+The source of truth is a structured scene graph. Rendering uses web-standard HTML/CSS/SVG, and the artifact is never only pixels.
+
+### Artifact
+
+```json
+{
+  "id": "a1",
+  "kind": "ui-wireframe",
+  "template": "desktop",
+  "title": "Checkout redesign",
+  "status": "draft",
+  "rev": 3,
+  "nodes": [],
+  "edges": [],
+  "metadata": {
+    "createdBy": "user",
+    "updatedBy": "agent"
+  }
+}
+```
+
+Artifact kinds:
+
+- `ui-wireframe`
+- `architecture`
+- `flow`
+- `design-doc`
+- `mixed`
+
+The kind may be inferred from the template and content, but the user or agent can correct it.
+
+### Node model
+
+```json
+{
+  "id": "n7",
+  "primitive": "box",
+  "role": "service",
+  "label": "Billing API",
+  "bounds": { "x": 320, "y": 240, "width": 192, "height": 72 },
+  "parentId": "n3",
+  "zIndex": 4,
+  "source": "user",
+  "status": "draft",
+  "confidence": 0.82,
+  "style": {
+    "stroke": "ink",
+    "fill": "paper",
+    "strokeWidth": 2
+  },
+  "layout": {
+    "snapped": true,
+    "snapTarget": "template.design.grid",
+    "sizeQuantum": 24,
+    "constraints": []
+  }
+}
+```
+
+Required node fields:
+
+- `id`
+- `primitive`
+- `role`
+- `label`
+- `bounds`
+- `parentId`
+- `zIndex`
+- `source`: `user`, `agent`, or `template`
+- `status`: `draft`, `proposed`, or `refined`
+- `confidence`
+
+Primitive types:
+
+- `box`
+- `ellipse`
+- `text`
+- `image`
+- `path`
+- `group`
+
+### Edge model
+
+Arrows and meaningful lines are first-class edges, not decorative strokes.
+
+```json
+{
+  "id": "e2",
+  "kind": "arrow",
+  "role": "depends-on",
+  "label": "reads from",
+  "fromId": "n7",
+  "toId": "n9",
+  "direction": "forward",
+  "source": "user",
+  "confidence": 0.9
+}
+```
+
+Required edge fields:
+
+- `id`
+- `kind`: `line` or `arrow`
+- `role`
+- `label`
+- `fromId`
+- `toId`
+- `direction`
+- `source`
+- `confidence`
+
+Edges may be floating when the user has not connected them to objects yet. Floating endpoints store coordinates instead of object IDs.
+
+### Sketch intent and persistence
+
+Research on free-form code sketching shows that marks can communicate operations, details, or edit scope rather than final visual content. Wireframe therefore separates geometric shape from sketch intent.
+
+Optional `intent` values for nodes and edges:
+
+| Intent | Meaning | Default persistence |
+|---|---|---|
+| `artifact` | Part of the design artifact itself | Persistent |
+| `command` | Requests an operation or transformation | Ephemeral |
+| `parameter` | Adds constraints, details, or pseudocode for a command | Ephemeral |
+| `target` | Marks the object, group, or region an operation should affect | Ephemeral |
+| `context` | Provides explanatory reference material | Persistent unless deleted |
+| `unknown` | Intent cannot yet be inferred safely | Persistent until reviewed |
+
+Rules:
+
+- `artifact` is the default and should be omitted from compact payloads.
+- Instruction intents are optional metadata, not separate drawing tools.
+- Do not introduce command brushes or special-purpose intent modes.
+- Ephemeral instruction marks may be consumed by an agent refinement and then hidden or removed only after user review.
+- If intent is ambiguous, leave it `artifact` or `unknown`; do not invent a command.
+- Edges may carry intent too. An arrow can be artifact structure, a target reference, or a command depending on context.
+
+### Role vocabulary
+
+Keep the base vocabulary small. Agents and users can add namespaced roles when needed.
+
+General roles:
+
+- `frame`
+- `container`
+- `section`
+- `note`
+- `annotation`
+- `instruction`
+- `pseudocode`
+- `reference`
+- `unknown`
+
+UI roles:
+
+- `navigation`
+- `sidebar`
+- `content`
+- `card`
+- `button`
+- `input`
+- `image`
+- `avatar`
+- `text`
+- `list`
+- `progress`
+- `divider`
+
+Software architecture roles:
+
+- `client`
+- `service`
+- `api`
+- `database`
+- `queue`
+- `cache`
+- `worker`
+- `external-system`
+- `function`
+- `data`
+- `state`
+
+Flow roles:
+
+- `start`
+- `end`
+- `process`
+- `decision`
+- `input-output`
+
+Design-doc roles:
+
+- `doc.title`
+- `doc.section`
+- `doc.paragraph`
+- `doc.decision`
+- `doc.question`
+- `doc.todo`
+
+### Agent-readable relations
+
+Store relationships explicitly when knowable:
+
+- Containment through `parentId`.
+- Ordering through `zIndex` and layout order.
+- Connectivity through edge `fromId` and `toId`.
+- Intended operation scope through optional `intent` and connected target edges.
+- Repetition through optional `repeats` metadata.
+- Template slot through optional `slotId`.
+- Document sections through nested text/group structure.
+
+Do not require agents to recover structure from pixels.
