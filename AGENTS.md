@@ -35,6 +35,7 @@ Start with the row matching the task. Do not read every design file by default.
 11. Preserve user labels, naming conventions, formatting conventions, and intent. Agent changes must be visible and reversible.
 12. Do not add command brushes or special intent tools. Use ordinary draw, selection, erase, and edge semantics.
 13. Agent mutations require preview before application: recognized input, inferred action, and affected targets.
+14. Do not embed agent conversation in Wireframe. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
 
 ## User-facing tool principles
 

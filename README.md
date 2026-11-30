@@ -68,16 +68,47 @@ npm run build
 
 Quickstart:
 
-1. Run `npm run dev` and open the local URL.
-2. Describe an app or AI research system in **Project prompt**, then choose **Generate artifact**. On an empty board you can also use **Try AI eval loop** or **Try mobile app**.
+1. Run `npm run dev` and open the local URL in the browser surface your agent can inspect.
+2. In the host agent conversation, describe the app or AI research system. The agent calls `window.wireframeHost.generate(prompt)` and the first wireframe appears on the board.
 3. Move blocks, edit text, draw shapes, or connect arrows.
-4. Type feedback such as `close the feedback loop`, choose **Refine**, review the preview, then choose **Apply preview**.
-5. Use the version arrows to move backward and forward. Use **Compare** and **Revert** to inspect or restore an earlier snapshot.
-6. Choose **Approve**, then **Copy handoff** to copy a no-reprompt implementation brief with the approved compact scene embedded. If clipboard access is unavailable, the brief downloads as Markdown.
+4. Give feedback in the same agent conversation. The agent calls `refine(feedback)` or stages a structured patch. Review the preview on the canvas, then choose **Apply preview** only if the interpretation is correct.
+5. Ask the agent to move backward or forward through versions, compare versions, or revert. The canvas renders the selected review state while the conversation stays in the host agent.
+6. Ask the agent to approve the final wireframe. `implementationHandoff()` then returns a no-reprompt implementation brief with the approved compact scene embedded.
+
+If the board already has content, `generate(prompt)` does not overwrite it. It stages a replacement preview first; applying that preview is the only action that changes the working copy. Earlier content remains available in immutable versions.
 
 A compact AI R&D feedback-loop example lives at [`examples/ai-rd-feedback-loop.json`](examples/ai-rd-feedback-loop.json).
 
-On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **R** to refine, **Enter** to apply an active preview, **C** to compare, and **Cmd/Ctrl+Enter** to copy or download the send packet. Use the toolbar zoom controls or **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
+On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **Enter** to apply an active preview. Use the toolbar zoom controls or **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
+
+
+## Host agent bridge
+
+Wireframe does not embed its own agent conversation. The host agent owns prompts and feedback; the canvas owns drawing, preview, and confirmation. When the host can evaluate JavaScript in the browser surface, it uses `window.wireframeHost`:
+
+```js
+const host = window.wireframeHost;
+host.summary();                    // compact artifact, preview, and version state
+host.packet('interpret', 'summary');
+await host.generate('customer service dashboard');
+await host.refine('close the feedback loop');
+await host.stagePatch({
+  baseRev: 3,
+  ops: [{ op: 'set', id: 'n4', field: 'label', value: 'Metrics' }]
+}, {
+  inferredActions: ['rename n4 to Metrics'],
+  affectedTargets: ['n4']
+});
+await host.applyPreview();               // only after user confirmation
+await host.previousVersion();
+await host.nextVersion();
+await host.compare();
+await host.revert();
+await host.approve();
+await host.implementationHandoff();
+```
+
+Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`. MCP remains the preferred host transport when available; this bridge is the companion-browser transport.
 
 ## Portable build
 

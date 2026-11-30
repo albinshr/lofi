@@ -12,7 +12,8 @@ export type PatchOp =
   | { op: 'connect'; edge: string; from?: string | null; to?: string | null }
   | { op: 'addNode'; node: SceneNode }
   | { op: 'addEdge'; edge: SceneEdge }
-  | { op: 'remove'; id: string };
+  | { op: 'remove'; id: string }
+  | { op: 'replaceArtifact'; artifact: Artifact };
 
 export interface ScenePatch {
   baseRev: number;
@@ -29,6 +30,7 @@ export interface RefinementPreview {
   changeList: string[];
   patch: ScenePatch;
   confidence: number;
+  note?: string;
 }
 
 export function buildMockRefinement(artifact: Artifact): RefinementPreview {
@@ -256,6 +258,22 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
         edge.toId = op.to === undefined ? edge.toId : op.to;
         markRefined(edge);
       }
+    }
+    if (op.op === 'replaceArtifact') {
+      const replacement = cloneArtifact(op.artifact);
+      next.kind = replacement.kind;
+      next.template = replacement.template;
+      next.title = replacement.title;
+      next.status = 'draft';
+      next.nodes = replacement.nodes;
+      next.edges = replacement.edges;
+      next.metadata = {
+        ...next.metadata,
+        ...replacement.metadata,
+        createdBy: next.metadata.createdBy,
+        nextNode: Math.max(Number(next.metadata.nextNode ?? 1), Number(replacement.metadata.nextNode ?? 1)),
+        nextEdge: Math.max(Number(next.metadata.nextEdge ?? 1), Number(replacement.metadata.nextEdge ?? 1))
+      };
     }
     if (op.op === 'addNode') next.nodes.push(structuredClone(op.node));
     if (op.op === 'addEdge') next.edges.push(structuredClone(op.edge));

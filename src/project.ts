@@ -1,3 +1,4 @@
+import type { RefinementPreview } from './agent';
 import { generateAiRdArtifact } from './ai';
 import { allocateNodeId, createArtifact, makeNode } from './scene';
 import type { Artifact } from './types';
@@ -48,4 +49,62 @@ export function generateUiWireframeArtifact(prompt: string): Artifact {
 
 export function generateProjectArtifact(prompt: string): Artifact {
   return isAiResearchPrompt(prompt) ? generateAiRdArtifact(prompt) : generateUiWireframeArtifact(prompt);
+}
+
+export function buildGeneratedReplacementPreview(base: Artifact, generated: Artifact): RefinementPreview {
+  const replacement = rebaseGeneratedArtifactIds(base, generated);
+  const prompt = typeof generated.metadata.prompt === 'string' ? generated.metadata.prompt : generated.title;
+  const kindLabel = replacement.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe';
+  const affectedTargets = [...base.nodes.map((node) => node.id), ...base.edges.map((edge) => edge.id)].sort();
+  return {
+    id: `replace-preview-${base.rev}`,
+    baseRev: base.rev,
+    recognizedInput: [
+      `existing artifact: ${base.nodes.length} nodes and ${base.edges.length} edges`,
+      `new project prompt: “${prompt}”`
+    ],
+    inferredActions: [`replace the working copy with a generated ${kindLabel}`],
+    affectedTargets,
+    uncertainty: ['replacement changes the working copy; immutable versions preserve the previous artifact'],
+    changeList: [`replaced “${base.title}” with “${replacement.title}”`],
+    patch: { baseRev: base.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] },
+    confidence: 0.86,
+    note: `replace with generated wireframe: ${prompt}`
+  };
+}
+
+function rebaseGeneratedArtifactIds(base: Artifact, generated: Artifact): Artifact {
+  const replacement = structuredClone(generated);
+  let nextNode = Math.max(Number(base.metadata.nextNode ?? 1), nextCounter(base.nodes.map((node) => node.id), 'n'));
+  let nextEdge = Math.max(Number(base.metadata.nextEdge ?? 1), nextCounter(base.edges.map((edge) => edge.id), 'e'));
+  const nodeIds = new Map<string, string>();
+
+  for (const node of replacement.nodes) {
+    const id = `n${nextNode}`;
+    nextNode += 1;
+    nodeIds.set(node.id, id);
+    node.id = id;
+  }
+  for (const edge of replacement.edges) {
+    const id = `e${nextEdge}`;
+    nextEdge += 1;
+    edge.id = id;
+  }
+  for (const node of replacement.nodes) {
+    if (node.parentId) node.parentId = nodeIds.get(node.parentId) ?? node.parentId;
+  }
+  for (const edge of replacement.edges) {
+    if (edge.fromId) edge.fromId = nodeIds.get(edge.fromId) ?? edge.fromId;
+    if (edge.toId) edge.toId = nodeIds.get(edge.toId) ?? edge.toId;
+  }
+  replacement.metadata.nextNode = nextNode;
+  replacement.metadata.nextEdge = nextEdge;
+  return replacement;
+}
+
+function nextCounter(ids: string[], prefix: string): number {
+  return ids.reduce((highest, id) => {
+    if (!id.startsWith(prefix)) return highest;
+    return Math.max(highest, Number(id.slice(prefix.length)) || 0);
+  }, 0) + 1;
 }

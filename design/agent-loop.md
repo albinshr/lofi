@@ -12,7 +12,7 @@ The product supports two agent operations.
 
 ### 1. Send
 
-**Send** packages the current artifact for an agent. It is the primary action.
+**Send** packages the current artifact for an agent. It is a host-conversation action, not an embedded Wireframe chat panel.
 
 The send packet contains:
 
@@ -51,12 +51,12 @@ Send transport is host-specific:
 
 - MCP-capable host: send the artifact URI, revision, summary, and intent; the agent pulls detailed projections only as needed.
 - Embedded host without MCP: insert the compact packet into the active agent conversation or workspace context.
-- Companion window: copy the packet to clipboard or write it to a workspace file.
+- Companion window: use the `window.wireframeHost` bridge when JavaScript evaluation is available; otherwise copy the packet to clipboard or write it to a workspace file.
 - Manual fallback: include the full scene graph only when no direct sync mechanism exists.
 
 ### 2. Refine
 
-**Refine** asks the agent to improve the artifact itself. Refinement has an explicit preview boundary: the agent proposes an interpretation and patch, but the client must not mutate the working scene until the user applies the preview.
+**Refine** asks the agent to improve the artifact itself from feedback in the normal host conversation. Refinement has an explicit preview boundary: the agent proposes an interpretation and patch, but the client must not mutate the working scene until the user applies the preview.
 
 The agent may:
 
@@ -148,7 +148,7 @@ The handoff scene is the full compact scene from the approved immutable version,
 - A refinement response may contain both preview and patch, so confirmation does not require a second agent call.
 - Applying a preview creates a new version snapshot.
 - The refined scene becomes the working copy only after Apply.
-- A **Compare** control toggles between previous and refined versions.
+- A host-mediated **Compare** action toggles between previous and refined versions while the canvas shows the selected review state.
 - Version navigation exposes previous and next snapshots, not only the latest compare pair.
 - User-edited working copies may be checkpointed as immutable versions when needed to avoid losing work before navigation or approval.
 - Compare mode exposes **Revert**. Selecting it restores the previous snapshot as the working copy without deleting newer snapshots.

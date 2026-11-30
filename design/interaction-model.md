@@ -10,8 +10,8 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 
 ### Interaction principles
 
-- Let users finish a batch of sketching before explicit Send or Refine.
-- Keep interpretation, preview, correction, and review inside the same canvas surface.
+- Let users finish a batch of sketching before the host agent interprets or refines the artifact.
+- Keep interpretation, preview, correction, and review inside the same canvas surface. Keep agent conversation in the host chat, not in a separate embedded panel.
 - Do not introduce command brushes or separate modes for add, delete, replace, or reference.
 - Do not assign commit or destructive behavior to common marks such as X, checkmarks, or letters.
 - Prefer repair through redrawing, short labels, target references, and object correction over mode switching.
@@ -50,7 +50,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 
 ### Agent preview
 
-- `R` requests agent refinement and interpretation when not editing text.
+- The host agent requests refinement or stages a patch from the normal conversation.
 - When a preview is open, affected targets highlight in-place.
 - `Enter` applies the preview when the preview is active and text is not being edited.
 - `Escape` cancels the preview before applying it.
@@ -74,6 +74,7 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 - Toolbar zoom controls and `Cmd/Ctrl+=` / `Cmd/Ctrl+-` zoom around the viewport center.
 - The toolbar **Fit** control or `Cmd/Ctrl+0` fits existing content to the viewport.
 - The default drawing surface is infinite. The SVG renders the current viewport window into unbounded world coordinates.
+- The background grid is a tiled SVG pattern in screen space. Modulo camera phase and power-of-two spacing keep it continuous while panning and zooming without finite line geometry.
 
 ### Shortcuts
 
@@ -83,10 +84,7 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 | Draw | `D` |
 | Erase | `E` |
 | Text | `T` |
-| Send to agent | `Cmd/Ctrl+Enter` |
-| Refine with agent | `R` when not editing text |
 | Apply active preview | `Enter` when not editing text |
-| Compare previous/current | `C` |
 | Zoom in | `Cmd/Ctrl+=` |
 | Zoom out | `Cmd/Ctrl+-` |
 | Fit content | `Cmd/Ctrl+0` |

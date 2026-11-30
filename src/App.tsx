@@ -29,15 +29,16 @@ import {
   type Tool
 } from './interaction';
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
-import { downloadText, loadLocalPages, loadLocalVersionHistory, saveLocalPages, saveLocalVersionHistory } from './persistence';
+import { loadLocalPages, loadLocalVersionHistory, saveLocalPages, saveLocalVersionHistory } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, isScreenNode, type ScreenKind } from './screens';
 import { textHeight } from './text';
-import { applyPatch, type RefinementPreview } from './agent';
+import { applyPatch, type RefinementPreview, type ScenePatch } from './agent';
 import { buildFeedbackRefinement } from './feedback';
-import { generateProjectArtifact } from './project';
-import { createAgentPacket } from './serialization';
+import { buildGeneratedReplacementPreview, generateProjectArtifact } from './project';
+import { createAgentPacket, toCompactArtifact, type ProjectionMode } from './serialization';
+import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary } from './host';
 import {
   appendVersion,
   approveVersion,
@@ -85,13 +86,11 @@ export default function App() {
   const [spaceDown, setSpaceDown] = useState(false);
   const [editingText, setEditingText] = useState<TextEditing | null>(null);
   const [versionHistory, setVersionHistoryState] = useState<VersionHistory | null>(() => loadLocalVersionHistory(activePage(pagesState).artifact.id));
-  const [projectPrompt, setProjectPrompt] = useState(() => typeof artifact.metadata.prompt === 'string' ? artifact.metadata.prompt : '');
-  const [feedback, setFeedback] = useState('');
-  const [preview, setPreview] = useState<RefinementPreview | null>(null);
-  const [compareMode, setCompareMode] = useState(false);
-  const [compareSide, setCompareSide] = useState<'current' | 'previous'>('current');
-  const [agentStatus, setAgentStatus] = useState('');
-  const [agentPanelOpen, setAgentPanelOpen] = useState(() => localStorage.getItem('wireframe.agent-panel') !== 'closed');
+  const [feedback, setFeedbackState] = useState('');
+  const [preview, setPreviewState] = useState<RefinementPreview | null>(null);
+  const [compareMode, setCompareModeState] = useState(false);
+  const [compareSide, setCompareSideState] = useState<'current' | 'previous'>('current');
+  const [agentStatus, setAgentStatusState] = useState('');
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -107,10 +106,46 @@ export default function App() {
   const strokeZoomRef = useRef(1);
   const editingTextRef = useRef<TextEditing | null>(null);
   const versionHistoryRef = useRef<VersionHistory | null>(versionHistory);
+  const feedbackRef = useRef(feedback);
+  const previewRef = useRef<RefinementPreview | null>(preview);
+  const compareModeRef = useRef(compareMode);
+  const compareSideRef = useRef<'current' | 'previous'>(compareSide);
+  const agentStatusRef = useRef(agentStatus);
+  const hostActionsRef = useRef<WireframeHostApi | null>(null);
+
+  function setFeedback(next: string): void {
+    feedbackRef.current = next;
+    setFeedbackState(next);
+  }
+
+  function setPreview(next: RefinementPreview | null): void {
+    previewRef.current = next;
+    setPreviewState(next);
+  }
+
+  function setCompareMode(next: boolean): void {
+    compareModeRef.current = next;
+    setCompareModeState(next);
+  }
+
+  function setCompareSide(next: 'current' | 'previous'): void {
+    compareSideRef.current = next;
+    setCompareSideState(next);
+  }
+
+  function setAgentStatus(next: string): void {
+    agentStatusRef.current = next;
+    setAgentStatusState(next);
+  }
 
   function updateVersionHistory(next: VersionHistory | null): void {
     versionHistoryRef.current = next;
     setVersionHistoryState(next);
+  }
+
+  function agentResult(ok: boolean, message: string): WireframeHostResult {
+    setAgentStatus(message);
+    return { ok, message };
   }
 
   useEffect(() => {
@@ -146,10 +181,6 @@ export default function App() {
   useEffect(() => {
     if (versionHistory) saveLocalVersionHistory(versionHistory);
   }, [versionHistory]);
-
-  useEffect(() => {
-    localStorage.setItem('wireframe.agent-panel', agentPanelOpen ? 'open' : 'closed');
-  }, [agentPanelOpen]);
 
   useEffect(() => {
     if (!versionHistoryRef.current && (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0)) {
@@ -285,22 +316,7 @@ export default function App() {
         applyCamera(fitCameraToArtifact(copy.artifact, viewportSizeRef.current));
         return;
       }
-      if (mod && key === 'enter') {
-        event.preventDefault();
-        void sendCurrentArtifact();
-        return;
-      }
-      if (!mod && key === 'r' && !event.repeat) {
-        event.preventDefault();
-        requestRefinement();
-        return;
-      }
-      if (!mod && key === 'c' && !event.repeat) {
-        event.preventDefault();
-        cycleCompare();
-        return;
-      }
-      if (!mod && key === 'enter' && preview) {
+      if (!mod && key === 'enter' && previewRef.current) {
         event.preventDefault();
         applyActivePreview();
         return;
@@ -801,11 +817,11 @@ export default function App() {
       cancelActiveStroke();
       return;
     }
-    if (preview) {
+    if (previewRef.current) {
       setPreview(null);
       return;
     }
-    if (compareMode) {
+    if (compareModeRef.current) {
       setCompareMode(false);
       setCompareSide('current');
       return;
@@ -828,12 +844,19 @@ export default function App() {
     applyCamera(fitCameraToArtifact(result.artifact, viewportSizeRef.current));
   }
 
-  function generateInitialArtifact(prompt = projectPrompt): void {
+  function generateInitialArtifact(prompt: string): WireframeHostResult {
+    const trimmed = prompt.trim();
+    if (!trimmed) return agentResult(false, 'A project prompt is required before generation.');
     if (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0) {
-      setAgentStatus('The board already has content. Refine it instead of generating over it.');
-      return;
+      const generated = generateProjectArtifact(trimmed);
+      const replacementPreview = buildGeneratedReplacementPreview(artifactRef.current, generated);
+      setCompareMode(false);
+      setCompareSide('current');
+      setPreview(replacementPreview);
+      return agentResult(true, 'Replacement preview ready. Apply it only if the current artifact should be replaced.');
     }
-    const generated = generateProjectArtifact(prompt);
+
+    const generated = generateProjectArtifact(trimmed);
     let history = versionHistoryRef.current;
     let versionId = 'v1';
     if (history) {
@@ -855,60 +878,81 @@ export default function App() {
     endReviewState();
     updateVersionHistory(history);
     setActiveArtifact(cloneArtifact(generated));
-    setAgentStatus(`Generated ${generated.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe'} as ${versionId}.`);
     applyCamera(fitCameraToArtifact(generated, viewportSizeRef.current));
+    return agentResult(true, `Generated ${generated.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe'} as ${versionId}.`);
   }
 
-  async function sendCurrentArtifact(): Promise<void> {
-    const packet = createAgentPacket(artifactRef.current, 'interpret', 'summary');
+  function currentAgentPacket(
+    intent: 'interpret' | 'refine' | 'implement' | 'review' = 'interpret',
+    projectionMode: ProjectionMode = 'summary'
+  ): Record<string, unknown> {
+    const packet = createAgentPacket(artifactRef.current, intent, projectionMode);
     const history = versionHistoryRef.current;
     const active = history ? getActiveVersion(history) : null;
     const context: Record<string, string> = {};
-    if (projectPrompt.trim()) context.projectPrompt = projectPrompt.trim();
+    const prompt = artifactRef.current.metadata.prompt;
+    if (typeof prompt === 'string' && prompt.trim()) context.projectPrompt = prompt.trim();
     if (active) context.activeVersionId = active.id;
     if (history?.approvedVersionId) context.approvedVersionId = history.approvedVersionId;
-    if (feedback.trim()) context.pendingFeedback = feedback.trim();
+    if (feedbackRef.current.trim()) context.pendingFeedback = feedbackRef.current.trim();
     if (Object.keys(context).length > 0) packet.context = context;
-    const serialized = JSON.stringify(packet);
-    try {
-      if (!navigator.clipboard) throw new Error('clipboard unavailable');
-      await navigator.clipboard.writeText(serialized);
-      setAgentStatus(`Copied compact agent packet for rev ${artifactRef.current.rev} (~${estimateTokens(serialized)} tokens).`);
-    } catch {
-      downloadText('wireframe-agent-packet.json', serialized);
-      setAgentStatus('Clipboard unavailable. Downloaded the agent packet instead.');
-    }
+    return packet;
   }
 
-  function requestRefinement(): void {
+  function requestRefinement(feedbackText = feedbackRef.current): WireframeHostResult {
     if (artifactRef.current.nodes.length === 0 && artifactRef.current.edges.length === 0) {
-      setAgentStatus('Generate or draw an artifact before requesting refinement.');
-      return;
+      return agentResult(false, 'Generate or draw an artifact before requesting refinement.');
     }
-    const nextPreview = buildFeedbackRefinement(artifactRef.current, feedback);
+    setFeedback(feedbackText);
+    const nextPreview = buildFeedbackRefinement(artifactRef.current, feedbackText);
     setCompareMode(false);
     setCompareSide('current');
     setPreview(nextPreview);
-    setAgentStatus(nextPreview.patch.ops.length === 0 ? 'Preview ready with no safe changes.' : 'Preview ready. Apply it only if the interpretation is correct.');
+    return agentResult(true, nextPreview.patch.ops.length === 0 ? 'Preview ready with no safe changes.' : 'Preview ready. Apply it only if the interpretation is correct.');
   }
 
-  function applyActivePreview(): void {
-    const currentPreview = preview;
-    if (!currentPreview || currentPreview.patch.ops.length === 0) return;
+  function stagePatch(patch: ScenePatch, explanation: WireframeHostPatchExplanation = {}): WireframeHostResult {
+    if (!patch || !Array.isArray(patch.ops)) return agentResult(false, 'A staged patch must include an ops array.');
+    if (patch.baseRev !== artifactRef.current.rev) {
+      return agentResult(false, `Patch is stale: baseRev ${patch.baseRev}, scene rev ${artifactRef.current.rev}. Read the current scene again.`);
+    }
+    const stagedPatch = structuredClone(patch);
+    const nextPreview: RefinementPreview = {
+      id: `host-preview-${artifactRef.current.rev}`,
+      baseRev: artifactRef.current.rev,
+      recognizedInput: explanation.recognizedInput ?? [`${artifactRef.current.nodes.length} nodes`, `${artifactRef.current.edges.length} edges`],
+      inferredActions: explanation.inferredActions ?? ['apply the staged scene patch'],
+      affectedTargets: explanation.affectedTargets ?? patchTargets(stagedPatch, artifactRef.current),
+      uncertainty: explanation.uncertainty ?? [],
+      changeList: explanation.changeList ?? [],
+      patch: stagedPatch,
+      confidence: explanation.confidence ?? 0.8,
+      note: explanation.note
+    };
+    setCompareMode(false);
+    setCompareSide('current');
+    setPreview(nextPreview);
+    return agentResult(true, 'Patch preview ready. Apply it only if the interpretation is correct.');
+  }
+
+  function applyActivePreview(): WireframeHostResult {
+    const currentPreview = previewRef.current;
+    if (!currentPreview) return agentResult(false, 'No preview is active.');
+    if (currentPreview.patch.ops.length === 0) return agentResult(false, 'The active preview has no changes to apply.');
     const base = artifactRef.current;
     if (currentPreview.baseRev !== base.rev) {
-      setAgentStatus(`Preview is stale: baseRev ${currentPreview.baseRev}, scene rev ${base.rev}. Request refinement again.`);
-      return;
+      return agentResult(false, `Preview is stale: baseRev ${currentPreview.baseRev}, scene rev ${base.rev}. Request refinement again.`);
     }
     try {
       const refined = applyPatch(base, currentPreview.patch);
       let history = versionHistoryRef.current ?? createVersionHistory(base, 'checkpoint', 'Initial working artifact');
       history = checkpointWorkingCopy(history, base).history;
       refined.rev = nextRevisionNumber(history, base.rev);
+      const replacement = currentPreview.patch.ops.some((op) => op.op === 'replaceArtifact');
       const appended = appendVersion(history, refined, {
-        origin: 'refinement',
+        origin: replacement ? 'generated' : 'refinement',
         baseVersionId: history.activeVersionId,
-        note: feedback.trim() || currentPreview.changeList[0] || 'Agent refinement'
+        note: currentPreview.note?.trim() || feedbackRef.current.trim() || currentPreview.changeList[0] || 'Agent refinement'
       });
       undoStack.current.push(cloneArtifact(base));
       redoStack.current = [];
@@ -919,19 +963,25 @@ export default function App() {
       setCompareSide('current');
       setFeedback('');
       setSelection([]);
-      setAgentStatus(`Applied preview as ${appended.version.id} (rev ${refined.rev}).`);
+      return agentResult(true, `Applied preview as ${appended.version.id} (rev ${refined.rev}).`);
     } catch (error) {
-      setAgentStatus(error instanceof Error ? error.message : 'Could not apply preview.');
+      return agentResult(false, error instanceof Error ? error.message : 'Could not apply preview.');
     }
   }
 
-  function navigateVersions(direction: 'previous' | 'next'): void {
+  function cancelActivePreview(): WireframeHostResult {
+    if (!previewRef.current) return agentResult(false, 'No preview is active.');
+    setPreview(null);
+    return agentResult(true, 'Preview canceled without changing the artifact.');
+  }
+
+  function navigateVersions(direction: 'previous' | 'next'): WireframeHostResult {
     const existing = versionHistoryRef.current;
-    if (!existing) return;
+    if (!existing) return agentResult(false, 'No version history is available.');
     const checkpointed = checkpointWorkingCopy(existing, artifactRef.current).history;
     if (checkpointed !== existing) updateVersionHistory(checkpointed);
     const stepped = stepVersion(checkpointed, direction);
-    if (stepped === checkpointed) return;
+    if (stepped === checkpointed) return agentResult(false, `No ${direction} version is available.`);
     const version = getActiveVersion(stepped);
     undoStack.current = [];
     redoStack.current = [];
@@ -939,33 +989,31 @@ export default function App() {
     updateVersionHistory(stepped);
     setActiveArtifact(artifactForVersion(stepped, version));
     setSelection([]);
-    setAgentStatus(`Viewing ${version.id} from ${version.baseVersionId ? `base ${version.baseVersionId}` : 'the initial artifact'}.`);
+    return agentResult(true, `Viewing ${version.id} from ${version.baseVersionId ? `base ${version.baseVersionId}` : 'the initial artifact'}.`);
   }
 
-  function cycleCompare(): void {
+  function cycleCompare(): WireframeHostResult {
     const base = compareBaseVersion(versionHistoryRef.current);
-    if (!base) {
-      setAgentStatus('No previous version is available to compare.');
-      return;
-    }
+    if (!base) return agentResult(false, 'No previous version is available to compare.');
     setPreview(null);
-    if (!compareMode) {
+    if (!compareModeRef.current) {
       setCompareMode(true);
       setCompareSide('previous');
-      return;
+      return agentResult(true, `Comparing previous ${base.id}.`);
     }
-    if (compareSide === 'previous') {
+    if (compareSideRef.current === 'previous') {
       setCompareSide('current');
-      return;
+      return agentResult(true, 'Comparing the current version.');
     }
     setCompareMode(false);
     setCompareSide('current');
+    return agentResult(true, 'Compare mode closed.');
   }
 
-  function revertToCompareBase(): void {
+  function revertToCompareBase(): WireframeHostResult {
     const base = compareBaseVersion(versionHistoryRef.current);
     const existing = versionHistoryRef.current;
-    if (!base || !existing) return;
+    if (!base || !existing) return agentResult(false, 'No compare base is available to revert to.');
     const checkpointed = checkpointWorkingCopy(existing, artifactRef.current).history;
     const selected = selectVersion(checkpointed, base.id);
     undoStack.current = [];
@@ -974,13 +1022,12 @@ export default function App() {
     updateVersionHistory(selected);
     setActiveArtifact(artifactForVersion(selected, base));
     setSelection([]);
-    setAgentStatus(`Reverted the working copy to ${base.id}. Newer versions remain available.`);
+    return agentResult(true, `Reverted the working copy to ${base.id}. Newer versions remain available.`);
   }
 
-  function approveCurrentVersion(): void {
+  function approveCurrentVersion(): WireframeHostResult {
     if (artifactRef.current.nodes.length === 0 && artifactRef.current.edges.length === 0) {
-      setAgentStatus('Generate or draw an artifact before approval.');
-      return;
+      return agentResult(false, 'Generate or draw an artifact before approval.');
     }
     let history = versionHistoryRef.current ?? createVersionHistory(artifactRef.current, 'checkpoint', 'Initial working artifact');
     history = checkpointWorkingCopy(history, artifactRef.current).history;
@@ -988,32 +1035,131 @@ export default function App() {
     const active = getActiveVersion(approved);
     updateVersionHistory(approved);
     setActiveArtifact(artifactForVersion(approved, active));
-    setAgentStatus(`Approved ${active.id} for implementation.`);
+    return agentResult(true, `Approved ${active.id} for implementation.`);
   }
 
-  async function copyImplementationHandoff(): Promise<void> {
+  function implementationHandoff(): WireframeHostResult & { markdown?: string } {
     const history = versionHistoryRef.current;
-    if (!history) return;
+    if (!history) return agentResult(false, 'No version history is available.');
     try {
       const handoff = createImplementationHandoff(history);
       const brief = handoff.agentBriefMarkdown;
-      try {
-        if (!navigator.clipboard) throw new Error('clipboard unavailable');
-        await navigator.clipboard.writeText(brief);
-        setAgentStatus(`Copied implementation brief for approved ${handoff.approvedVersion.id} (~${estimateTokens(brief)} tokens).`);
-      } catch {
-        downloadText(`wireframe-${handoff.approvedVersion.id}-implementation-brief.md`, brief, 'text/markdown');
-        setAgentStatus('Clipboard unavailable. Downloaded the implementation brief instead.');
-      }
+      return {
+        ...agentResult(true, `Implementation brief ready for approved ${handoff.approvedVersion.id} (~${estimateTokens(brief)} tokens).`),
+        markdown: brief
+      };
     } catch (error) {
-      setAgentStatus(error instanceof Error ? error.message : 'Implementation handoff requires approval.');
+      return agentResult(false, error instanceof Error ? error.message : 'Implementation handoff requires approval.');
     }
   }
 
-  function useExamplePrompt(prompt: string): void {
-    setProjectPrompt(prompt);
-    generateInitialArtifact(prompt);
+  function hostSummary(): WireframeHostSummary {
+    const currentArtifact = artifactRef.current;
+    const history = versionHistoryRef.current;
+    const activeIndex = history ? versionIndex(history) : -1;
+    return {
+      format: 'wireframe-host-summary/v1',
+      artifact: {
+        id: currentArtifact.id,
+        title: currentArtifact.title,
+        kind: currentArtifact.kind,
+        template: currentArtifact.template,
+        rev: currentArtifact.rev,
+        status: currentArtifact.status,
+        nodeCount: currentArtifact.nodes.length,
+        edgeCount: currentArtifact.edges.length
+      },
+      versions: {
+        count: history?.versions.length ?? 0,
+        activeVersionId: history?.activeVersionId ?? null,
+        activeIndex,
+        approvedVersionId: history?.approvedVersionId ?? null,
+        viewingOlderVersion: Boolean(history && activeIndex >= 0 && activeIndex < history.versions.length - 1),
+        items: history?.versions.map((version) => ({
+          id: version.id,
+          rev: version.rev,
+          origin: version.origin,
+          baseVersionId: version.baseVersionId,
+          note: version.note
+        })) ?? []
+      },
+      preview: previewRef.current ? {
+        id: previewRef.current.id,
+        baseRev: previewRef.current.baseRev,
+        recognizedInput: previewRef.current.recognizedInput,
+        inferredActions: previewRef.current.inferredActions,
+        affectedTargets: previewRef.current.affectedTargets,
+        uncertainty: previewRef.current.uncertainty,
+        changeList: previewRef.current.changeList,
+        confidence: previewRef.current.confidence,
+        patchOps: previewRef.current.patch.ops.length
+      } : null,
+      compare: { mode: compareModeRef.current, side: compareSideRef.current },
+      status: agentStatusRef.current
+    };
   }
+
+  function requireHostActions(): WireframeHostApi {
+    if (!hostActionsRef.current) throw new Error('Wireframe host bridge is not ready.');
+    return hostActionsRef.current;
+  }
+
+  function hostAction<T extends WireframeHostResult>(action: () => T): Promise<T> {
+    return new Promise((resolve, reject) => {
+      let result: T;
+      try {
+        result = action();
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      setTimeout(() => resolve(result), 0);
+    });
+  }
+
+  useEffect(() => {
+    hostActionsRef.current = {
+      format: 'wireframe-host-api/v1',
+      summary: hostSummary,
+      scene: () => toCompactArtifact(artifactRef.current),
+      packet: (intent, projection) => currentAgentPacket(intent, projection),
+      generate: (prompt) => hostAction(() => generateInitialArtifact(prompt)),
+      refine: (feedbackText) => hostAction(() => requestRefinement(feedbackText)),
+      stagePatch: (patch, explanation) => hostAction(() => stagePatch(patch, explanation)),
+      applyPreview: () => hostAction(applyActivePreview),
+      cancelPreview: () => hostAction(cancelActivePreview),
+      previousVersion: () => hostAction(() => navigateVersions('previous')),
+      nextVersion: () => hostAction(() => navigateVersions('next')),
+      compare: () => hostAction(cycleCompare),
+      revert: () => hostAction(revertToCompareBase),
+      approve: () => hostAction(approveCurrentVersion),
+      implementationHandoff: () => hostAction(implementationHandoff)
+    };
+  });
+
+  useEffect(() => {
+    const api: WireframeHostApi = {
+      format: 'wireframe-host-api/v1',
+      summary: () => requireHostActions().summary(),
+      scene: () => requireHostActions().scene(),
+      packet: (intent, projection) => requireHostActions().packet(intent, projection),
+      generate: (prompt) => requireHostActions().generate(prompt),
+      refine: (feedbackText) => requireHostActions().refine(feedbackText),
+      stagePatch: (patch, explanation) => requireHostActions().stagePatch(patch, explanation),
+      applyPreview: () => requireHostActions().applyPreview(),
+      cancelPreview: () => requireHostActions().cancelPreview(),
+      previousVersion: () => requireHostActions().previousVersion(),
+      nextVersion: () => requireHostActions().nextVersion(),
+      compare: () => requireHostActions().compare(),
+      revert: () => requireHostActions().revert(),
+      approve: () => requireHostActions().approve(),
+      implementationHandoff: () => requireHostActions().implementationHandoff()
+    };
+    window.wireframeHost = api;
+    return () => {
+      if (window.wireframeHost === api) delete window.wireframeHost;
+    };
+  }, []);
 
   const activeVersion = versionHistory ? getActiveVersion(versionHistory) : null;
   const activeVersionIndex = versionHistory ? versionIndex(versionHistory) : -1;
@@ -1021,9 +1167,6 @@ export default function App() {
   const renderedArtifact = compareMode && compareSide === 'previous' && compareBase ? compareBase.artifact : artifact;
   const viewingOlderVersion = Boolean(versionHistory && activeVersionIndex >= 0 && activeVersionIndex < versionHistory.versions.length - 1);
   const hasContent = artifact.nodes.length > 0 || artifact.edges.length > 0;
-  const canGenerate = !hasContent;
-  const canGoPrevious = Boolean(versionHistory && activeVersionIndex > 0);
-  const canGoNext = Boolean(versionHistory && activeVersionIndex >= 0 && activeVersionIndex < versionHistory.versions.length - 1);
 
   return (
     <div className="app-shell">
@@ -1118,78 +1261,15 @@ export default function App() {
 
         {!hasContent ? (
           <section className="empty-state" aria-label="Start a wireframe" onPointerDown={(event) => event.stopPropagation()}>
-            <h1>Start with one sentence</h1>
-            <p>Generate a rough wireframe or AI system sketch, correct it here, then hand your agent one compact brief instead of reprompting.</p>
-            <div className="empty-actions">
-              <button type="button" onClick={() => useExamplePrompt('Train a small model and use evaluation feedback to choose the next experiment')}>Try AI eval loop</button>
-              <button type="button" onClick={() => useExamplePrompt('Mobile app for tracking habits')}>Try mobile app</button>
-            </div>
-            <p className="empty-hints">Draw with D, edit with T, refine with R. Cmd/Ctrl+0 fits the board.</p>
+            <h1>Ask your agent for a wireframe</h1>
+            <p>Describe the project in the host agent conversation. The agent stages previews here; this canvas stays for drawing, review, and correction.</p>
+            <p className="empty-hints">Draw with D, edit with T. Cmd/Ctrl+0 fits the board.</p>
           </section>
         ) : null}
 
-        {agentPanelOpen ? (
-        <aside className="agent-panel" aria-label="Agent loop" onPointerDown={(event) => event.stopPropagation()}>
-          <div className="agent-panel-header">
-            <span>Agent</span>
-            <button type="button" aria-label="Hide agent panel" onClick={() => setAgentPanelOpen(false)}>Hide</button>
-          </div>
-          <div className="agent-row">
-            <label className="agent-field">
-              <span>Project prompt</span>
-              <input
-                value={projectPrompt}
-                placeholder="Describe the software or AI system"
-                onChange={(event) => setProjectPrompt(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && canGenerate) generateInitialArtifact();
-                }}
-              />
-            </label>
-            <button type="button" disabled={!canGenerate} onClick={() => generateInitialArtifact()}>Generate artifact</button>
-          </div>
-          <div className="agent-row">
-            <label className="agent-field">
-              <span>Feedback</span>
-              <input
-                value={feedback}
-                placeholder="Example: close the feedback loop"
-                onChange={(event) => setFeedback(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && hasContent) requestRefinement();
-                }}
-              />
-            </label>
-            <button type="button" disabled={!hasContent} onClick={requestRefinement}>Refine</button>
-            <button type="button" disabled={!hasContent} onClick={() => void sendCurrentArtifact()}>Send</button>
-          </div>
-          <div className="agent-row version-row" aria-label="Version navigation">
-            <button type="button" aria-label="Previous version" disabled={!canGoPrevious} onClick={() => navigateVersions('previous')}>‹</button>
-            <span className="version-status" aria-live="polite">
-              {activeVersion && versionHistory ? `${activeVersion.id} · ${activeVersionIndex + 1}/${versionHistory.versions.length}` : 'No versions'}
-            </span>
-            <button type="button" aria-label="Next version" disabled={!canGoNext} onClick={() => navigateVersions('next')}>›</button>
-          </div>
-          <div className="agent-row version-actions">
-            <button type="button" disabled={!compareBase} aria-pressed={compareMode} onClick={cycleCompare}>Compare</button>
-            {compareMode ? <button type="button" onClick={revertToCompareBase}>Revert</button> : null}
-            <button type="button" disabled={!hasContent} onClick={approveCurrentVersion}>Approve</button>
-            <button type="button" disabled={!versionHistory?.approvedVersionId} onClick={() => void copyImplementationHandoff()}>Copy handoff</button>
-          </div>
-          <div className="agent-meta">
-            {compareMode ? <span>Compare: {compareSide === 'previous' ? `previous ${compareBase?.id}` : `current ${activeVersion?.id}`}</span> : null}
-            {viewingOlderVersion ? <span>Feedback will branch from {activeVersion?.id}.</span> : null}
-            {versionHistory?.approvedVersionId ? <span>Approved: {versionHistory.approvedVersionId}</span> : null}
-            {agentStatus ? <span role="status">{agentStatus}</span> : null}
-          </div>
-        </aside>
-        ) : (
-          <button type="button" className="agent-panel-collapsed" aria-label="Show agent panel" onClick={() => setAgentPanelOpen(true)}>Agent</button>
-        )}
-
         {preview ? (
-          <aside className="preview-panel" aria-label="Agent refinement preview" onPointerDown={(event) => event.stopPropagation()}>
-            <h2>Refinement preview</h2>
+          <aside className="preview-panel" aria-label="Agent preview" onPointerDown={(event) => event.stopPropagation()}>
+            <h2>Agent preview</h2>
             <p className="preview-base">
               Base rev {preview.baseRev}
               {viewingOlderVersion && activeVersion ? ` · branches from ${activeVersion.id}` : ''}
@@ -1219,6 +1299,29 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+function patchTargets(patch: ScenePatch, artifact: Artifact): string[] {
+  const targets = new Set<string>();
+  for (const op of patch.ops) {
+    if (op.op === 'move' || op.op === 'resize' || op.op === 'set' || op.op === 'remove') targets.add(op.id);
+    if (op.op === 'connect') {
+      targets.add(op.edge);
+      if (op.from) targets.add(op.from);
+      if (op.to) targets.add(op.to);
+    }
+    if (op.op === 'addNode') targets.add(op.node.id);
+    if (op.op === 'addEdge') {
+      targets.add(op.edge.id);
+      if (op.edge.fromId) targets.add(op.edge.fromId);
+      if (op.edge.toId) targets.add(op.edge.toId);
+    }
+    if (op.op === 'replaceArtifact') {
+      for (const node of artifact.nodes) targets.add(node.id);
+      for (const edge of artifact.edges) targets.add(edge.id);
+    }
+  }
+  return [...targets].sort();
 }
 
 function estimateTokens(text: string): number {

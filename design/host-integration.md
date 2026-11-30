@@ -24,6 +24,35 @@ Wireframe renders inside a host-provided tab, panel, webview, or companion windo
 - Capture drawing shortcuts only while the wireframe surface is focused.
 - Store the artifact scene graph in host-appropriate workspace storage.
 - Prefer direct MCP sync when the host supports MCP.
-- Treat MCP writes as staged proposals; apply them only after user confirmation in the wireframe surface.
+- Treat MCP writes as staged proposals; apply them only after explicit user confirmation in the host conversation or wireframe surface.
 - Without MCP, use the smallest portable send packet the host can transport.
 - Use the best available host mechanism for sending context to the active agent.
+
+### Companion browser bridge
+
+When the host can evaluate JavaScript inside the Wireframe browser surface but does not have MCP scene sync, Wireframe exposes `window.wireframeHost` as `wireframe-host-api/v1`. The host agent conversation uses this bridge; Wireframe does not embed a parallel prompt or feedback panel.
+
+Read methods:
+
+- `summary()` returns artifact metadata, version state, active preview, compare state, and the latest bridge status without embedding full scenes.
+- `scene()` returns the compact full scene when the agent needs exact geometry.
+- `packet(intent, projection)` returns the standard `wireframe-agent-packet/v1` payload.
+
+Mutation and review methods return promises. Await them before reading dependent state:
+
+- `generate(prompt)` creates the first artifact on an empty board. If content already exists, it stages a replacement preview instead of overwriting the working copy.
+- `refine(feedback)` builds a deterministic interpretation preview from conversation feedback.
+- `stagePatch(patch, explanation)` stages an agent-authored scene patch with recognized input, inferred action, affected targets, uncertainty, and confidence.
+- `applyPreview()` commits the active preview only after the user confirms in the host conversation or clicks Apply in the canvas.
+- `cancelPreview()` discards the active preview without changing the revision.
+- `previousVersion()`, `nextVersion()`, `compare()`, and `revert()` control version review.
+- `approve()` marks the active version ready for implementation.
+- `implementationHandoff()` returns the approved no-reprompt implementation brief as Markdown.
+
+Bridge rules:
+
+- Staging must never mutate the working scene. Only preview application mutates it.
+- Agents pass the current `baseRev` when staging patches. Stale patches are rejected before preview.
+- Agents use `summary()` for orientation and request `scene()` or a full packet only when exact geometry is necessary.
+- The host must treat `applyPreview()` as a user-confirmed operation. Untrusted or autonomous sessions must not stage and apply their own patches in one hidden step.
+- The bridge is a companion-window transport, not a replacement for MCP. MCP remains the preferred transport when the host supports it.

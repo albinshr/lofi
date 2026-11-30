@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { applyPatch } from '../src/agent';
+import { buildGeneratedReplacementPreview, generateProjectArtifact } from '../src/project';
+import { allocateNodeId, createArtifact, makeNode } from '../src/scene';
+
+describe('generated artifact replacement', () => {
+  it('stages replacement as a preview instead of mutating existing content', () => {
+    const base = createArtifact('design', 'Existing artifact', false);
+    base.rev = 7;
+    base.nodes.push(makeNode(allocateNodeId(base), 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'User work' }));
+    const generated = generateProjectArtifact('train a model with evaluation feedback');
+
+    const preview = buildGeneratedReplacementPreview(base, generated);
+
+    expect(preview.baseRev).toBe(7);
+    expect(preview.patch.ops).toHaveLength(1);
+    expect(preview.patch.ops[0].op).toBe('replaceArtifact');
+    expect(preview.affectedTargets).toContain('n1');
+    expect(preview.uncertainty[0]).toContain('immutable versions');
+  });
+
+  it('rebases generated ids and applies artifact-level fields', () => {
+    const base = createArtifact('design', 'Existing artifact', false);
+    base.rev = 7;
+    base.nodes.push(makeNode(allocateNodeId(base), 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'User work' }));
+    const generated = generateProjectArtifact('train a model with evaluation feedback');
+    const preview = buildGeneratedReplacementPreview(base, generated);
+    const op = preview.patch.ops[0];
+    if (op.op !== 'replaceArtifact') throw new Error('expected replacement op');
+
+    const baseIds = new Set(base.nodes.map((node) => node.id));
+    const replacementIds = new Set(op.artifact.nodes.map((node) => node.id));
+    expect([...replacementIds].some((id) => baseIds.has(id))).toBe(false);
+    expect(op.artifact.edges.every((edge) => !edge.fromId || replacementIds.has(edge.fromId))).toBe(true);
+    expect(op.artifact.edges.every((edge) => !edge.toId || replacementIds.has(edge.toId))).toBe(true);
+
+    const replaced = applyPatch(base, preview.patch);
+    expect(replaced.id).toBe(base.id);
+    expect(replaced.rev).toBe(8);
+    expect(replaced.kind).toBe('ai-rd-system');
+    expect(replaced.metadata.prompt).toBe('train a model with evaluation feedback');
+    expect(replaced.nodes).toHaveLength(op.artifact.nodes.length);
+  });
+});
