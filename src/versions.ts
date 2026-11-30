@@ -38,6 +38,7 @@ export interface ImplementationHandoff {
   };
   scene: CompactArtifact;
   summaryMarkdown: string;
+  agentBriefMarkdown: string;
 }
 
 function deepFreeze<T>(value: T): T {
@@ -161,6 +162,24 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
   const artifact = artifactForVersion(history, version);
   artifact.status = 'ready';
   artifact.metadata.approvedVersionId = version.id;
+  const scene = toCompactArtifact(artifact);
+  const summary = summaryMarkdown(artifact);
+  const brief = [
+    `# Implementation handoff: ${artifact.title}`,
+    '',
+    'Use the approved wireframe scene as the source of truth. Do not ask the user to restate the design unless a requirement is missing. Preserve labels, names, layout intent, semantic roles, and manual edits.',
+    '',
+    `Approved version: ${version.id} · rev ${version.rev}`,
+    version.note ? `Version note: ${version.note}` : '',
+    '',
+    '## Summary',
+    summary,
+    '',
+    '## Compact scene',
+    '```json',
+    JSON.stringify(scene),
+    '```'
+  ].join('\n');
   return {
     format: 'wireframe-implementation-handoff/v1',
     approvedVersion: {
@@ -176,8 +195,9 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
       kind: artifact.kind,
       status: 'ready'
     },
-    scene: toCompactArtifact(artifact),
-    summaryMarkdown: summaryMarkdown(artifact)
+    scene,
+    summaryMarkdown: summary,
+    agentBriefMarkdown: brief
   };
 }
 

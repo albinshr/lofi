@@ -103,6 +103,10 @@ describe('immutable version history', () => {
     expect(handoff.scene.status).toBe('ready');
     expect(handoff.scene.nodes[0]).toMatchObject({ role: 'ai.objective', label: 'Improve eval reliability' });
     expect(handoff.scene.edges[0]).toMatchObject({ role: 'ai.selects', fromId: 'n1', toId: 'n1' });
+    expect(handoff.agentBriefMarkdown).toContain('Use the approved wireframe scene as the source of truth');
+    expect(handoff.agentBriefMarkdown).toContain('Do not ask the user to restate the design');
+    expect(handoff.agentBriefMarkdown).toContain('"role":"ai.objective"');
+    expect(handoff.agentBriefMarkdown).toContain('Approved version: v1');
     expect(artifactForVersion(approved, getActiveVersion(approved)).status).toBe('ready');
   });
 

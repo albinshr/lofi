@@ -57,4 +57,28 @@ describe('SVG rendering contract', () => {
     expect(first).toContain('stroke-linejoin="round"');
     expect(first).not.toContain('markerEnd');
   });
+
+  it('wraps long box labels instead of overflowing the block', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('box1', 'box', { x: 0, y: 0, width: 192, height: 72 }, { label: 'Train a small model and use evaluation feedback to choose the next experiment' })];
+    const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} />);
+
+    expect((markup.match(/<tspan/g) ?? []).length).toBeGreaterThan(1);
+    expect(markup).toContain('Train a small model and');
+    expect(markup).toContain('use evaluation feedback');
+    expect(markup).not.toContain('>Train a small model and use evaluation feedback to choose the next experiment</text>');
+  });
+
+  it('renders a close control for screen frames only', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('screen1', 'group', { x: 96, y: 96, width: 390, height: 844 }, { role: 'screen.mobile', label: 'Mobile 1' }),
+      makeNode('box1', 'box', { x: 140, y: 140, width: 96, height: 96 })
+    ];
+    const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} onScreenClose={() => undefined} />);
+
+    expect(markup).toContain('data-screen-close="screen1"');
+    expect(markup).toContain('aria-label="Close Mobile 1"');
+    expect(markup.match(/data-screen-close=/g)).toHaveLength(1);
+  });
 });

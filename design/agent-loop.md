@@ -22,6 +22,7 @@ The send packet contains:
 - Rendered SVG reference when visual context is useful.
 - User intent when available.
 - Open questions detected by the agent or user.
+- Available context needed to avoid reprompting: project prompt, active or approved version, and pending feedback. Omit empty fields.
 
 Packet format:
 
@@ -36,6 +37,12 @@ Packet format:
     "png": null
   },
   "summaryMarkdown": "",
+  "context": {
+    "projectPrompt": "Train a small model with evaluation feedback",
+    "activeVersionId": "v3",
+    "approvedVersionId": "v3",
+    "pendingFeedback": "close the feedback loop"
+  },
   "openQuestions": []
 }
 ```
@@ -129,11 +136,12 @@ Implementation handoff packet:
   },
   "artifact": { "id": "a1", "rev": 8, "kind": "ai-rd-system", "status": "ready" },
   "scene": { "id": "a1", "nodes": [], "edges": [] },
-  "summaryMarkdown": "# AI R&D system"
+  "summaryMarkdown": "# AI R&D system",
+  "agentBriefMarkdown": "# Implementation handoff"
 }
 ```
 
-The handoff scene is the full compact scene from the approved immutable version, not the mutable working copy. Approval metadata does not rewrite the stored scene snapshot.
+The handoff scene is the full compact scene from the approved immutable version, not the mutable working copy. Approval metadata does not rewrite the stored scene snapshot. `agentBriefMarkdown` is the copyable no-reprompt brief: it instructs the implementation agent to use the approved scene as the source of truth, includes the handoff metadata and summary, and embeds the compact scene JSON.
 
 ### Review behavior
 

@@ -67,5 +67,6 @@ describe('compact scene serialization', () => {
     expect(buildProjection(artifact, 'full').scene).toBeTruthy();
     const packet = createAgentPacket(artifact);
     expect(packet.format).toBe('wireframe-agent-packet/v1');
+    expect((JSON.stringify(packet).match(/API/g) ?? []).length).toBe(1);
   });
 });

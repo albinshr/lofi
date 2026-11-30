@@ -35,6 +35,7 @@ interface SceneSvgProps {
   onEdgePointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
   onResizeHandlePointerDown?: (event: React.PointerEvent<SVGElement>, id: string, corner: ResizeCorner) => void;
   onEndpointPointerDown?: (event: React.PointerEvent<SVGElement>, id: string, end: EdgeEnd) => void;
+  onScreenClose?: (id: string) => void;
 }
 
 export function SceneSvg({
@@ -51,7 +52,8 @@ export function SceneSvg({
   onNodeDoubleClick,
   onEdgePointerDown,
   onResizeHandlePointerDown,
-  onEndpointPointerDown
+  onEndpointPointerDown,
+  onScreenClose
 }: SceneSvgProps) {
   const viewportSize = viewport ?? { width: 1280, height: 720 };
   const renderCamera = camera ?? { x: 0, y: 0, zoom: 1 };
@@ -102,6 +104,9 @@ export function SceneSvg({
           {edges.map((edge) => (
             <EdgeShape key={edge.id} artifact={artifact} edge={edge} offsetX={offsetX} offsetY={offsetY} affected={affectedIds.includes(edge.id)} onPointerDown={onEdgePointerDown} />
           ))}
+          {onScreenClose ? nodes.filter(isScreenNode).map((node) => (
+            <ScreenCloseControl key={`close-${node.id}`} node={shiftNode(node, offsetX, offsetY)} zoom={renderCamera.zoom} onClose={onScreenClose} />
+          )) : null}
         </g>
         {activeStroke.length > 1 ? (
           <path
@@ -315,19 +320,94 @@ function NodeShape({
           {node.label}
         </text>
       ) : null}
-      {node.label && node.primitive !== 'text' && node.source !== 'template' && !screen ? (
-        <text
-          x={node.bounds.x + node.bounds.width / 2}
-          y={node.bounds.y + node.bounds.height / 2}
-          textAnchor="middle"
-          dominantBaseline="middle"
-          fontSize="13"
-          fill="var(--wf-color-ink)"
-          pointerEvents="none"
-        >
-          {node.label}
-        </text>
-      ) : null}
+      {node.label && node.primitive !== 'text' && node.source !== 'template' && !screen ? <WrappedNodeLabel node={node} /> : null}
+    </g>
+  );
+}
+
+function WrappedNodeLabel({ node }: { node: SceneNode }) {
+  const fontSize = 13;
+  const lineHeight = fontSize * 1.25;
+  const width = Math.max(24, node.bounds.width - 20);
+  const maxLines = Math.max(1, Math.floor((node.bounds.height - 10) / lineHeight));
+  const lines = wrapText(node.label, width, fontSize);
+  const visible = lines.slice(0, maxLines);
+  if (lines.length > visible.length) visible[visible.length - 1] = `${visible[visible.length - 1].replace(/[.\s]+$/u, '')}…`;
+  const centerX = node.bounds.x + node.bounds.width / 2;
+  const centerY = node.bounds.y + node.bounds.height / 2;
+  const firstY = centerY - ((visible.length - 1) * lineHeight) / 2;
+
+  return (
+    <text
+      textAnchor="middle"
+      dominantBaseline="middle"
+      fontSize={fontSize}
+      fill="var(--wf-color-ink)"
+      pointerEvents="none"
+    >
+      {visible.map((line, index) => (
+        <tspan key={`${node.id}:label:${index}`} x={centerX} y={firstY + index * lineHeight}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+function ScreenCloseControl({
+  node,
+  zoom,
+  onClose
+}: {
+  node: SceneNode;
+  zoom: number;
+  onClose?: (id: string) => void;
+}) {
+  const inset = 14 / zoom;
+  const hitRadius = 12 / zoom;
+  const ringRadius = 7 / zoom;
+  const focusRadius = 9 / zoom;
+  const arm = 3 / zoom;
+  const cx = node.bounds.x + node.bounds.width - inset;
+  const cy = node.bounds.y + inset;
+
+  function activate(event: React.MouseEvent<SVGElement> | React.KeyboardEvent<SVGElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+    onClose?.(node.id);
+  }
+
+  function swallowPointer(event: React.PointerEvent<SVGElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  return (
+    <g
+      className="screen-close"
+      data-screen-close={node.id}
+      role="button"
+      aria-label={node.label ? `Close ${node.label}` : 'Close screen'}
+      tabIndex={0}
+      onPointerDown={swallowPointer}
+      onPointerUp={swallowPointer}
+      onClick={activate}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') activate(event);
+      }}
+    >
+      <circle cx={cx} cy={cy} r={hitRadius} fill="var(--wf-color-paper)" opacity="0" pointerEvents="all" />
+      <circle className="screen-close-ring" cx={cx} cy={cy} r={ringRadius} fill="var(--wf-color-paper)" stroke="var(--wf-color-ink-muted)" strokeWidth={1 / zoom} opacity="0.86" pointerEvents="none" />
+      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--wf-color-accent)" strokeWidth={2 / zoom} opacity="0" pointerEvents="none" />
+      <path
+        className="screen-close-mark"
+        d={`M ${cx - arm} ${cy - arm} L ${cx + arm} ${cy + arm} M ${cx + arm} ${cy - arm} L ${cx - arm} ${cy + arm}`}
+        fill="none"
+        stroke="var(--wf-color-ink-muted)"
+        strokeWidth={1.5 / zoom}
+        strokeLinecap="round"
+        pointerEvents="none"
+      />
     </g>
   );
 }

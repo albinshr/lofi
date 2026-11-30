@@ -47,7 +47,9 @@ Agents should request the smallest useful projection:
 | `viewport` | Nodes/edges intersecting a bounds rectangle | Large canvas navigation |
 | `full` | Complete scene graph | Export, final handoff, or first load |
 
-`full` should not be the default iterative payload.
+`full` should not be the default iterative payload. In send packets, the narrative summary lives once in top-level `summaryMarkdown`; a `summary` projection carries only mode and revision metadata rather than duplicating the same text.
+
+Transport payloads should omit insignificant JSON whitespace. Pretty printing is for files and documentation, not clipboard or agent-sync payloads.
 
 ### Staged interpretation budget
 
@@ -64,7 +66,7 @@ This preserves transparency without sacrificing token efficiency.
 
 ### Revision and diff sync
 
-- Every applied mutation batch increments artifact `rev` by exactly 1.
+- Every applied mutation batch moves artifact `rev` forward to the next unused workspace revision. Within one linear branch this is usually exactly 1; branched version history may skip numbers to keep revisions monotonic.
 - Agents pass `baseRev` when writing.
 - The server rejects stale writes instead of silently overwriting newer user edits.
 - Responses return `rev` and changed IDs; include an inverse patch only when requested.

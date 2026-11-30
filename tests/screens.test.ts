@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nearestNodeWithin } from '../src/geometry';
+import { hitTest, nearestNodeWithin } from '../src/geometry';
 import { moveSelection } from '../src/interaction';
 import { allocateEdgeId, allocateNodeId, createArtifact, makeEdge, makeNode } from '../src/scene';
 import { addScreen, duplicateScreen, expandScreenSelection, isScreenNode } from '../src/screens';
@@ -64,6 +64,18 @@ describe('screen frames for flow wireframes', () => {
     const nodeId = allocateNodeId(artifact);
     artifact.nodes.push(makeNode(nodeId, 'box', { x: 150, y: 150, width: 120, height: 90 }));
     expect(nearestNodeWithin(artifact, { x: 200, y: 200 }, 12)?.id).toBe(nodeId);
+  });
+
+  it('lets erase hit tests skip screen frames and reach contained edges', () => {
+    const { artifact, screenId } = artifactWithScreen();
+    const edgeId = allocateEdgeId(artifact);
+    artifact.edges.push(makeEdge(edgeId, 'line', { x: 150, y: 180 }, { x: 260, y: 180 }));
+    const point = { x: 200, y: 180 };
+
+    expect(hitTest(artifact, point, 6).node?.id).toBe(screenId);
+    const hit = hitTest(artifact, point, 6, (node) => !isScreenNode(node));
+    expect(hit.node).toBeUndefined();
+    expect(hit.edge?.id).toBe(edgeId);
   });
 
   it('duplicates a screen with contained nodes and remapped internal edges', () => {

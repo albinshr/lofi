@@ -253,7 +253,7 @@ export function buildProjection(
   mode: ProjectionMode,
   options: { base?: Artifact; selection?: string[]; viewport?: { x: number; y: number; width: number; height: number } } = {}
 ): Record<string, unknown> {
-  if (mode === 'summary') return { mode, markdown: summaryMarkdown(artifact), rev: artifact.rev };
+  if (mode === 'summary') return { mode, rev: artifact.rev };
   if (mode === 'diff') return diffProjection(artifact, options.base);
   if (mode === 'selection') {
     const selection = new Set(options.selection ?? []);

@@ -69,15 +69,15 @@ npm run build
 Quickstart:
 
 1. Run `npm run dev` and open the local URL.
-2. Describe an app or AI research system in **Project prompt**, then choose **Generate artifact**.
+2. Describe an app or AI research system in **Project prompt**, then choose **Generate artifact**. On an empty board you can also use **Try AI eval loop** or **Try mobile app**.
 3. Move blocks, edit text, draw shapes, or connect arrows.
 4. Type feedback such as `close the feedback loop`, choose **Refine**, review the preview, then choose **Apply preview**.
 5. Use the version arrows to move backward and forward. Use **Compare** and **Revert** to inspect or restore an earlier snapshot.
-6. Choose **Approve**, then **Build handoff** to export the approved compact scene for implementation.
+6. Choose **Approve**, then **Copy handoff** to copy a no-reprompt implementation brief with the approved compact scene embedded. If clipboard access is unavailable, the brief downloads as Markdown.
 
 A compact AI R&D feedback-loop example lives at [`examples/ai-rd-feedback-loop.json`](examples/ai-rd-feedback-loop.json).
 
-On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **R** to refine, **Enter** to apply an active preview, **C** to compare, and **Cmd/Ctrl+Enter** to copy or download the send packet. These shortcuts do not run while editing text.
+On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **R** to refine, **Enter** to apply an active preview, **C** to compare, and **Cmd/Ctrl+Enter** to copy or download the send packet. Use the toolbar zoom controls or **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
 
 ## Portable build
 

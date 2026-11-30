@@ -31,6 +31,13 @@ describe('minimal app shell', () => {
     expect(markup).toContain('Previous version');
     expect(markup).toContain('Next version');
     expect(markup).toContain('Approve');
-    expect(markup).toContain('Build handoff');
+    expect(markup).toContain('Copy handoff');
+    expect(markup).toContain('Start with one sentence');
+    expect(markup).toContain('Try AI eval loop');
+    expect(markup).toContain('Try mobile app');
+    expect(markup).toContain('Hide agent panel');
+    expect(markup).toContain('Zoom out');
+    expect(markup).toContain('Zoom in');
+    expect(markup).toContain('Fit content');
   });
 });

@@ -141,12 +141,18 @@ function nearBoundsEdge(point: Point, bounds: Bounds, tolerance: number): boolea
   return Math.min(left, right, top, bottom) <= tolerance;
 }
 
-export function hitTest(artifact: Artifact, point: Point, tolerance = 6): { node?: SceneNode; edge?: SceneEdge } {
+export function hitTest(
+  artifact: Artifact,
+  point: Point,
+  tolerance = 6,
+  includeNode: (node: SceneNode) => boolean = () => true
+): { node?: SceneNode; edge?: SceneEdge } {
   const nodes = artifact.nodes
     .map((node, index) => ({ node, index }))
     .sort((a, b) => b.node.zIndex - a.node.zIndex || b.index - a.index)
     .map((entry) => entry.node);
   for (const node of nodes) {
+    if (!includeNode(node)) continue;
     if (node.primitive === 'path' && node.points) {
       if (pathDistance(point, node.points) <= tolerance) return { node };
     } else if (node.source === 'template' ? nearBoundsEdge(point, node.bounds, tolerance) : pointInBounds(point, node.bounds)) {

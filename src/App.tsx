@@ -32,7 +32,7 @@ import { activePage, createPagesState, replaceActiveArtifact, type PagesState } 
 import { downloadText, loadLocalPages, loadLocalVersionHistory, saveLocalPages, saveLocalVersionHistory } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
-import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, type ScreenKind } from './screens';
+import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, isScreenNode, type ScreenKind } from './screens';
 import { textHeight } from './text';
 import { applyPatch, type RefinementPreview } from './agent';
 import { buildFeedbackRefinement } from './feedback';
@@ -85,12 +85,13 @@ export default function App() {
   const [spaceDown, setSpaceDown] = useState(false);
   const [editingText, setEditingText] = useState<TextEditing | null>(null);
   const [versionHistory, setVersionHistoryState] = useState<VersionHistory | null>(() => loadLocalVersionHistory(activePage(pagesState).artifact.id));
-  const [projectPrompt, setProjectPrompt] = useState('');
+  const [projectPrompt, setProjectPrompt] = useState(() => typeof artifact.metadata.prompt === 'string' ? artifact.metadata.prompt : '');
   const [feedback, setFeedback] = useState('');
   const [preview, setPreview] = useState<RefinementPreview | null>(null);
   const [compareMode, setCompareMode] = useState(false);
   const [compareSide, setCompareSide] = useState<'current' | 'previous'>('current');
   const [agentStatus, setAgentStatus] = useState('');
+  const [agentPanelOpen, setAgentPanelOpen] = useState(() => localStorage.getItem('wireframe.agent-panel') !== 'closed');
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -145,6 +146,10 @@ export default function App() {
   useEffect(() => {
     if (versionHistory) saveLocalVersionHistory(versionHistory);
   }, [versionHistory]);
+
+  useEffect(() => {
+    localStorage.setItem('wireframe.agent-panel', agentPanelOpen ? 'open' : 'closed');
+  }, [agentPanelOpen]);
 
   useEffect(() => {
     if (!versionHistoryRef.current && (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0)) {
@@ -257,7 +262,17 @@ export default function App() {
       }
       if (mod && key === '0') {
         event.preventDefault();
-        applyCamera(fitCameraToArtifact(artifactRef.current, viewportSizeRef.current));
+        fitContent();
+        return;
+      }
+      if (mod && (key === '=' || key === '+')) {
+        event.preventDefault();
+        zoomBy(1.2);
+        return;
+      }
+      if (mod && key === '-') {
+        event.preventDefault();
+        zoomBy(1 / 1.2);
         return;
       }
       if (mod && key === 'd') {
@@ -311,6 +326,18 @@ export default function App() {
     };
   });
 
+
+  function zoomBy(factor: number): void {
+    const size = viewportSizeRef.current;
+    const center = { x: size.width / 2, y: size.height / 2 };
+    const targetZoom = clampZoom(cameraRef.current.zoom * factor);
+    const prepared = prepareCameraForZoom(targetZoom);
+    applyCamera(zoomCameraAt(prepared, center, factor, size), activePageIdRef.current, targetZoom);
+  }
+
+  function fitContent(): void {
+    applyCamera(fitCameraToArtifact(artifactRef.current, viewportSizeRef.current));
+  }
 
   function prepareCameraForZoom(targetZoom: number): CameraState {
     const current = cameraRef.current;
@@ -688,7 +715,7 @@ export default function App() {
   function eraseAt(point: Point): void {
     if (editingLocked()) return;
     const currentArtifact = artifactRef.current;
-    const hit = hitTest(currentArtifact, point, 6 / cameraRef.current.zoom);
+    const hit = hitTest(currentArtifact, point, 6 / cameraRef.current.zoom, (node) => !isScreenNode(node));
     const id = hit.node?.id ?? hit.edge?.id;
     if (!id) return;
     commitScene(removeIds(currentArtifact, expandScreenSelection(currentArtifact, [id])));
@@ -705,6 +732,7 @@ export default function App() {
     }
     event.currentTarget.setPointerCapture(event.pointerId);
     if (tool === 'erase') {
+      if (!node || isScreenNode(node)) return;
       event.stopPropagation();
       commitScene(removeIds(artifactRef.current, expandScreenSelection(artifactRef.current, [id])));
       setSelection([]);
@@ -744,6 +772,14 @@ export default function App() {
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = { type: 'endpoint', original: cloneArtifact(artifactRef.current), id, end, moved: false };
+  }
+
+  function closeScreen(id: string): void {
+    if (editingLocked()) return;
+    const screen = artifactRef.current.nodes.find((entry) => entry.id === id);
+    if (!screen || !isScreenNode(screen)) return;
+    commitScene(removeIds(artifactRef.current, expandScreenSelection(artifactRef.current, [id])));
+    setSelection([]);
   }
 
   function deleteSelection(): void {
@@ -792,30 +828,52 @@ export default function App() {
     applyCamera(fitCameraToArtifact(result.artifact, viewportSizeRef.current));
   }
 
-  function generateInitialArtifact(): void {
+  function generateInitialArtifact(prompt = projectPrompt): void {
     if (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0) {
       setAgentStatus('The board already has content. Refine it instead of generating over it.');
       return;
     }
-    const generated = generateProjectArtifact(projectPrompt);
-    generated.rev = 0;
-    const history = createVersionHistory(generated, 'generated', 'Agent-generated first artifact');
+    const generated = generateProjectArtifact(prompt);
+    let history = versionHistoryRef.current;
+    let versionId = 'v1';
+    if (history) {
+      const checkpointed = checkpointWorkingCopy(history, artifactRef.current).history;
+      generated.rev = nextRevisionNumber(checkpointed, artifactRef.current.rev);
+      const appended = appendVersion(checkpointed, generated, {
+        origin: 'generated',
+        baseVersionId: checkpointed.activeVersionId,
+        note: 'Agent-generated artifact'
+      });
+      history = appended.history;
+      versionId = appended.version.id;
+    } else {
+      generated.rev = 0;
+      history = createVersionHistory(generated, 'generated', 'Agent-generated first artifact');
+    }
     undoStack.current = [];
     redoStack.current = [];
     endReviewState();
     updateVersionHistory(history);
     setActiveArtifact(cloneArtifact(generated));
-    setAgentStatus(`Generated ${generated.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe'} as v1.`);
+    setAgentStatus(`Generated ${generated.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe'} as ${versionId}.`);
     applyCamera(fitCameraToArtifact(generated, viewportSizeRef.current));
   }
 
   async function sendCurrentArtifact(): Promise<void> {
     const packet = createAgentPacket(artifactRef.current, 'interpret', 'summary');
-    const serialized = JSON.stringify(packet, null, 2);
+    const history = versionHistoryRef.current;
+    const active = history ? getActiveVersion(history) : null;
+    const context: Record<string, string> = {};
+    if (projectPrompt.trim()) context.projectPrompt = projectPrompt.trim();
+    if (active) context.activeVersionId = active.id;
+    if (history?.approvedVersionId) context.approvedVersionId = history.approvedVersionId;
+    if (feedback.trim()) context.pendingFeedback = feedback.trim();
+    if (Object.keys(context).length > 0) packet.context = context;
+    const serialized = JSON.stringify(packet);
     try {
       if (!navigator.clipboard) throw new Error('clipboard unavailable');
       await navigator.clipboard.writeText(serialized);
-      setAgentStatus(`Copied compact agent packet for rev ${artifactRef.current.rev}.`);
+      setAgentStatus(`Copied compact agent packet for rev ${artifactRef.current.rev} (~${estimateTokens(serialized)} tokens).`);
     } catch {
       downloadText('wireframe-agent-packet.json', serialized);
       setAgentStatus('Clipboard unavailable. Downloaded the agent packet instead.');
@@ -933,16 +991,28 @@ export default function App() {
     setAgentStatus(`Approved ${active.id} for implementation.`);
   }
 
-  function downloadImplementationHandoff(): void {
+  async function copyImplementationHandoff(): Promise<void> {
     const history = versionHistoryRef.current;
     if (!history) return;
     try {
       const handoff = createImplementationHandoff(history);
-      downloadText(`wireframe-${handoff.approvedVersion.id}-implementation-handoff.json`, JSON.stringify(handoff, null, 2));
-      setAgentStatus(`Downloaded implementation handoff for approved ${handoff.approvedVersion.id}.`);
+      const brief = handoff.agentBriefMarkdown;
+      try {
+        if (!navigator.clipboard) throw new Error('clipboard unavailable');
+        await navigator.clipboard.writeText(brief);
+        setAgentStatus(`Copied implementation brief for approved ${handoff.approvedVersion.id} (~${estimateTokens(brief)} tokens).`);
+      } catch {
+        downloadText(`wireframe-${handoff.approvedVersion.id}-implementation-brief.md`, brief, 'text/markdown');
+        setAgentStatus('Clipboard unavailable. Downloaded the implementation brief instead.');
+      }
     } catch (error) {
       setAgentStatus(error instanceof Error ? error.message : 'Implementation handoff requires approval.');
     }
+  }
+
+  function useExamplePrompt(prompt: string): void {
+    setProjectPrompt(prompt);
+    generateInitialArtifact(prompt);
   }
 
   const activeVersion = versionHistory ? getActiveVersion(versionHistory) : null;
@@ -951,7 +1021,7 @@ export default function App() {
   const renderedArtifact = compareMode && compareSide === 'previous' && compareBase ? compareBase.artifact : artifact;
   const viewingOlderVersion = Boolean(versionHistory && activeVersionIndex >= 0 && activeVersionIndex < versionHistory.versions.length - 1);
   const hasContent = artifact.nodes.length > 0 || artifact.edges.length > 0;
-  const canGenerate = !hasContent && !versionHistory;
+  const canGenerate = !hasContent;
   const canGoPrevious = Boolean(versionHistory && activeVersionIndex > 0);
   const canGoNext = Boolean(versionHistory && activeVersionIndex >= 0 && activeVersionIndex < versionHistory.versions.length - 1);
 
@@ -992,6 +1062,11 @@ export default function App() {
         <button type="button" className="icon-button" aria-label="Add desktop screen" title="Add desktop screen" onClick={() => insertScreen('desktop')}>
           <ScreenIcon kind="desktop" />
         </button>
+        <span className="toolbar-divider" />
+        <button type="button" className="icon-button" aria-label="Zoom out" title="Zoom out (Cmd/Ctrl+-)" onClick={() => zoomBy(1 / 1.2)}>−</button>
+        <span className="zoom-readout" aria-label="Current zoom">{Math.round(camera.zoom * 100)}%</span>
+        <button type="button" className="icon-button" aria-label="Zoom in" title="Zoom in (Cmd/Ctrl+=)" onClick={() => zoomBy(1.2)}>+</button>
+        <button type="button" className="icon-button fit-button" aria-label="Fit content" title="Fit content (Cmd/Ctrl+0)" onClick={fitContent}>Fit</button>
       </header>
 
       <main
@@ -1021,6 +1096,7 @@ export default function App() {
           onEdgePointerDown={onEdgePointerDown}
           onResizeHandlePointerDown={onResizeHandlePointerDown}
           onEndpointPointerDown={onEndpointPointerDown}
+          onScreenClose={editingLocked() ? undefined : closeScreen}
         />
         {editingText ? (
           <textarea
@@ -1040,7 +1116,24 @@ export default function App() {
           />
         ) : null}
 
+        {!hasContent ? (
+          <section className="empty-state" aria-label="Start a wireframe" onPointerDown={(event) => event.stopPropagation()}>
+            <h1>Start with one sentence</h1>
+            <p>Generate a rough wireframe or AI system sketch, correct it here, then hand your agent one compact brief instead of reprompting.</p>
+            <div className="empty-actions">
+              <button type="button" onClick={() => useExamplePrompt('Train a small model and use evaluation feedback to choose the next experiment')}>Try AI eval loop</button>
+              <button type="button" onClick={() => useExamplePrompt('Mobile app for tracking habits')}>Try mobile app</button>
+            </div>
+            <p className="empty-hints">Draw with D, edit with T, refine with R. Cmd/Ctrl+0 fits the board.</p>
+          </section>
+        ) : null}
+
+        {agentPanelOpen ? (
         <aside className="agent-panel" aria-label="Agent loop" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="agent-panel-header">
+            <span>Agent</span>
+            <button type="button" aria-label="Hide agent panel" onClick={() => setAgentPanelOpen(false)}>Hide</button>
+          </div>
           <div className="agent-row">
             <label className="agent-field">
               <span>Project prompt</span>
@@ -1053,7 +1146,7 @@ export default function App() {
                 }}
               />
             </label>
-            <button type="button" disabled={!canGenerate} onClick={generateInitialArtifact}>Generate artifact</button>
+            <button type="button" disabled={!canGenerate} onClick={() => generateInitialArtifact()}>Generate artifact</button>
           </div>
           <div className="agent-row">
             <label className="agent-field">
@@ -1081,7 +1174,7 @@ export default function App() {
             <button type="button" disabled={!compareBase} aria-pressed={compareMode} onClick={cycleCompare}>Compare</button>
             {compareMode ? <button type="button" onClick={revertToCompareBase}>Revert</button> : null}
             <button type="button" disabled={!hasContent} onClick={approveCurrentVersion}>Approve</button>
-            <button type="button" disabled={!versionHistory?.approvedVersionId} onClick={downloadImplementationHandoff}>Build handoff</button>
+            <button type="button" disabled={!versionHistory?.approvedVersionId} onClick={() => void copyImplementationHandoff()}>Copy handoff</button>
           </div>
           <div className="agent-meta">
             {compareMode ? <span>Compare: {compareSide === 'previous' ? `previous ${compareBase?.id}` : `current ${activeVersion?.id}`}</span> : null}
@@ -1090,6 +1183,9 @@ export default function App() {
             {agentStatus ? <span role="status">{agentStatus}</span> : null}
           </div>
         </aside>
+        ) : (
+          <button type="button" className="agent-panel-collapsed" aria-label="Show agent panel" onClick={() => setAgentPanelOpen(true)}>Agent</button>
+        )}
 
         {preview ? (
           <aside className="preview-panel" aria-label="Agent refinement preview" onPointerDown={(event) => event.stopPropagation()}>
@@ -1123,6 +1219,10 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+function estimateTokens(text: string): number {
+  return Math.max(1, Math.ceil(text.length / 4));
 }
 
 function compareBaseVersion(history: VersionHistory | null): ArtifactVersion | null {

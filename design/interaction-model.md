@@ -41,6 +41,8 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - Drag handles resizes it. Screen frames keep fixed template dimensions.
 - Drag arrow endpoints to connect or disconnect them.
 - `Delete` or `Backspace` removes selected objects.
+- Erase removes drawn objects and edges, but never screen frames.
+- The small close control on a screen frame removes the frame and contained objects; drawing an X remains ordinary ink.
 - Arrow keys move selection by `1px`.
 - `Shift+Arrow` moves selection by `8px`.
 - `Cmd/Ctrl+D` duplicates the selected screen frame and its contained objects.
@@ -69,7 +71,8 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 - Two-finger scroll or mouse wheel pans.
 - `Space+drag` also pans.
 - Pinch or `Cmd/Ctrl+scroll` zooms around the pointer position.
-- `Cmd/Ctrl+0` fits existing content to the viewport.
+- Toolbar zoom controls and `Cmd/Ctrl+=` / `Cmd/Ctrl+-` zoom around the viewport center.
+- The toolbar **Fit** control or `Cmd/Ctrl+0` fits existing content to the viewport.
 - The default drawing surface is infinite. The SVG renders the current viewport window into unbounded world coordinates.
 
 ### Shortcuts
@@ -84,6 +87,9 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 | Refine with agent | `R` when not editing text |
 | Apply active preview | `Enter` when not editing text |
 | Compare previous/current | `C` |
+| Zoom in | `Cmd/Ctrl+=` |
+| Zoom out | `Cmd/Ctrl+-` |
+| Fit content | `Cmd/Ctrl+0` |
 | Duplicate selected screen | `Cmd/Ctrl+D` |
 | Undo | `Cmd/Ctrl+Z` |
 | Redo | `Cmd/Ctrl+Shift+Z` |

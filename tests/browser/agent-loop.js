@@ -17,8 +17,7 @@
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
 
-  await fill(document.querySelector('.agent-field input'), 'Train a small model and use evaluation feedback to choose the next experiment');
-  button('Generate artifact').click();
+  button('Try AI eval loop').click();
   await settle();
   check(scene().kind === 'ai-rd-system', `expected AI R&D artifact, got ${scene().kind}`);
   check(scene().nodes.some(node => node.role === 'ai.training-run'), 'generated diagram missing training run');
@@ -59,7 +58,15 @@
   button('Approve').click();
   await settle();
   check(history()?.approvedVersionId === 'v3', `expected approved v3, got ${history()?.approvedVersionId}`);
-  check(!button('Build handoff').disabled, 'approved handoff button is disabled');
+  check(!button('Copy handoff').disabled, 'approved handoff button is disabled');
+
+  document.querySelector('[aria-label="Add mobile screen"]').click();
+  await settle();
+  const close = document.querySelector('[data-screen-close]');
+  check(Boolean(close), 'mobile screen did not render close control');
+  close?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await settle();
+  check(!scene().nodes.some(node => node.role === 'screen.mobile'), 'close control did not remove mobile screen');
 
   if (failures.length) throw new Error(failures.join('; '));
   return 'agent-loop regression checks passed';
