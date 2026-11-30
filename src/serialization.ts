@@ -1,4 +1,4 @@
-import { pointInBounds } from './geometry';
+import { edgeEndpoints } from './geometry';
 import { DEFAULT_NODE_LAYOUT, DEFAULT_NODE_STYLE } from './types';
 import type { Artifact, Point, SceneEdge, SceneNode } from './types';
 
@@ -190,7 +190,7 @@ export function summaryMarkdown(artifact: Artifact): string {
   return lines.join('\n');
 }
 
-export function diffArtifacts(base: Artifact, current: Artifact): Record<string, unknown> {
+export function diffArtifacts(base: Artifact, current: Artifact) {
   const baseNodes = new Map(base.nodes.map((node) => [node.id, node]));
   const currentNodes = new Map(current.nodes.map((node) => [node.id, node]));
   const baseEdges = new Map(base.edges.map((edge) => [edge.id, edge]));
@@ -207,13 +207,17 @@ export function diffArtifacts(base: Artifact, current: Artifact): Record<string,
   };
 }
 
+function diffProjection(artifact: Artifact, base?: Artifact) {
+  return { mode: 'diff', ...(base ? diffArtifacts(base, artifact) : { rev: artifact.rev, upsertNodes: [], upsertEdges: [], deleteNodes: [], deleteEdges: [] }) };
+}
+
 export function buildProjection(
   artifact: Artifact,
   mode: ProjectionMode,
   options: { base?: Artifact; selection?: string[]; viewport?: { x: number; y: number; width: number; height: number } } = {}
 ): Record<string, unknown> {
   if (mode === 'summary') return { mode, markdown: summaryMarkdown(artifact), rev: artifact.rev };
-  if (mode === 'diff') return { mode, ...(options.base ? diffArtifacts(options.base, artifact) : { rev: artifact.rev, upsertNodes: [], upsertEdges: [], deleteNodes: [], deleteEdges: [] }) };
+  if (mode === 'diff') return diffProjection(artifact, options.base);
   if (mode === 'selection') {
     const selection = new Set(options.selection ?? []);
     const nodes = artifact.nodes.filter((node) => selection.has(node.id)).map(compactNode);
@@ -225,10 +229,25 @@ export function buildProjection(
   if (mode === 'viewport') {
     const viewport = options.viewport ?? { x: 0, y: 0, width: Number.MAX_SAFE_INTEGER, height: Number.MAX_SAFE_INTEGER };
     const visibleNodes = artifact.nodes.filter((node) => node.bounds.x <= viewport.x + viewport.width && node.bounds.x + node.bounds.width >= viewport.x && node.bounds.y <= viewport.y + viewport.height && node.bounds.y + node.bounds.height >= viewport.y);
-    const visibleIds = new Set(visibleNodes.map((node) => node.id));
     const nodes = visibleNodes.map(compactNode);
     const edges = artifact.edges
-      .filter((edge) => (edge.fromId ? visibleIds.has(edge.fromId) : pointInBounds(edge.from, viewport)) || (edge.toId ? visibleIds.has(edge.toId) : pointInBounds(edge.to, viewport)))
+      .filter((edge) => {
+        const { from, to } = edgeEndpoints(artifact, edge);
+        // Intersect the segment's parameter interval [0, 1] with each viewport axis.
+        let enter = 0, exit = 1;
+        for (const axis of ['x', 'y'] as const) {
+          const min = viewport[axis], max = min + viewport[axis === 'x' ? 'width' : 'height'];
+          const delta = to[axis] - from[axis];
+          if (delta === 0) {
+            if (from[axis] < min || from[axis] > max) return false;
+          } else {
+            const a = (min - from[axis]) / delta, b = (max - from[axis]) / delta;
+            enter = Math.max(enter, Math.min(a, b));
+            exit = Math.min(exit, Math.max(a, b));
+          }
+        }
+        return enter <= exit;
+      })
       .map(compactEdge);
     return { mode, rev: artifact.rev, nodes, edges };
   }
@@ -241,15 +260,19 @@ export function createAgentPacket(
   projectionMode: ProjectionMode = 'summary',
   options: Parameters<typeof buildProjection>[2] = {}
 ): Record<string, unknown> {
-  const openQuestions = artifact.nodes.filter((node) => node.role === 'doc.question' && node.label).map((node) => ({ id: node.id, question: node.label }));
+  const diff = projectionMode === 'diff' ? diffProjection(artifact, options.base) : undefined;
+  const questionNodes = diff ? diff.upsertNodes : artifact.nodes;
+  const openQuestions = questionNodes.filter((node) => node.role === 'doc.question' && node.label).map((node) => ({ id: node.id, question: node.label }));
   return {
     format: 'wireframe-agent-packet/v1',
     intent,
     artifact: { id: artifact.id, rev: artifact.rev, kind: artifact.kind },
     scene: `wireframe://artifact/${artifact.id}/scene`,
     rendered: { svg: `wireframe://artifact/${artifact.id}/render.svg`, png: null },
-    summaryMarkdown: summaryMarkdown(artifact),
-    projection: buildProjection(artifact, projectionMode, options),
+    summaryMarkdown: diff
+      ? `rev ${artifact.rev}: upsert ${diff.upsertNodes.length} nodes, ${diff.upsertEdges.length} edges; delete ${diff.deleteNodes.length} nodes, ${diff.deleteEdges.length} edges`
+      : summaryMarkdown(artifact),
+    projection: diff ?? buildProjection(artifact, projectionMode, options),
     openQuestions
   };
 }

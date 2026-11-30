@@ -32,7 +32,7 @@ import { activePage, createPagesState, replaceActiveArtifact, type PagesState } 
 import { loadLocalPages, saveLocalPages } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
-import { addScreen, containingScreenId, expandScreenSelection, type ScreenKind } from './screens';
+import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, type ScreenKind } from './screens';
 import { textHeight } from './text';
 import type { Artifact, Bounds, Point, SceneNode, StrokePoint } from './types';
 
@@ -217,13 +217,23 @@ export default function App() {
         applyCamera(fitCameraToArtifact(artifactRef.current, viewportSizeRef.current));
         return;
       }
+      if (mod && key === 'd') {
+        if (selection.length !== 1) return;
+        const copy = duplicateScreen(artifactRef.current, selection[0]);
+        if (!copy) return;
+        event.preventDefault();
+        commitScene(copy.artifact);
+        setSelection([copy.id]);
+        applyCamera(fitCameraToArtifact(copy.artifact, viewportSizeRef.current));
+        return;
+      }
       if (key === 'v') setTool('select');
       if (key === 'd' || key === 's') setTool('draw');
       if (key === 'e') setTool('erase');
       if (key === 't') setTool('text');
       if (key === 'delete' || key === 'backspace') deleteSelection();
       if (key === 'escape') handleEscape();
-      if (event.key.startsWith('Arrow')) nudgeSelection(event.key, (event.shiftKey ? 8 : 1) / cameraRef.current.zoom, event);
+      if (event.key.startsWith('Arrow')) nudgeSelection(event.key, event.shiftKey ? 8 : 1, event);
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key === ' ') setSpaceDown(false);
@@ -836,6 +846,7 @@ function ScreenIcon({ kind }: { kind: ScreenKind }) {
 
 function preserveIdCounters(snapshot: Artifact, current: Artifact): Artifact {
   const restored = cloneArtifact(snapshot);
+  restored.rev = current.rev + 1;
   restored.metadata.nextNode = Math.max(Number(restored.metadata.nextNode ?? 1), Number(current.metadata.nextNode ?? 1));
   restored.metadata.nextEdge = Math.max(Number(restored.metadata.nextEdge ?? 1), Number(current.metadata.nextEdge ?? 1));
   return restored;
