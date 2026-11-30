@@ -36,6 +36,17 @@ Start with the row matching the task. Do not read every design file by default.
 12. Do not add command brushes or special intent tools. Use ordinary draw, selection, erase, and edge semantics.
 13. Agent mutations require preview before application: recognized input, inferred action, and affected targets.
 
+## GitHub workflow
+
+When the repository is connected to GitHub:
+
+- Use GitHub Issues to track nontrivial bugs, features, design decisions, and follow-up work. Search existing issues before creating a duplicate.
+- Keep issues scoped and actionable: problem, context, acceptance criteria, and relevant design references.
+- Reference the issue from branches, commits, and pull requests with `#123`; use `Closes #123` when the pull request completes it.
+- Keep tracking current: assign yourself when actively working, update labels, milestones, or project status when configured, and add concise comments for scope changes or blockers.
+- Open small, focused pull requests. Link them to their issues and include verification results.
+- Do not create process overhead for trivial one-line fixes. Create follow-up issues instead of expanding the current scope.
+
 ## Documentation maintenance
 
 - Update the specific file that owns the changed topic.
