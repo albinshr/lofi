@@ -1,0 +1,153 @@
+:root {
+  --wf-color-paper: #ffffff;
+  --wf-color-outside: #e5e5e5;
+  --wf-color-grid: #e5e5e5;
+  --wf-color-ink: #171717;
+  --wf-color-ink-muted: #737373;
+  --wf-color-placeholder: #d4d4d4;
+  --wf-color-accent: #2563eb;
+  --wf-color-chrome-bg: #f7f7f7;
+  --wf-color-chrome-bg-hover: #ececec;
+  --wf-color-chrome-border: #d2d2d2;
+  --wf-color-chrome-text: #171717;
+  --wf-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --wf-font-hand: "Noteworthy", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--wf-font-family);
+  color: var(--wf-color-chrome-text);
+  background: var(--wf-color-outside);
+}
+
+button,
+select {
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  padding: 0 7px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
+button:hover,
+select:hover {
+  background: var(--wf-color-chrome-bg-hover);
+}
+
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--wf-color-accent);
+  outline-offset: 1px;
+}
+
+button.active {
+  border-color: var(--wf-color-accent);
+  color: var(--wf-color-accent);
+  background: var(--wf-color-paper);
+}
+
+.app-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.toolbar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--wf-color-chrome-border);
+  border-radius: 6px;
+  background: var(--wf-color-paper);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.tool-group {
+  display: flex;
+  gap: 2px;
+}
+
+.tool-button,
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.tool-button svg,
+.icon-button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 3px;
+  background: var(--wf-color-chrome-border);
+}
+
+.page-select {
+  width: 86px;
+  height: 30px;
+  border-color: var(--wf-color-chrome-border);
+  background: var(--wf-color-paper);
+}
+
+.canvas-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--wf-color-paper);
+  touch-action: none;
+}
+
+.scene-svg text {
+  font-family: var(--wf-font-hand);
+}
+
+.scene-svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  select {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+}

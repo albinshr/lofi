@@ -149,9 +149,9 @@ Default semantic regions:
 
 ### Design canvas template
 
-Canonical size: `1600 × 1200`.
+Canonical size: `3200 × 2400`, large enough for multiple fixed mobile or desktop screen frames in one user flow.
 
-Use for architecture diagrams, logic flows, data models, implementation plans, and design docs. It starts blank except for a light grid.
+Use for architecture diagrams, logic flows, data models, implementation plans, design docs, and multi-screen user flows. It starts blank except for a light grid. Users can add fixed-size mobile or desktop screen frames and connect them with edges.
 
 ```text
 +------------------------------------------------------------------+
@@ -165,14 +165,15 @@ Design canvas tokens:
 
 | Token | Value |
 |---|---:|
-| `template.design.width` | `1600px` |
-| `template.design.height` | `1200px` |
+| `template.design.width` | `3200px` |
+| `template.design.height` | `2400px` |
 | `template.design.grid` | `24px` |
 | `template.design.margin` | `48px` |
 
 ### Template rules
 
-- One artboard per artifact in the MVP.
+- One outer artboard per artifact in the MVP.
+- The design canvas may contain multiple fixed-size screen frame objects; these are flow containers, not separate page documents.
 - Template choice happens at creation time.
 - Template regions are ordinary semantic objects after creation.
 - The canvas outside the artboard is neutral gray.

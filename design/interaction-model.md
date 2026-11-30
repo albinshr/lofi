@@ -18,23 +18,24 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 
 ### Drawing
 
-- Drag with Sketch to create a rough shape.
+- Drag with Draw to create a rough shape.
 - Release to snap it.
+- On trackpads, enable Click draw: click once to start, move without holding the button, then click again to finish. `Escape` cancels the active stroke.
+- Slow mouse/trackpad input receives light adaptive smoothing. Raw strokes remain local debugging data.
 - Draw a small head at the end of the same line stroke to make an arrow.
-- Tap/click with Text to create a text object.
-- Drag with Text to create a bounded paragraph area.
-- Double-click existing text to edit it.
 
 ### Editing
 
 - Click selects.
 - Drag empty space marquee-selects.
 - Drag object moves it.
-- Drag handles resizes it.
+- Dragging a screen frame moves the objects contained in that frame.
+- Drag handles resizes it. Screen frames keep fixed template dimensions.
 - Drag arrow endpoints to connect or disconnect them.
 - `Delete` or `Backspace` removes selected objects.
 - Arrow keys move selection by `1px`.
 - `Shift+Arrow` moves selection by `8px`.
+- `Cmd/Ctrl+D` duplicates the selected screen frame and its contained objects.
 - `Escape` cancels current input, exits text editing, then clears selection.
 
 ### Agent preview
@@ -45,24 +46,36 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - `Escape` cancels the preview before applying it.
 - Applying is the only action that mutates the working scene.
 
+### Infinite drawing surface
+
+The default board is unbounded. There is no fixed artboard edge. Mobile and desktop frames are movable placeholder windows inside the board, not limits on where drawing can happen.
+
+### Pages and screen frames
+
+- The page-plus control creates a blank independent board.
+- The page-trash control deletes the current page after confirmation; the final remaining page cannot be deleted.
+- Mobile and desktop controls insert fixed-size placeholder frames near the current viewport center.
+- Screen frames are content containers inside a board. They are not separate pages.
+
 ### Navigation
 
-- `Space+drag` pans.
-- Pinch or `Cmd/Ctrl+scroll` zooms.
-- `Cmd/Ctrl+0` fits the template to the viewport.
-- Fixed template artboard; no infinite canvas in the MVP.
+- Two-finger scroll or mouse wheel pans.
+- `Space+drag` also pans.
+- Pinch or `Cmd/Ctrl+scroll` zooms around the pointer position.
+- `Cmd/Ctrl+0` fits existing content to the viewport.
+- The default drawing surface is infinite. The SVG renders the current viewport window into unbounded world coordinates.
 
 ### Shortcuts
 
 | Action | Shortcut |
 |---|---|
 | Select | `V` |
-| Sketch | `S` |
-| Text | `T` |
+| Draw | `D` |
 | Erase | `E` |
 | Send to agent | `Cmd/Ctrl+Enter` |
 | Refine with agent | `R` when not editing text |
 | Apply active preview | `Enter` when not editing text |
 | Compare previous/current | `C` |
+| Duplicate selected screen | `Cmd/Ctrl+D` |
 | Undo | `Cmd/Ctrl+Z` |
 | Redo | `Cmd/Ctrl+Shift+Z` |

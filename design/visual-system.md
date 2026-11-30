@@ -8,7 +8,7 @@ Color, tokens, typography, shell layout, selection UI, motion, and accessibility
 
 ## Visual language
 
-The artifact should look like a standard low-fidelity software sketch: white paper, black ink, gray placeholders, and no branding.
+The artifact should look like a hand-drawn low-fidelity software sketch: white paper, black ink, gray placeholders, rough stick-figure-like linework, and no branding.
 
 ### Document palette
 
@@ -65,10 +65,13 @@ Token rules:
 | Property | Default |
 |---|---:|
 | Stroke width | `2px` |
+| Stroke quality | deterministic smooth rough ink; slight bow and jitter; underlying scene geometry stays exact |
 | Box fill | `color.paper` |
 | Placeholder fill | `color.placeholder` |
 | Box corner radius | `4px` |
 | Line cap | round |
+| Rectangle construction | four independent edge strokes with small deterministic corner overdraw |
+| Structure rule | no semantic rotation, skew, or noise; hand-drawn character lives only in rendered strokes |
 | Arrowhead length | `10px` |
 | Image placeholder | rectangle with diagonal X |
 
@@ -83,11 +86,14 @@ Token rules:
 
 ## Typography
 
-Use the host/system font. Do not use a handwriting font. The input may be hand-drawn, but snapped output is clean and machine-legible.
+Chrome uses the host/system font. Artifact labels use a legible hand-print font stack so the board reads as a paper sketch while remaining editable text. Snapped geometry stays exact in the scene graph; only rendered strokes and lettering carry the hand-drawn character.
+
+Use one shared semantic ink width for screen frames, recognized shapes, paths, lines, and arrows. Camera zoom scales those strokes together so their relative thickness stays consistent. Interface overlays such as selection handles and grid lines may use zoom-compensated widths because they are chrome, not artifact ink.
 
 | Token | Value | Use |
 |---|---|---|
-| `font.family` | `system-ui, -apple-system, "Segoe UI", sans-serif` | UI and artifact text |
+| `font.family` | `system-ui, -apple-system, "Segoe UI", sans-serif` | Toolbar, menus, and host chrome |
+| `font.family.hand` | `"Noteworthy", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive` | Artifact labels and canvas text |
 | `font.size.ui` | `12px` | Toolbar and status text |
 | `font.size.body` | `13px` | Menus and popovers |
 | `font.size.canvas` | `16px` | Default canvas text |
@@ -108,25 +114,19 @@ Text rules:
 
 ```text
 +------------------------------------------------------------------+
-| Select Sketch Text Erase   undo redo   Compare Refine      Send  |
-+------------------------------------------------------------------+
+|                 [cursor] [pen] [eraser] | [phone] [monitor] [+]  |
 |                                                                  |
-|                         fixed artboard                           |
+|                  infinite paper/grid drawing surface             |
 |                                                                  |
-+------------------------------------------------------------------+
-| selection role / dimensions / artifact state                     |
 +------------------------------------------------------------------+
 ```
 
 ### Toolbar rules
 
-- Height: `40px`.
+- Floating compact toolbar.
 - Tool buttons: `32 × 32px`.
-- Tool group on the left.
-- Iteration and handoff actions on the right.
-- **Send** is the only primary-looking action.
-- **Refine** is secondary.
-- **Compare** appears after refinement.
+- Tools use simple icons without text labels.
+- Persistent chrome is minimized so the board dominates.
 - No layers panel in the MVP.
 - No full property inspector in the MVP.
 

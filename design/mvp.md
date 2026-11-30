@@ -11,9 +11,11 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 ### Included
 
 - Mobile UI, desktop UI, and design canvas templates.
-- Select, Sketch, Text, Erase.
+- Select, Draw, Erase.
 - Local geometric shape recognition and snapping.
 - Connected arrows/edges.
+- Multi-screen user flows on the design canvas using fixed-size screen frames.
+- Screen duplication for fast iteration.
 - Semantic roles and editable labels.
 - Design-doc text blocks and notes.
 - Agent send packet.
@@ -29,8 +31,8 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 
 ### Excluded
 
-- Infinite canvas.
-- Multiple pages.
+- Infinite canvas is the default drawing surface; infinite-canvas-specific minimaps/navigators.
+- Multiple independent page documents or a page panel. Multi-screen flows use screen frames on one shared design canvas instead.
 - Manual shape tools for every primitive.
 - Multi-stroke composite shape recognition.
 - Rotation.
@@ -52,18 +54,19 @@ The design is working when:
 4. Drawing a line with a head in the same stroke creates an arrow.
 5. One completed stroke creates at most one primitive and never merges or splits strokes.
 6. Low-confidence or ambiguous strokes remain editable annotations instead of becoming wrong shapes.
-7. Arrows can connect objects and become first-class edges.
-8. Every object has structured primitive, role, label, bounds, parent, and status data.
-9. A design doc can contain editable headings, paragraphs, decisions, questions, diagrams, and notes.
-10. The user can send the artifact to an agent as a compact structured packet plus optional rendered visual context.
-11. The agent can refine alignment and semantics without needing image recognition.
-12. Agent interpretation preview shows recognized input, inferred action, affected targets, and uncertainty before mutation.
-13. Agent changes are visible and reversible.
-14. The user can iterate repeatedly and send the final artifact for implementation.
-15. The visual output remains black, white, gray, and one functional accent by default.
-16. Rendered nodes and edges are inspectable HTML/CSS/SVG with stable data attributes.
-17. Scene objects reference semantic token names rather than raw color values.
-18. Iterative agent sync uses revision diffs instead of resending unchanged full scenes.
-19. MCP-capable hosts can pull scene projections and stage scene patches directly.
-20. Staged patches mutate the working scene only after user confirmation.
-21. The UI exposes no tool or panel that does not serve the draw-send-refine loop.
+7. Arrows can connect objects and become first-class edges, including objects in different screen frames.
+8. A user can add, move, duplicate, and connect multiple mobile or desktop screen frames in one flow.
+9. Every object has structured primitive, role, label, bounds, parent, and status data.
+10. A design doc can contain editable headings, paragraphs, decisions, questions, diagrams, and notes.
+11. The user can send the artifact to an agent as a compact structured packet plus optional rendered visual context.
+12. The agent can refine alignment and semantics without needing image recognition.
+13. Agent interpretation preview shows recognized input, inferred action, affected targets, and uncertainty before mutation.
+14. Agent changes are visible and reversible.
+15. The user can iterate repeatedly and send the final artifact for implementation.
+16. The visual output remains black, white, gray, and one functional accent by default.
+17. Rendered nodes and edges are inspectable HTML/CSS/SVG with stable data attributes.
+18. Scene objects reference semantic token names rather than raw color values.
+19. Iterative agent sync uses revision diffs instead of resending unchanged full scenes.
+20. MCP-capable hosts can pull scene projections and stage scene patches directly.
+21. Staged patches mutate the working scene only after user confirmation.
+22. The UI exposes no tool or panel that does not serve the draw-send-refine loop.

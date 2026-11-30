@@ -1,0 +1,255 @@
+import { pointInBounds } from './geometry';
+import { DEFAULT_NODE_LAYOUT, DEFAULT_NODE_STYLE } from './types';
+import type { Artifact, Point, SceneEdge, SceneNode } from './types';
+
+export type ProjectionMode = 'summary' | 'diff' | 'selection' | 'viewport' | 'full';
+
+type CompactNode = Record<string, unknown> & { id: string; primitive: string };
+type CompactEdge = Record<string, unknown> & { id: string; kind: string };
+export type CompactArtifact = Record<string, unknown> & { id: string; nodes: CompactNode[]; edges: CompactEdge[] };
+
+export function toCompactArtifact(artifact: Artifact): CompactArtifact {
+  const compact: CompactArtifact = {
+    id: artifact.id,
+    kind: artifact.kind,
+    template: artifact.template,
+    title: artifact.title,
+    rev: artifact.rev,
+    nodes: artifact.nodes.map(compactNode),
+    edges: artifact.edges.map(compactEdge),
+    metadata: compactMetadata(artifact)
+  };
+  if (artifact.status !== 'draft') compact.status = artifact.status;
+  return compact;
+}
+
+function compactMetadata(artifact: Artifact): Record<string, unknown> {
+  const metadata: Record<string, unknown> = { ...artifact.metadata };
+  if (metadata.createdBy === 'user') delete metadata.createdBy;
+  if (metadata.updatedBy === 'user') delete metadata.updatedBy;
+  return metadata;
+}
+
+function compactNode(node: SceneNode): CompactNode {
+  const output: CompactNode = {
+    id: node.id,
+    primitive: node.primitive,
+    bounds: exactBounds(node.bounds)
+  };
+  if (node.role !== 'unknown') output.role = node.role;
+  if (node.label !== '') output.label = node.label;
+  if (node.parentId !== null) output.parentId = node.parentId;
+  if (node.zIndex !== 10) output.zIndex = node.zIndex;
+  if (node.source !== 'user') output.source = node.source;
+  if (node.status !== 'draft') output.status = node.status;
+  if (node.confidence !== 1) output.confidence = roundConfidence(node.confidence);
+  if (node.intent !== 'artifact') output.intent = node.intent;
+  const style: Record<string, unknown> = {};
+  if (node.style.stroke !== DEFAULT_NODE_STYLE.stroke) style.stroke = node.style.stroke;
+  if (node.style.fill !== DEFAULT_NODE_STYLE.fill) style.fill = node.style.fill;
+  if (node.style.strokeWidth !== DEFAULT_NODE_STYLE.strokeWidth) style.strokeWidth = node.style.strokeWidth;
+  if (Object.keys(style).length > 0) output.style = style;
+  const layout: Record<string, unknown> = {};
+  if (node.layout.snapped !== DEFAULT_NODE_LAYOUT.snapped) layout.snapped = node.layout.snapped;
+  if (node.layout.snapTarget) layout.snapTarget = node.layout.snapTarget;
+  if (node.layout.sizeQuantum) layout.sizeQuantum = node.layout.sizeQuantum;
+  if (node.layout.constraints.length > 0) layout.constraints = node.layout.constraints;
+  if (Object.keys(layout).length > 0) output.layout = layout;
+  if (node.points && node.points.length > 0) output.points = node.points.map(exactPoint);
+  return output;
+}
+
+function compactEdge(edge: SceneEdge): CompactEdge {
+  const output: CompactEdge = { id: edge.id, kind: edge.kind };
+  if (edge.role !== 'unknown') output.role = edge.role;
+  if (edge.label !== '') output.label = edge.label;
+  if (edge.fromId) output.fromId = edge.fromId;
+  if (edge.toId) output.toId = edge.toId;
+  if (!edge.fromId) output.from = exactPoint(edge.from);
+  if (!edge.toId) output.to = exactPoint(edge.to);
+  if (edge.direction !== 'forward') output.direction = edge.direction;
+  if (edge.source !== 'user') output.source = edge.source;
+  if (edge.status !== 'draft') output.status = edge.status;
+  if (edge.confidence !== 1) output.confidence = roundConfidence(edge.confidence);
+  if (edge.intent !== 'artifact') output.intent = edge.intent;
+  if (edge.strokeWidth !== undefined && edge.strokeWidth !== 2) output.strokeWidth = edge.strokeWidth;
+  return output;
+}
+
+export function serializeArtifact(artifact: Artifact): string {
+  return JSON.stringify(toCompactArtifact(artifact), null, 2);
+}
+
+export function parseArtifact(json: string): Artifact {
+  const compact = JSON.parse(json) as Partial<CompactArtifact>;
+  const artifact: Artifact = {
+    id: String(compact.id ?? 'a1'),
+    kind: (compact.kind as Artifact['kind']) ?? 'mixed',
+    template: (compact.template as Artifact['template']) ?? 'design',
+    title: String(compact.title ?? 'Untitled artifact'),
+    status: compact.status === 'ready' ? 'ready' : 'draft',
+    rev: Number(compact.rev ?? 0),
+    nodes: Array.isArray(compact.nodes) ? compact.nodes.map(parseNode) : [],
+    edges: Array.isArray(compact.edges) ? compact.edges.map(parseEdge) : [],
+    metadata: {
+      createdBy: 'user',
+      updatedBy: 'user',
+      nextNode: 1,
+      nextEdge: 1,
+      ...(compact.metadata as Artifact['metadata'] | undefined)
+    }
+  };
+  artifact.metadata.nextNode = Math.max(Number(artifact.metadata.nextNode ?? 1), nextCounter(artifact.nodes.map((node) => node.id), 'n'));
+  artifact.metadata.nextEdge = Math.max(Number(artifact.metadata.nextEdge ?? 1), nextCounter(artifact.edges.map((edge) => edge.id), 'e'));
+  return artifact;
+}
+
+function parseNode(input: CompactNode): SceneNode {
+  const style = (input.style ?? {}) as Partial<SceneNode['style']>;
+  const layout = (input.layout ?? {}) as Partial<SceneNode['layout']>;
+  return {
+    id: String(input.id),
+    primitive: input.primitive as SceneNode['primitive'],
+    role: String(input.role ?? 'unknown'),
+    label: String(input.label ?? ''),
+    bounds: exactBounds((input.bounds ?? { x: 0, y: 0, width: 24, height: 24 }) as SceneNode['bounds']),
+    parentId: (input.parentId as string | null) ?? null,
+    zIndex: Number(input.zIndex ?? 10),
+    source: (input.source as SceneNode['source']) ?? 'user',
+    status: (input.status as SceneNode['status']) ?? 'draft',
+    confidence: Number(input.confidence ?? 1),
+    style: { ...DEFAULT_NODE_STYLE, ...style },
+    layout: {
+      snapped: Boolean(layout.snapped ?? false),
+      snapTarget: layout.snapTarget,
+      sizeQuantum: layout.sizeQuantum,
+      constraints: Array.isArray(layout.constraints) ? layout.constraints : []
+    },
+    intent: (input.intent as SceneNode['intent']) ?? 'artifact',
+    points: Array.isArray(input.points) ? (input.points as Point[]).map(exactPoint) : undefined
+  };
+}
+
+function parseEdge(input: CompactEdge): SceneEdge {
+  return {
+    id: String(input.id),
+    kind: input.kind as SceneEdge['kind'],
+    role: String(input.role ?? 'unknown'),
+    label: String(input.label ?? ''),
+    fromId: (input.fromId as string | null) ?? null,
+    toId: (input.toId as string | null) ?? null,
+    from: exactPoint((input.from ?? { x: 0, y: 0 }) as Point),
+    to: exactPoint((input.to ?? { x: 0, y: 0 }) as Point),
+    direction: 'forward',
+    source: (input.source as SceneEdge['source']) ?? 'user',
+    status: (input.status as SceneEdge['status']) ?? 'draft',
+    confidence: Number(input.confidence ?? 1),
+    intent: (input.intent as SceneEdge['intent']) ?? 'artifact',
+    strokeWidth: typeof input.strokeWidth === 'number' ? input.strokeWidth : undefined
+  };
+}
+
+function nextCounter(ids: string[], prefix: string): number {
+  const max = ids.reduce((highest, id) => {
+    if (!id.startsWith(prefix)) return highest;
+    return Math.max(highest, Number(id.slice(prefix.length)) || 0);
+  }, 0);
+  return max + 1;
+}
+
+function exactBounds(bounds: SceneNode['bounds']): SceneNode['bounds'] {
+  return {
+    x: bounds.x,
+    y: bounds.y,
+    width: Math.max(1e-12, bounds.width),
+    height: Math.max(1e-12, bounds.height)
+  };
+}
+
+function exactPoint(point: Point): Point {
+  return { x: point.x, y: point.y };
+}
+
+function roundConfidence(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export function summaryMarkdown(artifact: Artifact): string {
+  const lines = [
+    `# ${artifact.title}`,
+    `template: ${artifact.template}; kind: ${artifact.kind}; rev: ${artifact.rev}`,
+    `nodes: ${artifact.nodes.length}; edges: ${artifact.edges.length}`
+  ];
+  for (const node of artifact.nodes) {
+    const label = node.label ? ` “${node.label}”` : '';
+    lines.push(`- ${node.id}: ${node.primitive}/${node.role}${label} @ ${node.bounds.x},${node.bounds.y} ${node.bounds.width}×${node.bounds.height}`);
+  }
+  for (const edge of artifact.edges) {
+    lines.push(`- ${edge.id}: ${edge.kind}/${edge.role} ${edge.fromId ?? 'floating'} -> ${edge.toId ?? 'floating'}`);
+  }
+  return lines.join('\n');
+}
+
+export function diffArtifacts(base: Artifact, current: Artifact): Record<string, unknown> {
+  const baseNodes = new Map(base.nodes.map((node) => [node.id, node]));
+  const currentNodes = new Map(current.nodes.map((node) => [node.id, node]));
+  const baseEdges = new Map(base.edges.map((edge) => [edge.id, edge]));
+  const currentEdges = new Map(current.edges.map((edge) => [edge.id, edge]));
+  const upsertNodes = current.nodes.filter((node) => JSON.stringify(compactNode(node)) !== JSON.stringify(baseNodes.get(node.id) ? compactNode(baseNodes.get(node.id)!) : undefined)).map(compactNode);
+  const upsertEdges = current.edges.filter((edge) => JSON.stringify(compactEdge(edge)) !== JSON.stringify(baseEdges.get(edge.id) ? compactEdge(baseEdges.get(edge.id)!) : undefined)).map(compactEdge);
+  return {
+    sinceRev: base.rev,
+    rev: current.rev,
+    upsertNodes,
+    upsertEdges,
+    deleteNodes: [...baseNodes.keys()].filter((id) => !currentNodes.has(id)),
+    deleteEdges: [...baseEdges.keys()].filter((id) => !currentEdges.has(id))
+  };
+}
+
+export function buildProjection(
+  artifact: Artifact,
+  mode: ProjectionMode,
+  options: { base?: Artifact; selection?: string[]; viewport?: { x: number; y: number; width: number; height: number } } = {}
+): Record<string, unknown> {
+  if (mode === 'summary') return { mode, markdown: summaryMarkdown(artifact), rev: artifact.rev };
+  if (mode === 'diff') return { mode, ...(options.base ? diffArtifacts(options.base, artifact) : { rev: artifact.rev, upsertNodes: [], upsertEdges: [], deleteNodes: [], deleteEdges: [] }) };
+  if (mode === 'selection') {
+    const selection = new Set(options.selection ?? []);
+    const nodes = artifact.nodes.filter((node) => selection.has(node.id)).map(compactNode);
+    const edges = artifact.edges
+      .filter((edge) => selection.has(edge.id) || (edge.fromId && selection.has(edge.fromId)) || (edge.toId && selection.has(edge.toId)))
+      .map(compactEdge);
+    return { mode, rev: artifact.rev, nodes, edges };
+  }
+  if (mode === 'viewport') {
+    const viewport = options.viewport ?? { x: 0, y: 0, width: Number.MAX_SAFE_INTEGER, height: Number.MAX_SAFE_INTEGER };
+    const visibleNodes = artifact.nodes.filter((node) => node.bounds.x <= viewport.x + viewport.width && node.bounds.x + node.bounds.width >= viewport.x && node.bounds.y <= viewport.y + viewport.height && node.bounds.y + node.bounds.height >= viewport.y);
+    const visibleIds = new Set(visibleNodes.map((node) => node.id));
+    const nodes = visibleNodes.map(compactNode);
+    const edges = artifact.edges
+      .filter((edge) => (edge.fromId ? visibleIds.has(edge.fromId) : pointInBounds(edge.from, viewport)) || (edge.toId ? visibleIds.has(edge.toId) : pointInBounds(edge.to, viewport)))
+      .map(compactEdge);
+    return { mode, rev: artifact.rev, nodes, edges };
+  }
+  return { mode, rev: artifact.rev, scene: toCompactArtifact(artifact) };
+}
+
+export function createAgentPacket(
+  artifact: Artifact,
+  intent: 'interpret' | 'refine' | 'implement' | 'review' = 'interpret',
+  projectionMode: ProjectionMode = 'summary',
+  options: Parameters<typeof buildProjection>[2] = {}
+): Record<string, unknown> {
+  const openQuestions = artifact.nodes.filter((node) => node.role === 'doc.question' && node.label).map((node) => ({ id: node.id, question: node.label }));
+  return {
+    format: 'wireframe-agent-packet/v1',
+    intent,
+    artifact: { id: artifact.id, rev: artifact.rev, kind: artifact.kind },
+    scene: `wireframe://artifact/${artifact.id}/scene`,
+    rendered: { svg: `wireframe://artifact/${artifact.id}/render.svg`, png: null },
+    summaryMarkdown: summaryMarkdown(artifact),
+    projection: buildProjection(artifact, projectionMode, options),
+    openQuestions
+  };
+}

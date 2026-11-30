@@ -1,0 +1,114 @@
+import { parseArtifact, serializeArtifact, toCompactArtifact } from './serialization';
+import type { PagesState, WireframePage } from './pages';
+import type { Artifact } from './types';
+
+const STORAGE_KEY = 'wireframe.artifact.v1';
+const RAW_STROKE_KEY = 'wireframe.raw-strokes.v1';
+const PAGES_KEY = 'wireframe.pages.v1';
+
+export function saveLocalPages(state: PagesState): void {
+  localStorage.setItem(PAGES_KEY, serializePagesState(state));
+}
+
+export function serializePagesState(state: PagesState): string {
+  return JSON.stringify({
+    activePageId: state.activePageId,
+    nextPage: state.nextPage,
+    pages: state.pages.map((page) => ({ id: page.id, artifact: toCompactArtifact(page.artifact) }))
+  });
+}
+
+export function parsePagesState(json: string): PagesState | null {
+  try {
+    const input = JSON.parse(json) as { activePageId?: unknown; nextPage?: unknown; pages?: unknown };
+    if (!Array.isArray(input.pages) || input.pages.length === 0) return null;
+    const pages: WireframePage[] = [];
+    for (const entry of input.pages) {
+      if (!entry || typeof entry !== 'object') return null;
+      const candidate = entry as { id?: unknown; artifact?: unknown };
+      if (typeof candidate.id !== 'string' || !candidate.artifact) return null;
+      pages.push({ id: candidate.id, artifact: parseArtifact(JSON.stringify(candidate.artifact)) });
+    }
+    const activePageId = typeof input.activePageId === 'string' && pages.some((page) => page.id === input.activePageId)
+      ? input.activePageId
+      : pages[0].id;
+    const highestPageNumber = pages.reduce((highest, page) => {
+      const match = /^p(\d+)$/.exec(page.id);
+      return match ? Math.max(highest, Number(match[1])) : highest;
+    }, 0);
+    const storedNextPage = Number(input.nextPage);
+    return {
+      pages,
+      activePageId,
+      nextPage: Math.max(Number.isFinite(storedNextPage) ? storedNextPage : 1, highestPageNumber + 1)
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function loadLocalPages(): PagesState | null {
+  const storedPages = localStorage.getItem(PAGES_KEY);
+  if (storedPages) {
+    const parsed = parsePagesState(storedPages);
+    if (parsed) return parsed;
+  }
+  const legacyArtifact = loadLocalArtifact();
+  if (!legacyArtifact) return null;
+  if (legacyArtifact.title === 'Untitled artifact') legacyArtifact.title = 'Page 1';
+  return {
+    pages: [{ id: 'p1', artifact: legacyArtifact }],
+    activePageId: 'p1',
+    nextPage: 2
+  };
+}
+
+export function saveLocalArtifact(artifact: Artifact): void {
+  localStorage.setItem(STORAGE_KEY, serializeArtifact(artifact));
+  const rawStrokes = Object.fromEntries(artifact.nodes.filter((node) => node.rawStroke).map((node) => [node.id, node.rawStroke]));
+  localStorage.setItem(RAW_STROKE_KEY, JSON.stringify(rawStrokes));
+}
+
+export function loadLocalArtifact(): Artifact | null {
+  const value = localStorage.getItem(STORAGE_KEY);
+  if (!value) return null;
+  try {
+    const artifact = parseArtifact(value);
+    const rawStrokes = JSON.parse(localStorage.getItem(RAW_STROKE_KEY) ?? '{}') as Record<string, Artifact['nodes'][number]['rawStroke']>;
+    for (const node of artifact.nodes) {
+      if (rawStrokes[node.id]) node.rawStroke = rawStrokes[node.id];
+    }
+    return artifact;
+  } catch {
+    return null;
+  }
+}
+
+export function downloadText(filename: string, text: string, type = 'application/json'): void {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function exportSceneJson(artifact: Artifact): void {
+  downloadText(`${artifact.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'wireframe'}.json`, serializeArtifact(artifact));
+}
+
+export function exportRenderedSvg(): void {
+  const svg = document.querySelector<SVGSVGElement>('[data-wireframe-scene="true"]');
+  if (!svg) return;
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = `:root{--wf-color-paper:#fff;--wf-color-outside:#e5e5e5;--wf-color-grid:#e5e5e5;--wf-color-ink:#171717;--wf-color-ink-muted:#737373;--wf-color-placeholder:#d4d4d4;--wf-color-accent:#2563eb;}text{font-family:"Noteworthy","Marker Felt","Segoe Print","Comic Sans MS",cursive}`;
+  clone.insertBefore(style, clone.firstChild);
+  downloadText('wireframe.svg', clone.outerHTML, 'image/svg+xml');
+}
+
+export async function importSceneJson(file: File): Promise<Artifact> {
+  return parseArtifact(await file.text());
+}

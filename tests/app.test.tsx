@@ -1,0 +1,29 @@
+import { describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import App from '../src/App';
+
+describe('minimal app shell', () => {
+  it('exposes drawing, autosnap, screen, and page controls', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => undefined,
+      clear: () => undefined,
+      key: () => null,
+      length: 0
+    });
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).toContain('aria-label="Select (V)"');
+    expect(markup).toContain('aria-label="Draw (D)"');
+    expect(markup).toContain('aria-label="Erase (E)"');
+    expect(markup).toContain('aria-label="New page"');
+    expect(markup).toContain('Toggle autosnap');
+    expect(markup).toContain('Add mobile screen');
+    expect(markup).toContain('Add desktop screen');
+    expect(markup).toContain('Delete page');
+    expect(markup).not.toContain('Text (T)');
+    expect(markup).not.toContain('Refine');
+    expect(markup).not.toContain('Send');
+  });
+});

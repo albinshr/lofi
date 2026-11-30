@@ -30,4 +30,27 @@ Reference sketches live in [`references/`](references/).
 
 ## Status
 
-Design phase. No implementation yet.
+First browser MVP implemented with Vite, React, and TypeScript.
+
+```bash
+npm install
+npm run dev
+npm test
+npm run typecheck
+npm run build
+```
+
+## Portable build
+
+`npm run build` creates `dist/wireframe-standalone.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness.
+
+For Devin Desktop's in-IDE preview tab, run:
+
+```bash
+npm run preview
+```
+
+Then open `http://127.0.0.1:4173/wireframe-standalone.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
+
+
+The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile/desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.

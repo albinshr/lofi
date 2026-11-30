@@ -10,13 +10,12 @@ Sketch tools, local shape recognition, confidence behavior, endpoint snapping, a
 
 ### Tools
 
-Only four drawing tools are visible:
+Only three drawing tools are visible:
 
 | Tool | Shortcut | Purpose |
 |---|---|---|
 | Select | `V` | Select, move, resize, edit |
-| Sketch | `S` | Draw boxes, circles, lines, arrows, containers |
-| Text | `T` | Add labels, paragraphs, notes, sections |
+| Draw | `D` | Draw boxes, circles, lines, arrows, containers |
 | Erase | `E` | Remove objects by clicking or dragging over them |
 
 There are no rectangle, ellipse, line, arrow, database, or flowchart tools. Those are outputs inferred from sketch input, position, labels, and context.
@@ -30,11 +29,12 @@ When the user releases a sketch stroke, classify it into the closest primitive:
 | Rough closed four-sided shape | Box/container |
 | Rough square | Square |
 | Rough circle or oval | Circle/ellipse |
+| Closed shape with diagonals | Image placeholder |
 | Straight open stroke | Line |
 | Straight stroke with a head or barb drawn in one stroke | Arrow edge |
 | Unclassifiable or ambiguous stroke | Path/annotation |
 
-Recognition must be conservative. If intent is unclear, preserve the user’s stroke as an annotation instead of inventing structure.
+Recognition should normalize a recognizable stroke to the closest supported primitive. The path/annotation fallback is not a competing shape candidate; it is used only when the stroke has no clear structural match or two shape interpretations are genuinely too close.
 
 ### Recognition architecture
 
@@ -46,7 +46,7 @@ Recognition pipeline:
 2. Remove noise and duplicate points.
 3. Resample the stroke into a small fixed number of points.
 4. Normalize position and scale for comparison while retaining original bounds for final output.
-5. Compute geometric features: closure distance, bounding-box ratio, straightness, corner count, endpoint proximity, direction changes, and end-hook structure.
+5. Compute geometric features: closure distance, bounding-box ratio, orientation-independent rectangle fit, straightness, corner count, endpoint proximity, direction changes, and fixed-size end-hook structure.
 6. Compare the normalized stroke against a small original prototype set for supported primitives.
 7. Combine prototype score with geometric rules.
 8. Emit the best primitive only when confidence and winner margin are high enough.
@@ -78,7 +78,9 @@ Implementation notes:
 ### Recognition confidence and correction
 
 - Automatic snapping happens on pointer-up. No draw-and-hold gesture is required because the Sketch tool already means structural drawing.
-- Snap automatically when confidence is at least `0.7` and the winner beats the second-best match by at least `0.15`.
+- Autosnap is user-toggleable. When off, even confident shape-like strokes remain editable paths; endpoint attachment and manual resize quantization remain independent editing conveniences.
+- Snap automatically when the closest shape confidence is at least `0.62` and it beats the second-best shape candidate by at least `0.08`.
+- Compare shape candidates against other shape candidates. Do not let the annotation fallback suppress an otherwise clear shape merely because the stroke is messy.
 - Below that threshold, preserve the stroke as a path/annotation.
 - Store recognition confidence on the resulting object.
 - Store detailed recognition features locally for debugging, but omit them from normal agent payloads.

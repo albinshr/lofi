@@ -1,0 +1,594 @@
+import { useMemo } from 'react';
+import type React from 'react';
+import { viewportWorldBounds, type CameraState, type ViewportSize, type WorldBounds } from './camera';
+import { edgeEndpoints } from './geometry';
+import { roughArrowheadPath, roughEllipsePath, roughLinePath, roughRectPath, roughRectStrokePaths } from './rough';
+import {
+  boundsDiagonal,
+  boundsFromPoints,
+  boundsFromXYWH,
+  buildSpatialIndex,
+  containsBounds as spatialContainsBounds,
+  inflateBounds,
+  type SpatialEntry
+} from './spatial';
+import { isScreenNode } from './screens';
+import type { Artifact, Bounds, Point, SceneEdge, SceneNode } from './types';
+
+type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
+type EdgeEnd = 'from' | 'to';
+type RenderItem = { kind: 'node'; node: SceneNode } | { kind: 'edge'; edge: SceneEdge };
+
+interface SceneSvgProps {
+  artifact: Artifact;
+  camera?: CameraState;
+  viewport?: ViewportSize;
+  selectedIds: string[];
+  affectedIds?: string[];
+  dimmed?: boolean;
+  activeStroke?: Point[];
+  marquee?: Bounds | null;
+  onBackgroundPointerDown?: (event: React.PointerEvent<SVGSVGElement>) => void;
+  onNodePointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
+  onNodeDoubleClick?: (event: React.MouseEvent<SVGElement>, id: string) => void;
+  onEdgePointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
+  onResizeHandlePointerDown?: (event: React.PointerEvent<SVGElement>, id: string, corner: ResizeCorner) => void;
+  onEndpointPointerDown?: (event: React.PointerEvent<SVGElement>, id: string, end: EdgeEnd) => void;
+}
+
+export function SceneSvg({
+  artifact,
+  camera,
+  viewport,
+  selectedIds,
+  affectedIds = [],
+  dimmed = false,
+  activeStroke = [],
+  marquee = null,
+  onBackgroundPointerDown,
+  onNodePointerDown,
+  onNodeDoubleClick,
+  onEdgePointerDown,
+  onResizeHandlePointerDown,
+  onEndpointPointerDown
+}: SceneSvgProps) {
+  const viewportSize = viewport ?? { width: 1280, height: 720 };
+  const renderCamera = camera ?? { x: 0, y: 0, zoom: 1 };
+  const entries = useMemo(() => sceneEntries(artifact), [artifact]);
+  const index = useMemo(() => buildSpatialIndex(entries), [entries]);
+  const viewportBounds = viewportWorldBounds(renderCamera, viewportSize, 32);
+  const visibleEntries = camera && viewport
+    ? index.query(viewportBounds).filter((entry) => passesLod(entry, renderCamera, viewportBounds))
+    : entries;
+  const nodes: SceneNode[] = [];
+  const edges: SceneEdge[] = [];
+  for (const entry of visibleEntries) {
+    if (entry.value.kind === 'node') nodes.push(entry.value.node);
+    else edges.push(entry.value.edge);
+  }
+  nodes.sort((a, b) => a.zIndex - b.zIndex);
+  const offsetX = renderCamera.x;
+  const offsetY = renderCamera.y;
+  const renderTransform = `translate(${viewportSize.width / 2} ${viewportSize.height / 2}) scale(${renderCamera.zoom})`;
+
+  return (
+    <svg
+      data-wireframe-scene="true"
+      data-camera-zoom={renderCamera.zoom}
+      data-visible-nodes={nodes.length}
+      data-visible-edges={edges.length}
+      className="scene-svg"
+      width="100%"
+      height="100%"
+      viewBox={`0 0 ${viewportSize.width} ${viewportSize.height}`}
+      onPointerDown={onBackgroundPointerDown}
+      role="img"
+      aria-label={`${artifact.title} scene`}
+    >
+      <rect x="0" y="0" width={viewportSize.width} height={viewportSize.height} fill="var(--wf-color-paper)" />
+      <g transform={renderTransform}>
+        <GridLines camera={renderCamera} viewport={viewportSize} />
+        <g opacity={dimmed ? 0.45 : 1}>
+          {nodes.map((node) => (
+            <NodeShape
+              key={node.id}
+              node={shiftNode(node, offsetX, offsetY)}
+              affected={affectedIds.includes(node.id)}
+              onPointerDown={onNodePointerDown}
+              onDoubleClick={onNodeDoubleClick}
+            />
+          ))}
+          {edges.map((edge) => (
+            <EdgeShape key={edge.id} artifact={artifact} edge={edge} offsetX={offsetX} offsetY={offsetY} affected={affectedIds.includes(edge.id)} onPointerDown={onEdgePointerDown} />
+          ))}
+        </g>
+        {activeStroke.length > 1 ? (
+          <path
+            d={activeStroke.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x - offsetX} ${point.y - offsetY}`).join(' ')}
+            fill="none"
+            stroke="var(--wf-color-ink)"
+            strokeWidth={2 / renderCamera.zoom}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            pointerEvents="none"
+          />
+        ) : null}
+        {marquee ? (
+          <rect
+            x={marquee.x - offsetX}
+            y={marquee.y - offsetY}
+            width={marquee.width}
+            height={marquee.height}
+            fill="rgba(37, 99, 235, 0.08)"
+            stroke="var(--wf-color-accent)"
+            strokeWidth={1 / renderCamera.zoom}
+            pointerEvents="none"
+          />
+        ) : null}
+        {selectedIds.map((id) => {
+          const node = artifact.nodes.find((entry) => entry.id === id);
+          if (!node) return null;
+          return <NodeSelection key={`sel-${id}`} node={shiftNode(node, offsetX, offsetY)} zoom={renderCamera.zoom} onResizeHandlePointerDown={onResizeHandlePointerDown} />;
+        })}
+        {selectedIds.map((id) => {
+          const edge = artifact.edges.find((entry) => entry.id === id);
+          if (!edge) return null;
+          return <EdgeSelection key={`sel-${id}`} artifact={artifact} edge={edge} zoom={renderCamera.zoom} offsetX={offsetX} offsetY={offsetY} onEndpointPointerDown={onEndpointPointerDown} />;
+        })}
+      </g>
+    </svg>
+  );
+}
+
+function sceneEntries(artifact: Artifact): Array<SpatialEntry<RenderItem>> {
+  const entries: Array<SpatialEntry<RenderItem>> = [];
+  let order = 0;
+  for (const node of artifact.nodes) {
+    entries.push({
+      id: node.id,
+      bounds: inflateBounds(boundsFromXYWH(node.bounds), Math.max(6, node.style.strokeWidth + 4)),
+      value: { kind: 'node', node },
+      order: order++
+    });
+  }
+  for (const edge of artifact.edges) {
+    const endpoints = edgeEndpoints(artifact, edge);
+    entries.push({
+      id: edge.id,
+      bounds: inflateBounds(boundsFromPoints([endpoints.from, endpoints.to]), (edge.strokeWidth ?? 2) + 8),
+      value: { kind: 'edge', edge },
+      order: order++
+    });
+  }
+  return entries;
+}
+
+
+function shiftNode(node: SceneNode, dx: number, dy: number): SceneNode {
+  if (dx === 0 && dy === 0) return node;
+  return {
+    ...node,
+    bounds: { ...node.bounds, x: node.bounds.x - dx, y: node.bounds.y - dy },
+    points: node.points?.map((point) => ({ x: point.x - dx, y: point.y - dy }))
+  };
+}
+
+function passesLod(entry: SpatialEntry<RenderItem>, camera: CameraState, viewportBounds: WorldBounds): boolean {
+  const geometricBounds = entry.value.kind === 'node' ? boundsFromXYWH(entry.value.node.bounds) : entry.bounds;
+  if (boundsDiagonal(geometricBounds) * camera.zoom < 0.5) return false;
+  if (entry.value.kind !== 'node') return true;
+  if (!spatialContainsBounds(entry.bounds, viewportBounds)) return true;
+  const node = entry.value.node;
+  const hasVisibleFill = node.style.fill !== 'none' && node.style.fill !== 'transparent';
+  const hasVisibleEdgeInsideViewport = node.style.strokeWidth > 0 && !spatialContainsBounds(inflateBounds(entry.bounds, -node.style.strokeWidth), viewportBounds);
+  return hasVisibleFill || hasVisibleEdgeInsideViewport;
+}
+
+function GridLines({ camera, viewport }: { camera: CameraState; viewport: ViewportSize }) {
+  const halfWidth = viewport.width / 2 / camera.zoom;
+  const halfHeight = viewport.height / 2 / camera.zoom;
+  const bounds = {
+    minX: camera.x - halfWidth,
+    minY: camera.y - halfHeight,
+    maxX: camera.x + halfWidth,
+    maxY: camera.y + halfHeight
+  };
+  const spacing = adaptiveGridSpacing(camera.zoom);
+  const startX = Math.floor(bounds.minX / spacing) * spacing;
+  const startY = Math.floor(bounds.minY / spacing) * spacing;
+  let path = '';
+  let guard = 0;
+  for (let worldX = startX; worldX <= bounds.maxX && guard < 240; worldX += spacing, guard += 1) {
+    const x = worldX - camera.x;
+    path += `M ${x} ${-halfHeight} L ${x} ${halfHeight} `;
+  }
+  guard = 0;
+  for (let worldY = startY; worldY <= bounds.maxY && guard < 240; worldY += spacing, guard += 1) {
+    const y = worldY - camera.y;
+    path += `M ${-halfWidth} ${y} L ${halfWidth} ${y} `;
+  }
+  return <path d={path} fill="none" stroke="var(--wf-color-grid)" strokeWidth={1 / camera.zoom} opacity="0.55" pointerEvents="none" />;
+}
+
+function adaptiveGridSpacing(zoom: number): number {
+  let spacing = 24;
+  let guard = 0;
+  while (spacing * zoom < 24 && guard < 180) {
+    spacing *= 2;
+    guard += 1;
+  }
+  while (spacing * zoom > 48 && guard < 360) {
+    spacing /= 2;
+    guard += 1;
+  }
+  return spacing;
+}
+
+function NodeShape({
+  node,
+  affected,
+  onPointerDown,
+  onDoubleClick
+}: {
+  node: SceneNode;
+  affected: boolean;
+  onPointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
+  onDoubleClick?: (event: React.MouseEvent<SVGElement>, id: string) => void;
+}) {
+  const stroke = node.source === 'agent' ? 'var(--wf-color-accent)' : colorVar(node.style.stroke);
+  const fill = colorVar(node.style.fill);
+  const common = {
+    onPointerDown: (event: React.PointerEvent<SVGElement>) => onPointerDown?.(event, node.id),
+    onDoubleClick: (event: React.MouseEvent<SVGElement>) => onDoubleClick?.(event, node.id)
+  };
+  const dash = node.source === 'agent' || node.status === 'refined' ? '6 4' : undefined;
+  const screen = isScreenNode(node);
+  return (
+    <g
+      data-node-id={node.id}
+      data-role={node.role}
+      data-primitive={node.primitive}
+      data-source={node.source}
+      data-status={node.status}
+      {...common}
+    >
+      {affected ? (
+        <rect
+          x={node.bounds.x - 5}
+          y={node.bounds.y - 5}
+          width={node.bounds.width + 10}
+          height={node.bounds.height + 10}
+          fill="none"
+          stroke="var(--wf-color-accent)"
+          strokeWidth="2"
+          strokeDasharray="5 4"
+          pointerEvents="none"
+        />
+      ) : null}
+      {node.primitive === 'box' || node.primitive === 'group' ? (
+        <RoughRect
+          bounds={node.bounds}
+          seed={node.id}
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={node.style.strokeWidth}
+          dash={node.primitive === 'group' && !screen ? '4 4' : dash}
+          template={node.source === 'template'}
+        />
+      ) : null}
+      {node.primitive === 'ellipse' ? (
+        <path
+          d={roughEllipsePath(node.bounds, node.id)}
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={node.style.strokeWidth}
+          strokeLinejoin="round"
+          strokeDasharray={dash}
+        />
+      ) : null}
+      {node.primitive === 'image' ? (
+        <g>
+          <RoughRect
+            bounds={node.bounds}
+            seed={`${node.id}:image`}
+            fill="var(--wf-color-placeholder)"
+            stroke={stroke}
+            strokeWidth={node.style.strokeWidth}
+            dash={dash}
+          />
+          <path d={roughLinePath({ x: node.bounds.x, y: node.bounds.y }, { x: node.bounds.x + node.bounds.width, y: node.bounds.y + node.bounds.height }, `${node.id}:x1`)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth * 0.75} strokeLinecap="round" />
+          <path d={roughLinePath({ x: node.bounds.x + node.bounds.width, y: node.bounds.y }, { x: node.bounds.x, y: node.bounds.y + node.bounds.height }, `${node.id}:x2`)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth * 0.75} strokeLinecap="round" />
+        </g>
+      ) : null}
+      {node.primitive === 'path' ? <path d={pathData(node)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash} /> : null}
+      {node.primitive === 'text' ? <TextShape node={node} /> : null}
+      {screen && node.label ? (
+        <text
+          x={node.bounds.x}
+          y={node.bounds.y - 12}
+          fontSize="14"
+          fontWeight="650"
+          fill="var(--wf-color-ink-muted)"
+          pointerEvents="none"
+        >
+          {node.label}
+        </text>
+      ) : null}
+      {node.label && node.primitive !== 'text' && node.source !== 'template' && !screen ? (
+        <text
+          x={node.bounds.x + node.bounds.width / 2}
+          y={node.bounds.y + node.bounds.height / 2}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize="13"
+          fill="var(--wf-color-ink)"
+          pointerEvents="none"
+        >
+          {node.label}
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
+function RoughRect({
+  bounds,
+  seed,
+  fill,
+  stroke,
+  strokeWidth,
+  dash,
+  template = false
+}: {
+  bounds: Bounds;
+  seed: string;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  dash?: string;
+  template?: boolean;
+}) {
+  return (
+    <>
+      <path d={roughRectPath(bounds, seed)} fill={fill} stroke="none" pointerEvents={template ? 'none' : undefined} />
+      <path
+        d={roughRectStrokePaths(bounds, seed).join(' ')}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray={dash}
+        pointerEvents={template ? 'visibleStroke' : undefined}
+      />
+    </>
+  );
+}
+
+function TextShape({ node }: { node: SceneNode }) {
+  const title = node.role === 'doc.title';
+  const size = title ? 24 : 16;
+  const lines = wrapText(node.label || 'Text', Math.max(1, node.bounds.width), size);
+  const lineHeight = Math.round(size * 1.25);
+  return (
+    <>
+      <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} fill="var(--wf-color-paper)" opacity="0" pointerEvents="all" />
+      <clipPath id={`wf-clip-${node.id}`}>
+        <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} />
+      </clipPath>
+      <text
+        x={node.bounds.x}
+        y={node.bounds.y + size}
+        fontSize={size}
+        fontWeight={title ? 650 : 400}
+        fill="var(--wf-color-ink)"
+        data-text-role={node.role}
+        clipPath={`url(#wf-clip-${node.id})`}
+      >
+        {lines.map((line, index) => (
+          <tspan key={index} x={node.bounds.x} dy={index === 0 ? 0 : lineHeight}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </>
+  );
+}
+
+function EdgeShape({
+  artifact,
+  edge,
+  offsetX,
+  offsetY,
+  affected,
+  onPointerDown
+}: {
+  artifact: Artifact;
+  edge: SceneEdge;
+  offsetX: number;
+  offsetY: number;
+  affected: boolean;
+  onPointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
+}) {
+  const worldEndpoints = edgeEndpoints(artifact, edge);
+  const endpoints = {
+    from: { x: worldEndpoints.from.x - offsetX, y: worldEndpoints.from.y - offsetY },
+    to: { x: worldEndpoints.to.x - offsetX, y: worldEndpoints.to.y - offsetY }
+  };
+  const strokeWidth = edge.strokeWidth ?? 2;
+  const dash = edge.source === 'agent' || edge.status === 'refined' ? '6 4' : undefined;
+  return (
+    <g
+      data-edge-id={edge.id}
+      data-kind={edge.kind}
+      data-role={edge.role}
+      data-from={edge.fromId ?? `${Math.round(edge.from.x)},${Math.round(edge.from.y)}`}
+      data-to={edge.toId ?? `${Math.round(edge.to.x)},${Math.round(edge.to.y)}`}
+      onPointerDown={(event) => onPointerDown?.(event, edge.id)}
+    >
+      {affected ? (
+        <line
+          x1={endpoints.from.x}
+          y1={endpoints.from.y}
+          x2={endpoints.to.x}
+          y2={endpoints.to.y}
+          stroke="var(--wf-color-accent)"
+          strokeWidth={strokeWidth + 5}
+          opacity="0.28"
+          strokeLinecap="round"
+          pointerEvents="none"
+        />
+      ) : null}
+      <line
+        x1={endpoints.from.x}
+        y1={endpoints.from.y}
+        x2={endpoints.to.x}
+        y2={endpoints.to.y}
+        stroke="var(--wf-color-accent)"
+        strokeWidth={strokeWidth + 6}
+        opacity="0"
+        strokeLinecap="round"
+      />
+      <path
+        d={roughLinePath(endpoints.from, endpoints.to, edge.id)}
+        fill="none"
+        stroke={edge.source === 'agent' ? 'var(--wf-color-accent)' : 'var(--wf-color-ink)'}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray={dash}
+      />
+      {edge.kind === 'arrow' ? (
+        <path
+          d={roughArrowheadPath(endpoints.from, endpoints.to, edge.id)}
+          fill="none"
+          stroke={edge.source === 'agent' ? 'var(--wf-color-accent)' : 'var(--wf-color-ink)'}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+      {edge.label ? (
+        <text x={(endpoints.from.x + endpoints.to.x) / 2} y={(endpoints.from.y + endpoints.to.y) / 2 - 6} fontSize="12" textAnchor="middle" fill="var(--wf-color-ink-muted)">
+          {edge.label}
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
+function NodeSelection({
+  node,
+  zoom,
+  onResizeHandlePointerDown
+}: {
+  node: SceneNode;
+  zoom: number;
+  onResizeHandlePointerDown?: (event: React.PointerEvent<SVGElement>, id: string, corner: ResizeCorner) => void;
+}) {
+  const outlineGap = 3 / zoom;
+  const outlineWidth = 2 / zoom;
+  const handleSize = 8 / zoom;
+  const corners: Record<ResizeCorner, Point> = {
+    nw: { x: node.bounds.x, y: node.bounds.y },
+    ne: { x: node.bounds.x + node.bounds.width, y: node.bounds.y },
+    sw: { x: node.bounds.x, y: node.bounds.y + node.bounds.height },
+    se: { x: node.bounds.x + node.bounds.width, y: node.bounds.y + node.bounds.height }
+  };
+  const fixedSize = isScreenNode(node) || node.source === 'template';
+  return (
+    <g pointerEvents="none">
+      <rect
+        x={node.bounds.x - outlineGap}
+        y={node.bounds.y - outlineGap}
+        width={node.bounds.width + outlineGap * 2}
+        height={node.bounds.height + outlineGap * 2}
+        fill="none"
+        stroke="var(--wf-color-accent)"
+        strokeWidth={outlineWidth}
+      />
+      {!fixedSize ? (Object.keys(corners) as ResizeCorner[]).map((corner) => (
+        <rect
+          key={corner}
+          x={corners[corner].x - handleSize / 2}
+          y={corners[corner].y - handleSize / 2}
+          width={handleSize}
+          height={handleSize}
+          fill="var(--wf-color-paper)"
+          stroke="var(--wf-color-accent)"
+          strokeWidth={outlineWidth}
+          pointerEvents="all"
+          onPointerDown={(event) => onResizeHandlePointerDown?.(event, node.id, corner)}
+        />
+      )) : null}
+    </g>
+  );
+}
+
+function EdgeSelection({
+  artifact,
+  edge,
+  zoom,
+  offsetX,
+  offsetY,
+  onEndpointPointerDown
+}: {
+  artifact: Artifact;
+  edge: SceneEdge;
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+  onEndpointPointerDown?: (event: React.PointerEvent<SVGElement>, id: string, end: EdgeEnd) => void;
+}) {
+  const worldEndpoints = edgeEndpoints(artifact, edge);
+  const endpoints = {
+    from: { x: worldEndpoints.from.x - offsetX, y: worldEndpoints.from.y - offsetY },
+    to: { x: worldEndpoints.to.x - offsetX, y: worldEndpoints.to.y - offsetY }
+  };
+  const outlineWidth = 2 / zoom;
+  return (
+    <g>
+      <line x1={endpoints.from.x} y1={endpoints.from.y} x2={endpoints.to.x} y2={endpoints.to.y} stroke="var(--wf-color-accent)" strokeWidth={5 / zoom} opacity="0.2" pointerEvents="none" />
+      {(['from', 'to'] as EdgeEnd[]).map((end) => (
+        <circle
+          key={end}
+          cx={endpoints[end].x}
+          cy={endpoints[end].y}
+          r={6 / zoom}
+          fill="var(--wf-color-paper)"
+          stroke="var(--wf-color-accent)"
+          strokeWidth={outlineWidth}
+          onPointerDown={(event) => onEndpointPointerDown?.(event, edge.id, end)}
+        />
+      ))}
+    </g>
+  );
+}
+
+function pathData(node: SceneNode): string {
+  if (!node.points || node.points.length === 0) return '';
+  return node.points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
+}
+
+function wrapText(text: string, width: number, fontSize: number): string[] {
+  const maxChars = Math.max(4, Math.floor(width / (fontSize * 0.55)));
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (candidate.length > maxChars && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
+function colorVar(token: string): string {
+  const name = token.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  return `var(--wf-color-${name})`;
+}

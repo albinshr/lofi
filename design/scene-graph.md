@@ -163,6 +163,8 @@ General roles:
 
 UI roles:
 
+- `screen.mobile`
+- `screen.desktop`
 - `navigation`
 - `sidebar`
 - `content`
@@ -211,7 +213,7 @@ Design-doc roles:
 
 Store relationships explicitly when knowable:
 
-- Containment through `parentId`.
+- Containment through `parentId`. Screen-frame membership is also spatially inferable, but editing materializes it into `parentId` when containment is unambiguous.
 - Ordering through `zIndex` and layout order.
 - Connectivity through edge `fromId` and `toId`.
 - Intended operation scope through optional `intent` and connected target edges.
