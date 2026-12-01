@@ -50,6 +50,7 @@ export interface WireframeHostSummary {
     activeVersionId: string | null;
     activeIndex: number;
     approvedVersionId: string | null;
+    workingCopyMatchesApproved: boolean;
     viewingOlderVersion: boolean;
     items: WireframeHostVersionSummary[];
   };

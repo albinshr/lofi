@@ -65,6 +65,16 @@ describe('normalizeImportedScene', () => {
     expect(artifact.nodes[0].bounds).toEqual({ x: 5, y: 6, width: 70, height: 80 });
   });
 
+  it('preserves explicit z-order for reconstructed image scenes', () => {
+    const artifact = normalizeImportedScene({
+      nodes: [
+        { id: 'back', zIndex: 1, x: 0, y: 0, width: 100, height: 100 },
+        { id: 'front', zIndex: 2, x: 20, y: 20, width: 40, height: 40 }
+      ]
+    });
+    expect(artifact.nodes.map((node) => node.zIndex)).toEqual([1, 2]);
+  });
+
   it('skips floating edges with no endpoints instead of corrupting the scene', () => {
     const artifact = normalizeImportedScene({
       nodes: [{ id: 'a', x: 0, y: 0, width: 10, height: 10 }],

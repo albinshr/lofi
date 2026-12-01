@@ -93,6 +93,7 @@ describe('immutable version history', () => {
 
   it('approves an immutable version and builds handoff from that approved scene', () => {
     const artifact = artifactWithObjective();
+    artifact.nodes.push(makeNode('n2', 'text', { x: 0, y: 100, width: 192, height: 24 }, { role: 'doc.question', label: 'Which metrics matter?' }));
     const initial = createVersionHistory(artifact, 'generated', 'Initial');
     const approved = approveVersion(initial, 'v1');
     const handoff = createImplementationHandoff(approved);
@@ -103,6 +104,9 @@ describe('immutable version history', () => {
     expect(handoff.scene.status).toBe('ready');
     expect(handoff.scene.nodes[0]).toMatchObject({ role: 'ai.objective', label: 'Improve eval reliability' });
     expect(handoff.scene.edges[0]).toMatchObject({ role: 'ai.selects', fromId: 'n1', toId: 'n1' });
+    expect(handoff.unresolvedQuestions).toEqual([{ id: 'n2', question: 'Which metrics matter?' }]);
+    expect(handoff.agentBriefMarkdown).toContain('## Unresolved questions');
+    expect(handoff.agentBriefMarkdown).toContain('n2: Which metrics matter?');
     expect(handoff.agentBriefMarkdown).toContain('Use the approved wireframe scene as the source of truth');
     expect(handoff.agentBriefMarkdown).toContain('Do not ask the user to restate the design');
     expect(handoff.agentBriefMarkdown).toContain('"role":"ai.objective"');

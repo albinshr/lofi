@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/build-standalone.mjs",
     "test": "vitest run",
+    "test:browser": "node tests/browser/run.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "preview": "npm run build && node scripts/serve-dist.mjs",

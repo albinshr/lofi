@@ -38,6 +38,7 @@ export interface ImplementationHandoff {
   };
   scene: CompactArtifact;
   summaryMarkdown: string;
+  unresolvedQuestions: Array<{ id: string; question: string }>;
   agentBriefMarkdown: string;
 }
 
@@ -164,6 +165,9 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
   artifact.metadata.approvedVersionId = version.id;
   const scene = toCompactArtifact(artifact);
   const summary = summaryMarkdown(artifact);
+  const unresolvedQuestions = artifact.nodes
+    .filter((node) => node.role === 'doc.question' && node.label.trim())
+    .map((node) => ({ id: node.id, question: node.label.trim() }));
   const brief = [
     `# Implementation handoff: ${artifact.title}`,
     '',
@@ -174,6 +178,9 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
     '',
     '## Summary',
     summary,
+    '',
+    '## Unresolved questions',
+    ...(unresolvedQuestions.length ? unresolvedQuestions.map((entry) => `- ${entry.id}: ${entry.question}`) : ['- None recorded.']),
     '',
     '## Compact scene',
     '```json',
@@ -197,6 +204,7 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
     },
     scene,
     summaryMarkdown: summary,
+    unresolvedQuestions,
     agentBriefMarkdown: brief
   };
 }

@@ -46,8 +46,10 @@ describe('deterministic mock agent', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
     const preview = buildMockRefinement(artifact);
+    artifact.status = 'ready';
     const refined = applyPatch(artifact, preview.patch);
     expect(refined.rev).toBe(artifact.rev + 1);
+    expect(refined.status).toBe('draft');
     expect(() => applyPatch(refined, preview.patch)).toThrow('stale patch');
   });
 });

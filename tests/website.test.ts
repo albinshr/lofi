@@ -12,6 +12,7 @@ describe('website URL detection', () => {
     expect(standaloneWebsiteUrl('example.com/help')).toBe('https://example.com/help');
     expect(standaloneWebsiteUrl('https://example.com/help?q=1')).toBe('https://example.com/help?q=1');
     expect(standaloneWebsiteUrl('localhost:3000')).toBe('http://localhost:3000/');
+    expect(standaloneWebsiteUrl('example.com:8080/help')).toBe('https://example.com:8080/help');
     expect(normalizeWebsiteUrl('/examples/customer-service.html', 'http://localhost:5173/')).toBe('http://localhost:5173/examples/customer-service.html');
     expect(standaloneWebsiteUrl('wireframe example.com/help')).toBeNull();
     expect(standaloneWebsiteUrl('not a url')).toBeNull();

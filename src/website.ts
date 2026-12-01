@@ -49,7 +49,8 @@ export function normalizeWebsiteUrl(input: string, baseUrl?: string): string {
   if (!trimmed) throw new Error('A website URL is required.');
   const local = /^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?([/?#]|$)/i.test(trimmed);
   const relative = /^\.{0,2}\//.test(trimmed);
-  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !local;
+  const bareHostWithPort = /^[a-z0-9.-]+:\d+([/?#]|$)/i.test(trimmed);
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !local && !bareHostWithPort;
   const withScheme = relative || hasScheme ? trimmed : `${local ? 'http' : 'https'}://${trimmed}`;
   const parsed = new URL(withScheme, baseUrl);
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Only http and https websites can be imported.');

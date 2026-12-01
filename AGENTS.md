@@ -63,7 +63,7 @@ For AI research or model-development projects, prefer a simple AI R&D system dia
 
 ### Fast creation inputs
 
-Create time should stay under a few seconds. Use the input-specific fast path; never re-read the scene after a successful import — the bridge result already confirms the outcome.
+Create time should stay under a few seconds. Use the input-specific fast path; do not re-read the scene merely to confirm a successful import. Read it only when a follow-on mutation needs current generated IDs or geometry.
 
 **Website URL input.** Fetch the HTML outside the browser (`curl`, `webfetch`, or the harness's fetch tool — typically a few hundred milliseconds) and pass it in one call:
 
@@ -81,13 +81,14 @@ await window.wireframeHost.importScene({
   template: 'mobile',
   nodes: [
     { id: 'screen', primitive: 'group', role: 'screen.mobile', label: 'Home', x: 0, y: 0, width: 390, height: 844 },
+    { id: 'list', role: 'list', label: 'Today', x: 24, y: 140, width: 342, height: 240, parentId: 'screen' },
     { id: 'cta', role: 'button', label: 'Add habit', x: 24, y: 760, width: 160, height: 44, parentId: 'screen' }
   ],
-  edges: [{ fromId: 'search', toId: 'card1' }]
+  edges: [{ fromId: 'cta', toId: 'list' }]
 });
 ```
 
-Compact rules: only `x`, `y`, `width`, `height` are required per node (or a `bounds` object); `primitive` defaults to `box`, ids are assigned when missing, and edge endpoints are derived from referenced nodes. Reconstruct faithfully — visible template regions are not added automatically, so include a `screen.mobile`/`screen.desktop` group node when the source shows a device frame.
+Compact rules: only `x`, `y`, `width`, `height` are required per node (or a `bounds` object); `primitive` defaults to `box`, ids are assigned when missing, optional `zIndex` is preserved, and edge endpoints are derived from referenced nodes. Reconstruct faithfully — visible template regions are not added automatically, so include a `screen.mobile`/`screen.desktop` group node when the source shows a device frame.
 
 On an empty board both imports commit immediately as v1. With content present they stage a replacement preview instead — never overwrite silently.
 
@@ -122,6 +123,7 @@ Implementation verification commands:
 ```bash
 npm run dev
 npm test
+npm run test:browser
 npm run typecheck
 npm run build
 ```

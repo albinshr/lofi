@@ -57,6 +57,7 @@ import {
   getActiveVersion,
   getVersion,
   nextRevisionNumber,
+  scenesEquivalent,
   selectVersion,
   stepVersion,
   versionIndex,
@@ -103,6 +104,7 @@ export default function App() {
   const [showHotkeys, setShowHotkeys] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  const pagesStateRef = useRef(pagesState);
   const dragRef = useRef<DragState | null>(null);
   const strokeRef = useRef<StrokePoint[]>([]);
   const rawStrokeRef = useRef<StrokePoint[]>([]);
@@ -187,6 +189,7 @@ export default function App() {
   }, [pagesState.activePageId]);
 
   useEffect(() => {
+    pagesStateRef.current = pagesState;
     saveLocalPages(pagesState);
   }, [pagesState]);
 
@@ -513,7 +516,7 @@ export default function App() {
         start: { x: current.start.x - offset.x, y: current.start.y - offset.y },
         current: { x: current.current.x - offset.x, y: current.current.y - offset.y }
       } : null);
-      setPagesState((current) => replaceActiveArtifact(current, shifted));
+      updatePagesState(replaceActiveArtifact(pagesStateRef.current, shifted));
       next = { ...next, x: next.x - offset.x, y: next.y - offset.y };
     }
     cameraRef.current = next;
@@ -521,9 +524,14 @@ export default function App() {
     setCamera(next);
   }
 
+  function updatePagesState(next: PagesState): void {
+    pagesStateRef.current = next;
+    setPagesState(next);
+  }
+
   function setActiveArtifact(next: Artifact): void {
     artifactRef.current = next;
-    setPagesState((current) => replaceActiveArtifact(current, next));
+    updatePagesState(replaceActiveArtifact(pagesStateRef.current, next));
   }
 
   function nextWorkspaceRev(baseRev: number): number {
@@ -1268,6 +1276,10 @@ export default function App() {
   function implementationHandoff(): WireframeHostResult & { markdown?: string } {
     const history = versionHistoryRef.current;
     if (!history) return agentResult(false, 'No version history is available.');
+    const approved = history.approvedVersionId ? getVersion(history, history.approvedVersionId) : null;
+    if (approved && !scenesEquivalent(approved.artifact, artifactRef.current)) {
+      return agentResult(false, `Working copy has unapproved changes. Approve the current version again or restore ${approved.id} before implementation handoff.`);
+    }
     try {
       const handoff = createImplementationHandoff(history);
       const brief = handoff.agentBriefMarkdown;
@@ -1284,6 +1296,8 @@ export default function App() {
     const currentArtifact = artifactRef.current;
     const history = versionHistoryRef.current;
     const activeIndex = history ? versionIndex(history) : -1;
+    const approved = history?.approvedVersionId ? getVersion(history, history.approvedVersionId) : null;
+    const workingCopyMatchesApproved = Boolean(approved && scenesEquivalent(approved.artifact, currentArtifact));
     return {
       format: 'wireframe-host-summary/v1',
       artifact: {
@@ -1301,6 +1315,7 @@ export default function App() {
         activeVersionId: history?.activeVersionId ?? null,
         activeIndex,
         approvedVersionId: history?.approvedVersionId ?? null,
+        workingCopyMatchesApproved,
         viewingOlderVersion: Boolean(history && activeIndex >= 0 && activeIndex < history.versions.length - 1),
         items: history?.versions.map((version) => ({
           id: version.id,
@@ -1342,6 +1357,8 @@ export default function App() {
         return;
       }
       Promise.resolve(result).then((value) => {
+        saveLocalPages(pagesStateRef.current);
+        if (versionHistoryRef.current) saveLocalVersionHistory(versionHistoryRef.current);
         setTimeout(() => resolve(value), 0);
       }, reject);
     });

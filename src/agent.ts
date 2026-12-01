@@ -282,6 +282,7 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
       next.edges = next.edges.filter((edge) => edge.id !== op.id && edge.fromId !== op.id && edge.toId !== op.id);
     }
   }
+  next.status = 'draft';
   next.rev = artifact.rev + 1;
   next.metadata.updatedBy = 'agent';
   next.metadata.nextNode = Math.max(Number(next.metadata.nextNode ?? 1), nextIdCounter(next.nodes.map((node) => node.id), 'n'));

@@ -20,6 +20,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Semantic roles and editable labels.
 - Design-doc text blocks and notes.
 - Website HTML import into an editable low-fidelity desktop wireframe through the host agent bridge.
+- Reference-image reconstruction through agent-authored compact scene import; the canvas does not interpret pixels.
 - Agent send packet.
 - HTML/CSS/SVG inspectable rendering.
 - CSS-variable token output.
@@ -80,3 +81,4 @@ The design is working when:
 24. Staged patches mutate the working scene only after user confirmation.
 25. The UI exposes no tool or panel that does not serve the draw-send-refine loop.
 26. A user can send a website URL to the host agent; the agent imports the page HTML and Wireframe shows an editable semantic wireframe with navigation, hero, inputs, actions, cards or sections, media placeholders, and footer content when present.
+27. A user can send a reference image; the host agent reconstructs it as a compact semantic scene and Wireframe imports editable nodes, labels, parent structure, z-order, and edges without mutating existing content before preview confirmation.

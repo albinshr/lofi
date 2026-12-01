@@ -38,7 +38,7 @@ When the host can evaluate JavaScript inside the Wireframe browser surface but d
 
 Read methods:
 
-- `summary()` returns artifact metadata, version state, active preview, compare state, live viewport bounds, and the latest bridge status without embedding full scenes.
+- `summary()` returns artifact metadata, version state, whether the working copy still matches the approved version, active preview, compare state, live viewport bounds, and the latest bridge status without embedding full scenes.
 - `viewport()` returns camera state, screen size, and the current world-space viewport rectangle.
 - `scene()` returns the compact full scene when the agent needs exact offscreen geometry.
 - `packet(intent, projection, options?)` returns the standard `wireframe-agent-packet/v1` payload. `summary` and `viewport` packets default to the live viewport unless `options.viewport` supplies another world-space rectangle.
@@ -46,15 +46,15 @@ Read methods:
 Mutation and review methods return promises. Await them before reading dependent state:
 
 - `generate(prompt)` creates the first artifact on an empty board. If content already exists, it stages a replacement preview instead of overwriting the working copy. A standalone URL prompt imports the website instead.
-- `importScene(scene)` imports a tolerant compact scene (for image or sketch reconstruction): nodes need only `x`, `y`, `width`, `height`; ids, primitives, edge endpoints, and style defaults are filled in. The agent is the vision layer; the canvas never interprets pixels.
-- `importWebsite(url, html?)` converts website HTML into a semantic desktop wireframe. Without `html`, Wireframe attempts a direct browser fetch; cross-origin read failures are expected for many sites. When that happens, the host agent fetches the URL through its own approved web capability and retries with `(url, html)`.
+- `importScene(scene)` imports a tolerant compact scene for image or sketch reconstruction: nodes need only `x`, `y`, `width`, `height`; ids, primitives, edge endpoints, z-order, and style defaults are filled in. The agent is the vision layer; the canvas never interprets pixels.
+- `importWebsite(url, html?)` converts website HTML into a semantic desktop wireframe. Host agents should fetch the HTML outside the browser and pass it, because browser-side fetch usually fails on cross-origin reads. Without `html`, Wireframe attempts a direct browser fetch first.
 - `refine(feedback)` builds a deterministic interpretation preview from conversation feedback.
 - `stagePatch(patch, explanation)` stages an agent-authored scene patch with recognized input, inferred action, affected targets, uncertainty, and confidence.
 - `applyPreview()` commits the active preview only after the user confirms in the host conversation or clicks Apply in the canvas.
 - `cancelPreview()` discards the active preview without changing the revision.
 - `previousVersion()`, `nextVersion()`, `compare()`, and `revert()` control version review.
 - `approve()` marks the active version ready for implementation.
-- `implementationHandoff()` returns the approved no-reprompt implementation brief as Markdown.
+- `implementationHandoff()` returns the approved no-reprompt implementation brief as Markdown, including unresolved `doc.question` nodes. It fails while the working copy has unapproved changes; approve the current version again or restore the approved version first.
 
 Bridge rules:
 

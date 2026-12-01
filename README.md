@@ -7,7 +7,7 @@ Wireframe is a semantic sketchpad for software and AI system design inside agent
 - Draw rough shapes; the system snaps one stroke into at most one clean primitive.
 - Correct recognition without redrawing: select a sketched object to change box, ellipse, image, or annotation intent and edit its label or role.
 - Use mobile, desktop, or open design-canvas templates.
-- Start from a written prompt or a website URL; website imports become editable semantic wireframes, not screenshots.
+- Start from a written prompt, website URL, or reference image; imports become editable semantic wireframes, not screenshots.
 - Compose AI R&D systems from simple semantic blocks for hypotheses, datasets, training, models, evaluation, agents, compute, and feedback loops.
 - Keep visual output minimal: black, white, gray, and one functional accent.
 - Store artifacts as agent-readable scene graphs, not pixels.
@@ -16,7 +16,7 @@ Wireframe is a semantic sketchpad for software and AI system design inside agent
 
 ## Project creation flow
 
-1. User prompts the agent with the wireframe skill and describes the project or sends a website URL.
+1. User prompts the agent with the wireframe skill and describes the project, sends a website URL, or provides a reference image.
 2. Agent generates a simple editable wireframe or AI R&D system diagram before implementation.
 3. User views the artifact, moves or edits objects, and gives feedback.
 4. Agent previews the recognized input, inferred action, affected targets, and uncertainty before any mutation.
@@ -64,6 +64,7 @@ First browser MVP implemented with Vite, React, and TypeScript.
 npm install
 npm run dev
 npm test
+npm run test:browser
 npm run typecheck
 npm run build
 ```
@@ -79,7 +80,7 @@ npm run build-storybook            # produce the static workbench
 Quickstart:
 
 1. Run `npm run dev` and open the local URL in the browser surface your agent can inspect.
-2. In the host agent conversation, describe the app or AI research system, or send only a website URL. The agent calls `window.wireframeHost.generate(prompt)` or imports the website and the first wireframe appears on the board.
+2. In the host agent conversation, describe the app or AI research system, send only a website URL, or provide a reference image. The agent calls `window.wireframeHost.generate(prompt)`, imports the website, or imports the reconstructed scene and the first wireframe appears on the board.
 3. Move blocks, edit text, draw shapes, or connect arrows.
 4. Give feedback in the same agent conversation. The agent calls `refine(feedback)` or stages a structured patch. Review the preview on the canvas, then choose **Apply preview** only if the interpretation is correct.
 5. Ask the agent to move backward or forward through versions, compare versions, or revert. The canvas renders the selected review state while the conversation stays in the host agent.
@@ -146,7 +147,7 @@ await host.approve();
 await host.implementationHandoff();
 ```
 
-Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`. MCP remains the preferred host transport when available; this bridge is the companion-browser transport.
+Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`. `implementationHandoff()` fails while the working copy has unapproved changes, so the builder cannot receive a stale approved scene by accident. MCP remains the preferred host transport when available; this bridge is the companion-browser transport.
 
 Website import keeps the user workflow URL-only. A URL-only `generate` call first tries a browser fetch, but most cross-origin websites block browser reads with CORS. When that fails, the host agent should fetch the URL with its own approved web capability, then call `importWebsite(url, html)`. Wireframe parses the HTML into editable navigation, hero, input, action, card, section, media-placeholder, and footer blocks. It does not execute page JavaScript, copy brand styling, capture screenshots, bypass authentication or paywalls, or promise pixel-perfect layout fidelity. If the board already has content, website replacement goes through the same preview boundary as every other generated artifact.
 
