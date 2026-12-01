@@ -55,7 +55,8 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 ### Agent preview
 
 - The host agent requests refinement or stages a patch from the normal conversation.
-- When a preview is open, affected targets highlight in-place.
+- When a preview is open, affected targets highlight in-place with a solid translucent accent halo.
+- Replacement previews describe the incoming artifact's title, template, object counts, and key labels before Apply.
 - `Enter` applies the preview when the preview is active and text is not being edited.
 - `Escape` cancels the preview before applying it.
 - Applying is the only action that mutates the working scene.

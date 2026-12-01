@@ -12,6 +12,8 @@
   const imported = await host.generate(url);
   check(imported.ok, `website import failed: ${imported.message}`);
   check(scene().template === 'desktop', `expected desktop website scene, got ${scene().template}`);
+  const agentTargetId = scene().nodes.find(node => node.source === 'agent')?.id;
+  check(Boolean(agentTargetId), 'website import did not create an agent-generated target');
 
   const staged = await host.importScene({
     title: 'Tiny mobile',
@@ -23,6 +25,15 @@
     edges: [{ id: 'cta-flow', fromId: 'cta', toId: 'screen', role: 'opens' }]
   });
   check(staged.ok, `replacement staging failed: ${staged.message}`);
+  const panelText = document.querySelector('.preview-panel')?.textContent ?? '';
+  check(panelText.includes('imported scene: “Tiny mobile”'), 'replacement preview mislabels compact scene input');
+  check(panelText.includes('incoming UI wireframe: “Tiny mobile” (mobile, 2 nodes and 1 edge)'), 'replacement preview does not summarize the incoming artifact');
+  check(panelText.includes('incoming labels: Home, Go'), 'replacement preview omits incoming key labels');
+  check(panelText.includes('Entire current artifact'), 'replacement preview does not summarize wholesale affected targets');
+  const halo = document.querySelector(`[data-node-id="${agentTargetId}"] > rect[stroke="var(--wf-color-accent)"]`);
+  check(Boolean(halo), 'affected agent-generated target has no preview halo');
+  check(halo?.getAttribute('stroke-dasharray') === null, 'affected-target halo is dashed like normal agent-generated output');
+  check(Number(halo?.getAttribute('stroke-width')) >= 3.5, `affected-target halo is too thin to distinguish: ${halo?.getAttribute('stroke-width')}`);
   const applied = await host.applyPreview();
   check(applied.ok, `replacement apply failed: ${applied.message}`);
 

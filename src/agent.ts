@@ -1,6 +1,7 @@
 import { inferAiEdgeRole, inferAiNodeRole } from './ai';
 import { cloneArtifact } from './scene';
 import { syncScreenParents } from './screens';
+import { scenesEquivalent } from './versions';
 import { distanceToBounds } from './geometry';
 import { isScreenNode } from './types';
 import type { Artifact, Point, SceneEdge, SceneNode } from './types';
@@ -274,6 +275,7 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
     }
     if (op.op === 'replaceArtifact') {
       const replacement = cloneArtifact(op.artifact);
+      validateReplacementArtifact(replacement);
       next.kind = replacement.kind;
       next.template = replacement.template;
       next.title = replacement.title;
@@ -287,7 +289,7 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
         nextNode: Math.max(Number(next.metadata.nextNode ?? 1), Number(replacement.metadata.nextNode ?? 1)),
         nextEdge: Math.max(Number(next.metadata.nextEdge ?? 1), Number(replacement.metadata.nextEdge ?? 1))
       };
-      patchHasEffect = true;
+      patchHasEffect = patchHasEffect || !scenesEquivalent(artifact, next);
     }
     if (op.op === 'addNode') {
       if (!op.node?.id) throw new Error('addNode patch op needs a node id');
@@ -312,13 +314,14 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
       patchHasEffect = true;
     }
   }
-  if (patch.ops.length > 0 && !patchHasEffect) throw new Error('patch has no effect');
   next.status = 'draft';
   next.rev = artifact.rev + 1;
   next.metadata.updatedBy = 'agent';
   next.metadata.nextNode = Math.max(Number(next.metadata.nextNode ?? 1), nextIdCounter(next.nodes.map((node) => node.id), 'n'));
   next.metadata.nextEdge = Math.max(Number(next.metadata.nextEdge ?? 1), nextIdCounter(next.edges.map((edge) => edge.id), 'e'));
-  return syncScreenParents(next);
+  const synced = syncScreenParents(next);
+  if (patch.ops.length > 0 && (!patchHasEffect || scenesEquivalent(artifact, synced))) throw new Error('patch has no effect');
+  return synced;
 }
 
 function nextIdCounter(ids: string[], prefix: string): number {
@@ -326,6 +329,30 @@ function nextIdCounter(ids: string[], prefix: string): number {
     if (!id.startsWith(prefix)) return highest;
     return Math.max(highest, Number(id.slice(prefix.length)) || 0);
   }, 0) + 1;
+}
+
+function validateReplacementArtifact(artifact: Artifact): void {
+  const objectIds = new Set<string>();
+  for (const node of artifact.nodes) {
+    if (!node.id) throw new Error('replacement artifact contains a node without an id');
+    if (objectIds.has(node.id)) throw new Error(`replacement artifact has duplicate object id ${node.id}`);
+    objectIds.add(node.id);
+  }
+  for (const edge of artifact.edges) {
+    if (!edge.id) throw new Error('replacement artifact contains an edge without an id');
+    if (objectIds.has(edge.id)) throw new Error(`replacement artifact has duplicate object id ${edge.id}`);
+    objectIds.add(edge.id);
+  }
+
+  const nodeIds = new Set(artifact.nodes.map((node) => node.id));
+  for (const node of artifact.nodes) {
+    if (node.parentId && !nodeIds.has(node.parentId)) throw new Error(`replacement artifact has dangling parent ${node.parentId} on node ${node.id}`);
+  }
+  for (const edge of artifact.edges) {
+    if ((edge.fromId && !nodeIds.has(edge.fromId)) || (edge.toId && !nodeIds.has(edge.toId))) {
+      throw new Error(`replacement artifact has dangling endpoint on edge ${edge.id}`);
+    }
+  }
 }
 
 function markRefined(object: SceneNode | SceneEdge): void {

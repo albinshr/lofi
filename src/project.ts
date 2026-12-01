@@ -55,19 +55,28 @@ export function buildGeneratedReplacementPreview(base: Artifact, generated: Arti
   const replacement = rebaseGeneratedArtifactIds(base, generated, options.reservedIds ?? []);
   const prompt = typeof generated.metadata.prompt === 'string' ? generated.metadata.prompt : generated.title;
   const website = typeof generated.metadata.sourceUrl === 'string';
+  const sceneImport = generated.metadata.importedVia === 'scene-import';
   const kindLabel = website ? 'website wireframe' : replacement.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe';
   const affectedTargets = [...base.nodes.map((node) => node.id), ...base.edges.map((edge) => edge.id)].sort();
+  const objectSummary = `${replacement.nodes.length} ${replacement.nodes.length === 1 ? 'node' : 'nodes'} and ${replacement.edges.length} ${replacement.edges.length === 1 ? 'edge' : 'edges'}`;
+  const keyLabels = [...new Set(
+    replacement.nodes
+      .filter((node) => node.source !== 'template' && node.label.trim())
+      .map((node) => node.label.trim().replace(/\s+/g, ' '))
+  )].slice(0, 4);
   return {
     id: `replace-preview-${base.rev}`,
     baseRev: base.rev,
     recognizedInput: [
       `existing artifact: ${base.nodes.length} nodes and ${base.edges.length} edges`,
-      website ? `website URL: “${prompt}”` : `new project prompt: “${prompt}”`
+      website ? `website URL: “${prompt}”` : sceneImport ? `imported scene: “${prompt}”` : `new project prompt: “${prompt}”`,
+      `incoming ${kindLabel}: “${replacement.title}” (${replacement.template}, ${objectSummary})`,
+      ...(keyLabels.length ? [`incoming labels: ${keyLabels.join(', ')}`] : [])
     ],
-    inferredActions: [`replace the working copy with a generated ${kindLabel}`],
+    inferredActions: [`replace the working copy with “${replacement.title}”, a ${replacement.template} ${kindLabel}`],
     affectedTargets,
     uncertainty: ['replacement changes the working copy; immutable versions preserve the previous artifact'],
-    changeList: [`replaced “${base.title}” with “${replacement.title}”`],
+    changeList: [`replaced “${base.title}” with “${replacement.title}” (${objectSummary})`],
     patch: { baseRev: base.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] },
     confidence: 0.86,
     note: website ? `replace with website wireframe: ${prompt}` : `replace with generated wireframe: ${prompt}`

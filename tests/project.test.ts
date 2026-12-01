@@ -60,6 +60,10 @@ describe('generated artifact replacement', () => {
     const op = preview.patch.ops[0];
     if (op.op !== 'replaceArtifact') throw new Error('expected replacement op');
 
+    expect(preview.recognizedInput.join('\n')).toContain('imported scene: “Replacement mobile”');
+    expect(preview.recognizedInput.join('\n')).toContain('incoming UI wireframe: “Replacement mobile” (mobile, 2 nodes and 1 edge)');
+    expect(preview.recognizedInput.join('\n')).toContain('incoming labels: Home, Go');
+    expect(preview.inferredActions[0]).toContain('replace the working copy with “Replacement mobile”');
     expect(op.artifact.nodes.map((node) => node.id)).toEqual(['screen', 'cta']);
     expect(op.artifact.nodes[1].parentId).toBe('screen');
     expect(op.artifact.edges[0]).toMatchObject({ id: 'cta-flow', fromId: 'cta', toId: 'screen' });

@@ -1434,6 +1434,7 @@ export default function App() {
   const editorMetrics = editingText ? measureTextEditor(editingText, camera, viewportSize) : null;
   const selectedNode = selection.length === 1 ? artifact.nodes.find((node) => node.id === selection[0]) : undefined;
   const selectedParent = selectedNode?.parentId ? artifact.nodes.find((node) => node.id === selectedNode.parentId) : undefined;
+  const replacementPreview = preview?.patch.ops.some((op) => op.op === 'replaceArtifact') ?? false;
 
   return (
     <div className="app-shell">
@@ -1598,7 +1599,7 @@ export default function App() {
             </section>
             <section>
               <h3>Affected targets</h3>
-              <p>{preview.affectedTargets.length ? preview.affectedTargets.join(', ') : 'None'}</p>
+              <p>{replacementPreview ? `Entire current artifact (${preview.affectedTargets.length} ${preview.affectedTargets.length === 1 ? 'object' : 'objects'})` : preview.affectedTargets.length ? preview.affectedTargets.join(', ') : 'None'}</p>
             </section>
             <section>
               <h3>Uncertainty</h3>

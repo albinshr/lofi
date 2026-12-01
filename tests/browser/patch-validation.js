@@ -25,6 +25,31 @@
 
   const noopSet = await host.stagePatch({ baseRev, ops: [{ op: 'set', id: 'cta', field: 'label', value: 'Go' }] }, {});
   check(!noopSet.ok && noopSet.message.includes('no effect'), `no-op set did not fail at staging: ${noopSet.message}`);
+
+  const identicalReplacement = structuredClone(scene());
+  for (const node of identicalReplacement.nodes) {
+    node.role ??= 'unknown';
+    node.label ??= '';
+    node.parentId ??= null;
+    node.zIndex ??= 10;
+    node.source ??= 'user';
+    node.status ??= 'draft';
+    node.confidence ??= 1;
+    node.style = { stroke: 'ink', fill: 'paper', strokeWidth: 2, ...(node.style ?? {}) };
+    node.layout = { snapped: false, constraints: [], ...(node.layout ?? {}) };
+    node.intent ??= 'artifact';
+  }
+  identicalReplacement.status = 'draft';
+  identicalReplacement.metadata = { createdBy: 'user', updatedBy: 'user', nextNode: 1, nextEdge: 1, ...identicalReplacement.metadata };
+  const noopReplacement = await host.stagePatch({ baseRev, ops: [{ op: 'replaceArtifact', artifact: identicalReplacement }] }, {});
+  check(!noopReplacement.ok && noopReplacement.message.includes('no effect'), `no-op replacement did not fail at staging: ${noopReplacement.message}`);
+
+  const duplicateReplacement = structuredClone(identicalReplacement);
+  duplicateReplacement.nodes.push(structuredClone(duplicateReplacement.nodes[0]));
+  const duplicate = await host.stagePatch({ baseRev, ops: [{ op: 'replaceArtifact', artifact: duplicateReplacement }] }, {});
+  check(!duplicate.ok && duplicate.message.includes('duplicate object id'), `duplicate replacement did not fail at staging: ${duplicate.message}`);
+
+  check(!document.querySelector('.preview-panel'), 'rejected replacement opened a preview');
   check(scene().rev === baseRev, `rejected patches changed rev to ${scene().rev}`);
   check(history()?.versions.length === 1, `rejected patches created versions: ${history()?.versions.length}`);
 

@@ -61,4 +61,33 @@ describe('deterministic mock agent', () => {
     expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'move', id: 'n1', x: 10, y: 10 }] })).toThrow('no effect');
     expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'set', id: 'n1', field: 'label', value: 'Save' }] })).toThrow('no effect');
   });
+
+  it('rejects corrupt or no-effect replacement artifacts before preview', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
+
+    const identical = structuredClone(artifact);
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: identical }] })).toThrow('no effect');
+
+    const duplicate = structuredClone(artifact);
+    duplicate.nodes.push(structuredClone(duplicate.nodes[0]));
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: duplicate }] })).toThrow('duplicate object id');
+
+    const danglingParent = structuredClone(artifact);
+    danglingParent.nodes[0].parentId = 'missing-parent';
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: danglingParent }] })).toThrow('dangling parent');
+
+    const danglingEndpoint = structuredClone(artifact);
+    danglingEndpoint.edges = [makeEdge('e1', 'arrow', { x: 0, y: 0 }, { x: 24, y: 24 }, { fromId: 'missing' })];
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: danglingEndpoint }] })).toThrow('dangling endpoint');
+
+    const screened = createArtifact('design');
+    screened.nodes = [
+      makeNode('screen', 'group', { x: 0, y: 0, width: 390, height: 844 }, { role: 'screen.mobile' }),
+      makeNode('child', 'box', { x: 24, y: 24, width: 96, height: 72 }, { parentId: 'screen' })
+    ];
+    const unsyncedReplacement = structuredClone(screened);
+    unsyncedReplacement.nodes[1].parentId = null;
+    expect(() => applyPatch(screened, { baseRev: screened.rev, ops: [{ op: 'replaceArtifact', artifact: unsyncedReplacement }] })).toThrow('no effect');
+  });
 });

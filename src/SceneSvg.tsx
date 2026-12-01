@@ -282,8 +282,8 @@ function NodeShape({
           height={node.bounds.height + 10}
           fill="none"
           stroke="var(--wf-color-accent)"
-          strokeWidth="2"
-          strokeDasharray="5 4"
+          strokeWidth="4"
+          opacity="0.45"
           pointerEvents="none"
         />
       ) : null}
