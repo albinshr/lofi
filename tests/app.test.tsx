@@ -44,5 +44,6 @@ describe('minimal app shell', () => {
     expect(markup).not.toContain('Zoom in');
     expect(markup).not.toContain('zoom-readout');
     expect(markup).toContain('Fit content');
+    expect(markup).toContain('aria-label="Show keyboard shortcuts"');
   });
 });

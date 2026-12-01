@@ -1,5 +1,7 @@
 import type { ScenePatch } from './agent';
-import type { ProjectionMode } from './serialization';
+import type { CameraState, ViewportSize } from './camera';
+import type { ProjectionMode, ProjectionOptions } from './serialization';
+import type { Bounds } from './types';
 
 export interface WireframeHostResult {
   ok: boolean;
@@ -14,6 +16,12 @@ export interface WireframeHostPatchExplanation {
   changeList?: string[];
   confidence?: number;
   note?: string;
+}
+
+export interface WireframeHostViewport {
+  camera: CameraState;
+  size: ViewportSize;
+  world: Bounds;
 }
 
 export interface WireframeHostVersionSummary {
@@ -59,6 +67,7 @@ export interface WireframeHostSummary {
     mode: boolean;
     side: 'current' | 'previous';
   };
+  viewport: WireframeHostViewport;
   status: string;
 }
 
@@ -66,7 +75,8 @@ export interface WireframeHostApi {
   format: 'wireframe-host-api/v1';
   summary: () => WireframeHostSummary;
   scene: () => Record<string, unknown>;
-  packet: (intent?: 'interpret' | 'refine' | 'implement' | 'review', projection?: ProjectionMode) => Record<string, unknown>;
+  viewport: () => WireframeHostViewport;
+  packet: (intent?: 'interpret' | 'refine' | 'implement' | 'review', projection?: ProjectionMode, options?: ProjectionOptions) => Record<string, unknown>;
   generate: (prompt: string) => Promise<WireframeHostResult>;
   refine: (feedback: string) => Promise<WireframeHostResult>;
   stagePatch: (patch: ScenePatch, explanation?: WireframeHostPatchExplanation) => Promise<WireframeHostResult>;

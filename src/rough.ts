@@ -127,9 +127,9 @@ export function roughRectPath(bounds: Bounds, seedInput: string): string {
   return linearPath(points, true);
 }
 
-export function roughRectStrokePaths(bounds: Bounds, seedInput: string): string[] {
+export function roughRectStrokePaths(bounds: Bounds, seedInput: string, roughness = 1): string[] {
   const seed = hashString(`rect-ink:${seedInput}`);
-  const amplitude = amplitudeFor(Math.min(bounds.width, bounds.height));
+  const amplitude = amplitudeFor(Math.min(bounds.width, bounds.height)) * roughness;
   const corners = [
     { x: bounds.x, y: bounds.y },
     { x: bounds.x + bounds.width, y: bounds.y },

@@ -38,9 +38,10 @@ When the host can evaluate JavaScript inside the Wireframe browser surface but d
 
 Read methods:
 
-- `summary()` returns artifact metadata, version state, active preview, compare state, and the latest bridge status without embedding full scenes.
-- `scene()` returns the compact full scene when the agent needs exact geometry.
-- `packet(intent, projection)` returns the standard `wireframe-agent-packet/v1` payload.
+- `summary()` returns artifact metadata, version state, active preview, compare state, live viewport bounds, and the latest bridge status without embedding full scenes.
+- `viewport()` returns camera state, screen size, and the current world-space viewport rectangle.
+- `scene()` returns the compact full scene when the agent needs exact offscreen geometry.
+- `packet(intent, projection, options?)` returns the standard `wireframe-agent-packet/v1` payload. `summary` and `viewport` packets default to the live viewport unless `options.viewport` supplies another world-space rectangle.
 
 Mutation and review methods return promises. Await them before reading dependent state:
 
@@ -57,6 +58,6 @@ Bridge rules:
 
 - Staging must never mutate the working scene. Only preview application mutates it.
 - Agents pass the current `baseRev` when staging patches. Stale patches are rejected before preview.
-- Agents use `summary()` for orientation and request `scene()` or a full packet only when exact geometry is necessary.
+- Agents use `summary()` for orientation, `packet(intent, 'viewport')` for the visible work area, and `scene()` or a full packet only when exact offscreen geometry is necessary.
 - The host must treat `applyPreview()` as a user-confirmed operation. Untrusted or autonomous sessions must not stage and apply their own patches in one hidden step.
 - The bridge is a companion-window transport, not a replacement for MCP. MCP remains the preferred transport when the host supports it.

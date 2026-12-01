@@ -43,11 +43,13 @@ Agents should request the smallest useful projection:
 |---|---|---|
 | `summary` | Artifact metadata, counts, top-level tree, labels, roles, edge summary | Orientation and planning |
 | `diff` | Changes since a known revision | Iteration and sync |
-| `selection` | Full data for selected node/edge IDs plus immediate relations | Focused editing |
-| `viewport` | Nodes/edges intersecting a bounds rectangle | Large canvas navigation |
+| `selection` | Selected objects plus immediate edge, endpoint, and parent context | Focused editing |
+| `viewport` | Nodes/edges intersecting a bounds rectangle, required endpoint/parent context, and omitted counts | Large canvas navigation |
 | `full` | Complete scene graph | Export, final handoff, or first load |
 
-`full` should not be the default iterative payload. In send packets, the narrative summary lives once in top-level `summaryMarkdown`; a `summary` projection carries only mode and revision metadata rather than duplicating the same text.
+`full` should not be the default iterative payload. In send packets, the narrative summary lives once in top-level `summaryMarkdown`; non-`summary` projections carry machine-readable detail, so their summaries stay at metadata and counts instead of duplicating object lists.
+
+Viewport reads are spatially scoped. When the host supplies the live viewport, summary detail and open questions include only objects intersecting that region plus the minimum endpoint or parent context needed to interpret references. Projections report `total*`, `omitted*`, and `contextNodes` counts so agents know offscreen content exists without paying tokens for it. Agents request another explicit viewport or `full` only when they need offscreen detail.
 
 Transport payloads should omit insignificant JSON whitespace. Pretty printing is for files and documentation, not clipboard or agent-sync payloads.
 

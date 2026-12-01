@@ -58,6 +58,50 @@ describe('SVG rendering contract', () => {
     expect(first).not.toContain('markerEnd');
   });
 
+  it('phases the infinite grid pattern from the camera position', () => {
+    const artifact = createArtifact('design');
+    const markup = renderToStaticMarkup(
+      <SceneSvg artifact={artifact} selectedIds={[]} camera={{ x: 12, y: -12, zoom: 1 }} viewport={{ width: 800, height: 600 }} />
+    );
+
+    expect(markup).toContain('data-grid-background="true"');
+    expect(markup).toContain('patternTransform="translate(4 0)"');
+  });
+
+  it('keeps grid spacing finite at extreme zoom and distant pan positions', () => {
+    const artifact = createArtifact('design');
+    const cameras = [
+      { x: 1e9, y: -1e9, zoom: 1 },
+      { x: 1e6, y: -2e6, zoom: 1e12 },
+      { x: -1e6, y: 2e6, zoom: 1e-12 }
+    ];
+
+    for (const camera of cameras) {
+      const markup = renderToStaticMarkup(
+        <SceneSvg artifact={artifact} selectedIds={[]} camera={camera} viewport={{ width: 800, height: 600 }} />
+      );
+      const pattern = markup.match(/<pattern([^>]*)>/);
+      const attributes = pattern?.[1] ?? '';
+      const width = Number(attributes.match(/width="([^"]+)"/)?.[1]);
+      const height = Number(attributes.match(/height="([^"]+)"/)?.[1]);
+      const transform = attributes.match(/patternTransform="translate\(([^)]+)\)"/)?.[1] ?? '';
+      const [phaseX, phaseY] = transform.split(' ').map(Number);
+
+      expect(Number.isFinite(width)).toBe(true);
+      expect(Number.isFinite(height)).toBe(true);
+      expect(width).toBeGreaterThanOrEqual(24);
+      expect(width).toBeLessThanOrEqual(48);
+      expect(height).toBeGreaterThanOrEqual(24);
+      expect(height).toBeLessThanOrEqual(48);
+      expect(Number.isFinite(phaseX)).toBe(true);
+      expect(Number.isFinite(phaseY)).toBe(true);
+      expect(phaseX).toBeGreaterThanOrEqual(0);
+      expect(phaseX).toBeLessThan(width);
+      expect(phaseY).toBeGreaterThanOrEqual(0);
+      expect(phaseY).toBeLessThan(height);
+    }
+  });
+
   it('wraps long box labels instead of overflowing the block', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [makeNode('box1', 'box', { x: 0, y: 0, width: 192, height: 72 }, { label: 'Train a small model and use evaluation feedback to choose the next experiment' })];
@@ -67,6 +111,31 @@ describe('SVG rendering contract', () => {
     expect(markup).toContain('Train a small model and');
     expect(markup).toContain('use evaluation feedback');
     expect(markup).not.toContain('>Train a small model and use evaluation feedback to choose the next experiment</text>');
+  });
+
+  it('centers input labels horizontally and vertically', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('input1', 'box', { x: 100, y: 200, width: 240, height: 48 }, { role: 'input', label: 'Search' })];
+    const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} />);
+    const text = markup.match(/<text([^>]*)>[\s\S]*?<tspan([^>]*)>Search<\/tspan>/);
+
+    expect(text?.[1]).toContain('text-anchor="middle"');
+    expect(text?.[2]).toContain('x="220"');
+    expect(text?.[2]).toContain('y="224"');
+    expect(text?.[2]).toContain('dominant-baseline="middle"');
+  });
+
+  it('centers text nodes inside transparent fitted bounds', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('text1', 'text', { x: 100, y: 200, width: 80, height: 48 }, { role: 'doc.paragraph', label: 'header' })];
+    const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} />);
+    const text = markup.match(/<text([^>]*)>[\s\S]*?<tspan([^>]*)>header<\/tspan>/);
+
+    expect(markup).toMatch(/<rect[^>]*fill="none"[^>]*pointer-events="all"/);
+    expect(text?.[1]).toContain('text-anchor="middle"');
+    expect(text?.[2]).toContain('x="140"');
+    expect(text?.[2]).toContain('y="224"');
+    expect(text?.[2]).toContain('dominant-baseline="middle"');
   });
 
   it('renders a close control for screen frames only', () => {

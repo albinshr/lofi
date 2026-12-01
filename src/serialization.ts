@@ -1,8 +1,14 @@
-import { edgeEndpoints } from './geometry';
+import { boundsIntersect, edgeEndpoints } from './geometry';
 import { DEFAULT_NODE_LAYOUT, DEFAULT_NODE_STYLE } from './types';
-import type { Artifact, Point, SceneEdge, SceneNode } from './types';
+import type { Artifact, Bounds, Point, SceneEdge, SceneNode, StrokePoint } from './types';
 
 export type ProjectionMode = 'summary' | 'diff' | 'selection' | 'viewport' | 'full';
+
+export interface ProjectionOptions {
+  base?: Artifact;
+  selection?: string[];
+  viewport?: Bounds;
+}
 
 export type CompactNode = Record<string, unknown> & { id: string; primitive: string };
 export type CompactEdge = Record<string, unknown> & { id: string; kind: string };
@@ -135,7 +141,8 @@ function parseNode(input: CompactNode): SceneNode {
       constraints: Array.isArray(layout.constraints) ? layout.constraints : []
     },
     intent: (input.intent as SceneNode['intent']) ?? 'artifact',
-    points: Array.isArray(input.points) ? (input.points as Point[]).map(exactPoint) : undefined
+    points: Array.isArray(input.points) ? (input.points as Point[]).map(exactPoint) : undefined,
+    rawStroke: Array.isArray(input.rawStroke) ? (input.rawStroke as StrokePoint[]).map((point) => ({ ...exactPoint(point), t: point.t })) : undefined
   };
 }
 
@@ -184,19 +191,41 @@ function roundConfidence(value: number): number {
 }
 
 export function summaryMarkdown(artifact: Artifact): string {
-  const lines = [
+  const lines = summaryHeader(artifact);
+  appendSummaryEntries(lines, artifact.nodes, artifact.edges);
+  return lines.join('\n');
+}
+
+function viewportSummaryMarkdown(artifact: Artifact, viewport: Bounds): string {
+  const selected = selectViewportScene(artifact, viewport);
+  const omittedNodes = artifact.nodes.length - selected.nodes.length;
+  const omittedEdges = artifact.edges.length - selected.edges.length;
+  const lines = summaryHeader(artifact);
+  if (omittedNodes > 0 || omittedEdges > 0 || selected.contextNodes.length > 0) {
+    lines.push(`viewport: ${compactNumber(viewport.x)},${compactNumber(viewport.y)} ${compactNumber(viewport.width)}×${compactNumber(viewport.height)}`);
+    lines.push(`viewport detail: ${selected.nodes.length} nodes (${selected.contextNodes.length} context), ${selected.edges.length} edges; omitted ${omittedNodes} nodes, ${omittedEdges} edges`);
+  }
+  appendSummaryEntries(lines, selected.nodes, selected.edges, new Set(selected.contextNodes.map((node) => node.id)));
+  return lines.join('\n');
+}
+
+function summaryHeader(artifact: Artifact): string[] {
+  return [
     `# ${artifact.title}`,
     `template: ${artifact.template}; kind: ${artifact.kind}; rev: ${artifact.rev}`,
     `nodes: ${artifact.nodes.length}; edges: ${artifact.edges.length}`
   ];
-  for (const node of artifact.nodes) {
+}
+
+function appendSummaryEntries(lines: string[], nodes: SceneNode[], edges: SceneEdge[], contextNodeIds: Set<string> = new Set()): void {
+  for (const node of nodes) {
     const label = node.label ? ` “${node.label}”` : '';
-    lines.push(`- ${node.id}: ${node.primitive}/${node.role}${label} @ ${node.bounds.x},${node.bounds.y} ${node.bounds.width}×${node.bounds.height}`);
+    const context = contextNodeIds.has(node.id) ? ' [context]' : '';
+    lines.push(`- ${node.id}: ${node.primitive}/${node.role}${label}${context} @ ${node.bounds.x},${node.bounds.y} ${node.bounds.width}×${node.bounds.height}`);
   }
-  for (const edge of artifact.edges) {
+  for (const edge of edges) {
     lines.push(`- ${edge.id}: ${edge.kind}/${edge.role} ${edge.fromId ?? 'floating'} -> ${edge.toId ?? 'floating'}`);
   }
-  return lines.join('\n');
 }
 
 export function diffArtifacts(base: Artifact, current: Artifact): SceneDiff {
@@ -251,54 +280,169 @@ function diffProjection(artifact: Artifact, base?: Artifact) {
 export function buildProjection(
   artifact: Artifact,
   mode: ProjectionMode,
-  options: { base?: Artifact; selection?: string[]; viewport?: { x: number; y: number; width: number; height: number } } = {}
+  options: ProjectionOptions = {}
 ): Record<string, unknown> {
-  if (mode === 'summary') return { mode, rev: artifact.rev };
+  if (mode === 'summary') {
+    if (!options.viewport) return { mode, rev: artifact.rev };
+    const selected = selectViewportScene(artifact, options.viewport);
+    return {
+      mode,
+      rev: artifact.rev,
+      viewport: exactBounds(options.viewport),
+      stats: {
+        ...projectionStats(artifact, selected.nodes.length, selected.edges.length),
+        visibleNodes: selected.visibleNodes.length,
+        contextNodes: selected.contextNodes.length
+      }
+    };
+  }
+
   if (mode === 'diff') return diffProjection(artifact, options.base);
   if (mode === 'selection') {
     const selection = new Set(options.selection ?? []);
-    const nodes = artifact.nodes.filter((node) => selection.has(node.id)).map(compactNode);
-    const edges = artifact.edges
-      .filter((edge) => selection.has(edge.id) || (edge.fromId && selection.has(edge.fromId)) || (edge.toId && selection.has(edge.toId)))
-      .map(compactEdge);
-    return { mode, rev: artifact.rev, nodes, edges };
+    const selectedEdges = artifact.edges
+      .filter((edge) => selection.has(edge.id) || (edge.fromId && selection.has(edge.fromId)) || (edge.toId && selection.has(edge.toId)));
+    const referencedNodeIds = new Set(selection);
+    for (const edge of selectedEdges) {
+      if (edge.fromId) referencedNodeIds.add(edge.fromId);
+      if (edge.toId) referencedNodeIds.add(edge.toId);
+    }
+    const includedNodeIds = expandNodeContext(artifact, referencedNodeIds);
+    const nodes = artifact.nodes.filter((node) => includedNodeIds.has(node.id)).map(compactNode);
+    const edges = selectedEdges.map(compactEdge);
+    return {
+      mode,
+      rev: artifact.rev,
+      nodes,
+      edges,
+      stats: {
+        ...projectionStats(artifact, nodes.length, edges.length),
+        contextNodes: nodes.length - artifact.nodes.filter((node) => selection.has(node.id)).length
+      }
+    };
   }
   if (mode === 'viewport') {
     const viewport = options.viewport ?? { x: 0, y: 0, width: Number.MAX_SAFE_INTEGER, height: Number.MAX_SAFE_INTEGER };
-    const visibleNodes = artifact.nodes.filter((node) => node.bounds.x <= viewport.x + viewport.width && node.bounds.x + node.bounds.width >= viewport.x && node.bounds.y <= viewport.y + viewport.height && node.bounds.y + node.bounds.height >= viewport.y);
-    const nodes = visibleNodes.map(compactNode);
-    const edges = artifact.edges
-      .filter((edge) => {
-        const { from, to } = edgeEndpoints(artifact, edge);
-        // Intersect the segment's parameter interval [0, 1] with each viewport axis.
-        let enter = 0, exit = 1;
-        for (const axis of ['x', 'y'] as const) {
-          const min = viewport[axis], max = min + viewport[axis === 'x' ? 'width' : 'height'];
-          const delta = to[axis] - from[axis];
-          if (delta === 0) {
-            if (from[axis] < min || from[axis] > max) return false;
-          } else {
-            const a = (min - from[axis]) / delta, b = (max - from[axis]) / delta;
-            enter = Math.max(enter, Math.min(a, b));
-            exit = Math.min(exit, Math.max(a, b));
-          }
-        }
-        return enter <= exit;
-      })
-      .map(compactEdge);
-    return { mode, rev: artifact.rev, nodes, edges };
+    const selected = selectViewportScene(artifact, viewport);
+    return {
+      mode,
+      rev: artifact.rev,
+      viewport: exactBounds(selected.viewport),
+      nodes: selected.nodes.map(compactNode),
+      edges: selected.edges.map(compactEdge),
+      stats: {
+        ...projectionStats(artifact, selected.nodes.length, selected.edges.length),
+        visibleNodes: selected.visibleNodes.length,
+        contextNodes: selected.contextNodes.length
+      }
+    };
   }
   return { mode, rev: artifact.rev, scene: toCompactArtifact(artifact) };
+}
+
+interface ViewportSceneSelection {
+  viewport: Bounds;
+  nodes: SceneNode[];
+  visibleNodes: SceneNode[];
+  contextNodes: SceneNode[];
+  edges: SceneEdge[];
+}
+
+function projectionStats(artifact: Artifact, nodes: number, edges: number): Record<string, number> {
+  return {
+    nodes,
+    edges,
+    totalNodes: artifact.nodes.length,
+    totalEdges: artifact.edges.length,
+    omittedNodes: artifact.nodes.length - nodes,
+    omittedEdges: artifact.edges.length - edges
+  };
+}
+
+function selectViewportScene(artifact: Artifact, viewport: Bounds): ViewportSceneSelection {
+  const visibleNodes = artifact.nodes.filter((node) => boundsIntersect(node.bounds, viewport));
+  const visibleNodeIds = new Set(visibleNodes.map((node) => node.id));
+  const edges = artifact.edges.filter((edge) => edgeIntersectsViewport(artifact, edge, viewport));
+  const referencedNodeIds = new Set<string>();
+  for (const edge of edges) {
+    if (edge.fromId) referencedNodeIds.add(edge.fromId);
+    if (edge.toId) referencedNodeIds.add(edge.toId);
+  }
+  const includedNodeIds = expandNodeContext(artifact, new Set([...visibleNodeIds, ...referencedNodeIds]));
+  const nodes = artifact.nodes.filter((node) => includedNodeIds.has(node.id));
+  const contextNodes = nodes.filter((node) => !visibleNodeIds.has(node.id));
+  return { viewport, nodes, visibleNodes, contextNodes, edges };
+}
+
+function expandNodeContext(artifact: Artifact, rootIds: Set<string>): Set<string> {
+  const byId = new Map(artifact.nodes.map((node) => [node.id, node]));
+  const included = new Set<string>();
+  const includeWithAncestors = (id: string): void => {
+    if (included.has(id)) return;
+    const node = byId.get(id);
+    if (!node) return;
+    included.add(id);
+    if (node.parentId) includeWithAncestors(node.parentId);
+  };
+  for (const id of rootIds) includeWithAncestors(id);
+  return included;
+}
+
+function edgeIntersectsViewport(artifact: Artifact, edge: SceneEdge, viewport: Bounds): boolean {
+  const { from, to } = edgeEndpoints(artifact, edge);
+  // Intersect the segment's parameter interval [0, 1] with each viewport axis.
+  let enter = 0, exit = 1;
+  for (const axis of ['x', 'y'] as const) {
+    const min = viewport[axis], max = min + viewport[axis === 'x' ? 'width' : 'height'];
+    const delta = to[axis] - from[axis];
+    if (delta === 0) {
+      if (from[axis] < min || from[axis] > max) return false;
+    } else {
+      const a = (min - from[axis]) / delta, b = (max - from[axis]) / delta;
+      enter = Math.max(enter, Math.min(a, b));
+      exit = Math.min(exit, Math.max(a, b));
+    }
+  }
+  return enter <= exit;
+}
+
+function projectionSummaryMarkdown(artifact: Artifact, projection: Record<string, unknown>): string {
+  const lines = [
+    `# ${artifact.title}`,
+    `template: ${artifact.template}; kind: ${artifact.kind}; rev: ${artifact.rev}`,
+    `nodes: ${artifact.nodes.length}; edges: ${artifact.edges.length}`
+  ];
+  const stats = projection.stats as Record<string, number> | undefined;
+  if (projection.mode === 'viewport') {
+    const viewport = projection.viewport as Bounds | undefined;
+    if (viewport) lines.push(`viewport: ${compactNumber(viewport.x)},${compactNumber(viewport.y)} ${compactNumber(viewport.width)}×${compactNumber(viewport.height)}`);
+    if (stats) lines.push(`viewport payload: ${stats.nodes} nodes (${stats.contextNodes ?? 0} context), ${stats.edges} edges; omitted ${stats.omittedNodes} nodes, ${stats.omittedEdges} edges`);
+    return lines.join('\n');
+  }
+  if (projection.mode === 'selection' && stats) {
+    lines.push(`selection payload: ${stats.nodes} nodes, ${stats.edges} edges; omitted ${stats.omittedNodes} nodes, ${stats.omittedEdges} edges`);
+    return lines.join('\n');
+  }
+  lines.push(`projection: ${String(projection.mode)}`);
+  return lines.join('\n');
+}
+
+function compactNumber(value: number): string {
+  return String(Math.round(value * 100) / 100);
 }
 
 export function createAgentPacket(
   artifact: Artifact,
   intent: 'interpret' | 'refine' | 'implement' | 'review' = 'interpret',
   projectionMode: ProjectionMode = 'summary',
-  options: Parameters<typeof buildProjection>[2] = {}
+  options: ProjectionOptions = {}
 ): Record<string, unknown> {
   const diff = projectionMode === 'diff' ? diffProjection(artifact, options.base) : undefined;
-  const questionNodes = diff ? diff.upsertNodes : artifact.nodes;
+  const projection = diff ?? buildProjection(artifact, projectionMode, options);
+  let questionNodes: Array<CompactNode | SceneNode> = artifact.nodes;
+  if (diff) questionNodes = diff.upsertNodes;
+  else if (projectionMode === 'selection' || projectionMode === 'viewport') questionNodes = ((projection as Record<string, unknown>).nodes as CompactNode[] | undefined) ?? [];
+  else if (projectionMode === 'summary' && options.viewport) questionNodes = selectViewportScene(artifact, options.viewport).nodes;
   const openQuestions = questionNodes.filter((node) => node.role === 'doc.question' && node.label).map((node) => ({ id: node.id, question: node.label }));
   return {
     format: 'wireframe-agent-packet/v1',
@@ -308,8 +452,10 @@ export function createAgentPacket(
     rendered: { svg: `wireframe://artifact/${artifact.id}/render.svg`, png: null },
     summaryMarkdown: diff
       ? `rev ${artifact.rev}: upsert ${diff.upsertNodes.length} nodes, ${diff.upsertEdges.length} edges; delete ${diff.deleteNodes.length} nodes, ${diff.deleteEdges.length} edges`
-      : summaryMarkdown(artifact),
-    projection: diff ?? buildProjection(artifact, projectionMode, options),
+      : projectionMode === 'summary'
+        ? options.viewport ? viewportSummaryMarkdown(artifact, options.viewport) : summaryMarkdown(artifact)
+        : projectionSummaryMarkdown(artifact, projection as Record<string, unknown>),
+    projection,
     openQuestions
   };
 }

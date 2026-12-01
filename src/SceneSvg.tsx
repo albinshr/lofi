@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import type React from 'react';
 import { viewportWorldBounds, type CameraState, type ViewportSize, type WorldBounds } from './camera';
 import { edgeEndpoints } from './geometry';
@@ -14,7 +14,7 @@ import {
 } from './spatial';
 import { isScreenNode } from './screens';
 import type { Artifact, Bounds, Point, SceneEdge, SceneNode } from './types';
-import { wrapText } from './text';
+import { textFontSize, wrapText } from './text';
 
 type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 type EdgeEnd = 'from' | 'to';
@@ -88,9 +88,8 @@ export function SceneSvg({
       role="img"
       aria-label={`${artifact.title} scene`}
     >
-      <rect x="0" y="0" width={viewportSize.width} height={viewportSize.height} fill="var(--wf-color-paper)" />
+      <GridBackground camera={renderCamera} viewport={viewportSize} />
       <g transform={renderTransform}>
-        <GridLines camera={renderCamera} viewport={viewportSize} />
         <g opacity={dimmed ? 0.45 : 1}>
           {nodes.map((node) => (
             <NodeShape
@@ -190,44 +189,61 @@ function passesLod(entry: SpatialEntry<RenderItem>, camera: CameraState, viewpor
   return hasVisibleFill || hasVisibleEdgeInsideViewport;
 }
 
-function GridLines({ camera, viewport }: { camera: CameraState; viewport: ViewportSize }) {
-  const halfWidth = viewport.width / 2 / camera.zoom;
-  const halfHeight = viewport.height / 2 / camera.zoom;
-  const bounds = {
-    minX: camera.x - halfWidth,
-    minY: camera.y - halfHeight,
-    maxX: camera.x + halfWidth,
-    maxY: camera.y + halfHeight
-  };
+function GridBackground({ camera, viewport }: { camera: CameraState; viewport: ViewportSize }) {
+  const reactId = useId();
+  const gridId = `wf-grid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const spacing = adaptiveGridSpacing(camera.zoom);
-  const startX = Math.floor(bounds.minX / spacing) * spacing;
-  const startY = Math.floor(bounds.minY / spacing) * spacing;
-  let path = '';
-  let guard = 0;
-  for (let worldX = startX; worldX <= bounds.maxX && guard < 240; worldX += spacing, guard += 1) {
-    const x = worldX - camera.x;
-    path += `M ${x} ${-halfHeight} L ${x} ${halfHeight} `;
-  }
-  guard = 0;
-  for (let worldY = startY; worldY <= bounds.maxY && guard < 240; worldY += spacing, guard += 1) {
-    const y = worldY - camera.y;
-    path += `M ${-halfWidth} ${y} L ${halfWidth} ${y} `;
-  }
-  return <path d={path} fill="none" stroke="var(--wf-color-grid)" strokeWidth={1 / camera.zoom} opacity="0.55" pointerEvents="none" />;
+  const screenSpacing = spacing * camera.zoom;
+  const phaseX = gridPhase(camera.x, spacing, camera.zoom, viewport.width);
+  const phaseY = gridPhase(camera.y, spacing, camera.zoom, viewport.height);
+
+  return (
+    <>
+      <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="var(--wf-color-paper)" />
+      <defs>
+        <pattern
+          id={gridId}
+          width={screenSpacing}
+          height={screenSpacing}
+          patternUnits="userSpaceOnUse"
+          patternTransform={`translate(${phaseX} ${phaseY})`}
+        >
+          <path
+            d={`M 0 0 H ${screenSpacing} M 0 0 V ${screenSpacing}`}
+            fill="none"
+            stroke="var(--wf-color-grid)"
+            strokeWidth="1"
+            opacity="0.55"
+          />
+        </pattern>
+      </defs>
+      <rect
+        data-grid-background="true"
+        x="0"
+        y="0"
+        width={viewport.width}
+        height={viewport.height}
+        fill={`url(#${gridId})`}
+        pointerEvents="none"
+      />
+    </>
+  );
+}
+
+function gridPhase(cameraOffset: number, spacing: number, zoom: number, viewportSize: number): number {
+  const worldPhase = positiveModulo(cameraOffset, spacing);
+  return positiveModulo(viewportSize / 2 - worldPhase * zoom, spacing * zoom);
+}
+
+function positiveModulo(value: number, divisor: number): number {
+  const remainder = value % divisor;
+  return remainder < 0 ? remainder + divisor : remainder;
 }
 
 function adaptiveGridSpacing(zoom: number): number {
-  let spacing = 24;
-  let guard = 0;
-  while (spacing * zoom < 24 && guard < 180) {
-    spacing *= 2;
-    guard += 1;
-  }
-  while (spacing * zoom > 48 && guard < 360) {
-    spacing /= 2;
-    guard += 1;
-  }
-  return spacing;
+  if (!Number.isFinite(zoom) || zoom <= 0) return 24;
+  const power = -Math.floor(Math.log2(zoom));
+  return 24 * 2 ** power;
 }
 
 function NodeShape({
@@ -346,7 +362,7 @@ function WrappedNodeLabel({ node }: { node: SceneNode }) {
       pointerEvents="none"
     >
       {visible.map((line, index) => (
-        <tspan key={`${node.id}:label:${index}`} x={centerX} y={firstY + index * lineHeight}>
+        <tspan key={`${node.id}:label:${index}`} x={centerX} y={firstY + index * lineHeight} dominantBaseline="middle">
           {line}
         </tspan>
       ))}
@@ -447,18 +463,21 @@ function RoughRect({
 
 function TextShape({ node }: { node: SceneNode }) {
   const title = node.role === 'doc.title';
-  const size = title ? 24 : 16;
+  const size = textFontSize(node.role);
   const lines = wrapText(node.label || 'Text', Math.max(1, node.bounds.width), size);
-  const lineHeight = Math.round(size * 1.25);
+  const lineHeight = size * 1.25;
+  const centerX = node.bounds.x + node.bounds.width / 2;
+  const centerY = node.bounds.y + node.bounds.height / 2;
+  const firstY = centerY - ((lines.length - 1) * lineHeight) / 2;
   return (
     <>
-      <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} fill="var(--wf-color-paper)" opacity="0" pointerEvents="all" />
+      <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} fill="none" pointerEvents="all" />
       <clipPath id={`wf-clip-${node.id}`}>
         <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} />
       </clipPath>
       <text
-        x={node.bounds.x}
-        y={node.bounds.y + size}
+        textAnchor="middle"
+        dominantBaseline="middle"
         fontSize={size}
         fontWeight={title ? 650 : 400}
         fill="var(--wf-color-ink)"
@@ -466,7 +485,7 @@ function TextShape({ node }: { node: SceneNode }) {
         clipPath={`url(#wf-clip-${node.id})`}
       >
         {lines.map((line, index) => (
-          <tspan key={index} x={node.bounds.x} dy={index === 0 ? 0 : lineHeight}>
+          <tspan key={index} x={centerX} y={firstY + index * lineHeight} dominantBaseline="middle">
             {line}
           </tspan>
         ))}

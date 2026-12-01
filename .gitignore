@@ -4,3 +4,4 @@ dist/
 graphify-out/
 extension/wireframe-standalone.html
 extension/wireframe-canvas.vsix
+storybook-static/

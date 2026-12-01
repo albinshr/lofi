@@ -31,6 +31,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - `Escape` cancels the active text edit.
 - Double-click existing text to edit it. Clicking existing text with the text tool also opens it for editing.
 - Text remains a semantic scene node; the textarea is temporary editing chrome, not the source of truth.
+- Text bounds fit the content as it is typed, wrapping at a default maximum width of `480px`.
 
 ### Editing
 
@@ -45,6 +46,9 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - The small close control next to a screen frame's label removes the frame and contained objects; drawing an X remains ordinary ink.
 - Arrow keys move selection by `1px`.
 - `Shift+Arrow` moves selection by `8px`.
+- `Cmd/Ctrl+C` copies the selected objects and connecting edges as a semantic scene fragment.
+- `Cmd/Ctrl+X` cuts the selected objects and copied internal edges.
+- `Cmd/Ctrl+V` pastes the fragment with fresh IDs. Visible source content pastes with a cascading offset; offscreen or cross-board content pastes into the current viewport.
 - `Cmd/Ctrl+D` duplicates the selected screen frame and its contained objects.
 - `Escape` cancels current input, exits text editing, then clears selection.
 
@@ -70,15 +74,16 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 
 - Two-finger scroll or mouse wheel pans.
 - `Space+drag` also pans.
-- Pinch or `Cmd/Ctrl+scroll` zooms around the pointer position.
+- Pinch or `Cmd/Ctrl+scroll` zooms multiplicatively around the pointer position; wheel input uses exponential scaling normalized across pixel, line, and page delta modes.
 - `Cmd/Ctrl+=` / `Cmd/Ctrl+-` zoom around the viewport center. There are no toolbar zoom buttons; wheel and trackpad zoom cover pointer-centric zooming.
-- The toolbar **Fit** control or `Cmd/Ctrl+0` fits existing content to the viewport.
+- Zoom out stops at 1% so large boards remain navigable without reaching unusable or numerically unstable scales.
+- The toolbar **Fit** control or `Cmd/Ctrl+0` fits existing content to the viewport, subject to the same 1% minimum zoom.
 - The default drawing surface is infinite. The SVG renders the current viewport window into unbounded world coordinates.
 - The background grid is a tiled SVG pattern in screen space. Modulo camera phase and power-of-two spacing keep it continuous while panning and zooming without finite line geometry.
 
 ### Shortcuts
 
-Tool and autosnap buttons carry a tiny corner letter showing their key, so shortcuts are discoverable without opening documentation.
+Tool and autosnap buttons carry a tiny corner letter showing their key, so shortcuts are discoverable without opening documentation. The toolbar **?** button opens a compact shortcut guide.
 
 | Action | Shortcut |
 |---|---|
@@ -90,6 +95,9 @@ Tool and autosnap buttons carry a tiny corner letter showing their key, so short
 | Zoom in | `Cmd/Ctrl+=` |
 | Zoom out | `Cmd/Ctrl+-` |
 | Fit content | `Cmd/Ctrl+0` |
+| Copy selection | `Cmd/Ctrl+C` |
+| Cut selection | `Cmd/Ctrl+X` |
+| Paste scene fragment | `Cmd/Ctrl+V` |
 | Duplicate selected screen | `Cmd/Ctrl+D` |
 | Undo | `Cmd/Ctrl+Z` |
 | Redo | `Cmd/Ctrl+Shift+Z` |

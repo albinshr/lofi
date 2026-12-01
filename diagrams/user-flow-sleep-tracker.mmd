@@ -1,0 +1,9 @@
+graph LR
+    Open[App opens] --> Home[Home: Sleep summary]
+    Home --> Start[User taps: Start timer]
+    Start --> Sleep[Sleep: Timer running]
+    Sleep --> Stop[User taps: Stop timer]
+    Stop --> Score[Detail: Duration + score]
+    Home --> Hist[History: Past nights]
+    Hist --> Pick[History: Select a night]
+    Pick --> Detail2[Detail: Selected night]

@@ -1,0 +1,6 @@
+graph LR
+    Home[Home: Sleep summary] --> Start[Sleep: Start or stop timer]
+    Home --> Hist[History: Past nights]
+    Start --> Detail[Detail: Duration + sleep score]
+    Hist --> Pick[History: Select a night]
+    Pick --> Detail

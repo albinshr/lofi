@@ -13,6 +13,12 @@
   const host = window.wireframeHost;
 
   check(host?.format === 'wireframe-host-api/v1', 'host bridge missing');
+  const liveViewport = host?.viewport();
+  const viewportPacket = host?.packet('interpret', 'viewport');
+  check(Number.isFinite(liveViewport?.world?.width), 'host viewport world bounds missing');
+  check(viewportPacket?.projection?.mode === 'viewport', 'viewport packet mode missing');
+  check(viewportPacket?.projection?.viewport?.width === liveViewport.world.width, 'viewport packet did not use live viewport bounds');
+  check(Number.isFinite(host.summary()?.viewport?.world?.width), 'summary viewport bounds missing');
   check(!document.querySelector('.agent-panel'), 'embedded agent panel is still rendered');
 
   await host.generate('Train a small model and use evaluation feedback to choose the next experiment');

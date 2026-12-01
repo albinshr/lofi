@@ -106,6 +106,8 @@ Text rules:
 - Real labels beat placeholder lines because labels help agents.
 - Placeholder text may be short and generic, such as `Headline`, `Service`, or `Button`.
 - Text inside objects should remain editable.
+- Object labels default to horizontal and vertical centering within their container.
+- Free text uses transparent bounds, centered text, and content-fitted width and height; the editing overlay uses rough accent ink rather than an opaque box.
 - Long text blocks are valid objects, not second-class annotations.
 
 ## Layout and chrome

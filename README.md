@@ -5,6 +5,7 @@ Wireframe is a semantic sketchpad for software and AI system design inside agent
 ## Core ideas
 
 - Draw rough shapes; the system snaps one stroke into at most one clean primitive.
+- Correct recognition without redrawing: select a sketched object to change box, ellipse, image, or annotation intent and edit its label or role.
 - Use mobile, desktop, or open design-canvas templates.
 - Compose AI R&D systems from simple semantic blocks for hypotheses, datasets, training, models, evaluation, agents, compute, and feedback loops.
 - Keep visual output minimal: black, white, gray, and one functional accent.
@@ -66,6 +67,14 @@ npm run typecheck
 npm run build
 ```
 
+Component workbench:
+
+```bash
+npm run storybook                  # develop stories at http://127.0.0.1:6006
+npx vitest --project storybook run # browser-test all stories
+npm run build-storybook            # produce the static workbench
+```
+
 Quickstart:
 
 1. Run `npm run dev` and open the local URL in the browser surface your agent can inspect.
@@ -79,7 +88,7 @@ If the board already has content, `generate(prompt)` does not overwrite it. It s
 
 A compact AI R&D feedback-loop example lives at [`examples/ai-rd-feedback-loop.json`](examples/ai-rd-feedback-loop.json).
 
-On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **Enter** to apply an active preview. Use the toolbar zoom controls or **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
+On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **Enter** to apply an active preview. Copy, cut, and paste selected objects with **Cmd/Ctrl+C**, **Cmd/Ctrl+X**, and **Cmd/Ctrl+V**. Use **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
 
 
 ## Open in your IDE
@@ -105,8 +114,10 @@ Wireframe does not embed its own agent conversation. The host agent owns prompts
 
 ```js
 const host = window.wireframeHost;
-host.summary();                    // compact artifact, preview, and version state
-host.packet('interpret', 'summary');
+host.summary();                    // compact artifact, preview, version, and viewport state
+host.viewport();                   // camera plus visible world-space rectangle
+host.packet('interpret', 'viewport'); // visible work area only; offscreen counts stay as counts
+host.packet('interpret', 'summary');  // orientation detail scoped to the visible area
 await host.generate('customer service dashboard');
 await host.refine('close the feedback loop');
 await host.stagePatch({

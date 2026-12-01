@@ -69,4 +69,80 @@ describe('compact scene serialization', () => {
     expect(packet.format).toBe('wireframe-agent-packet/v1');
     expect((JSON.stringify(packet).match(/API/g) ?? []).length).toBe(1);
   });
+
+  it('scopes viewport packets to visible geometry plus required edge context', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('n-visible', 'box', { x: 10, y: 10, width: 40, height: 40 }, { role: 'service', label: 'Visible API' }),
+      makeNode('n-question', 'text', { x: 10, y: 60, width: 80, height: 20 }, { role: 'doc.question', label: 'Visible question' }),
+      makeNode('n-context', 'box', { x: -200, y: 10, width: 40, height: 40 }, { role: 'database', label: 'Context DB' }),
+      makeNode('n-far', 'box', { x: 1000, y: 1000, width: 40, height: 40 }, { role: 'doc.question', label: 'Far question' })
+    ];
+    artifact.edges = [
+      makeEdge('e-visible', 'arrow', { x: 0, y: 0 }, { x: 0, y: 0 }, { fromId: 'n-context', toId: 'n-visible', role: 'depends-on' }),
+      makeEdge('e-far', 'arrow', { x: 1000, y: 1000 }, { x: 1100, y: 1100 })
+    ];
+
+    const packet = createAgentPacket(artifact, 'interpret', 'viewport', { viewport: { x: 0, y: 0, width: 100, height: 100 } });
+    const projection = packet.projection as {
+      viewport: { x: number; y: number; width: number; height: number };
+      nodes: Array<{ id: string }>;
+      edges: Array<{ id: string }>;
+      stats: Record<string, number>;
+    };
+
+    expect(projection.viewport).toEqual({ x: 0, y: 0, width: 100, height: 100 });
+    expect(projection.nodes.map((node) => node.id)).toEqual(['n-visible', 'n-question', 'n-context']);
+    expect(projection.edges.map((edge) => edge.id)).toEqual(['e-visible']);
+    expect(projection.stats).toMatchObject({
+      nodes: 3,
+      edges: 1,
+      visibleNodes: 2,
+      contextNodes: 1,
+      totalNodes: 4,
+      totalEdges: 2,
+      omittedNodes: 1,
+      omittedEdges: 1
+    });
+    expect(packet.openQuestions).toEqual([{ id: 'n-question', question: 'Visible question' }]);
+    expect(JSON.stringify(packet)).not.toContain('Far question');
+    expect((JSON.stringify(packet).match(/Visible API/g) ?? []).length).toBe(1);
+  });
+
+  it('keeps parent and edge endpoint context in selection projections', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('n-child', 'box', { x: 10, y: 10, width: 40, height: 40 }, { parentId: 'n-parent' }),
+      makeNode('n-parent', 'group', { x: 500, y: 500, width: 100, height: 100 }),
+      makeNode('n-other', 'box', { x: 900, y: 900, width: 40, height: 40 })
+    ];
+    artifact.edges = [makeEdge('e-linked', 'arrow', { x: 0, y: 0 }, { x: 0, y: 0 }, { fromId: 'n-other', toId: 'n-child' })];
+
+    const projection = buildProjection(artifact, 'selection', { selection: ['n-child'] });
+    expect((projection.nodes as Array<{ id: string }>).map((node) => node.id)).toEqual(['n-child', 'n-parent', 'n-other']);
+    expect((projection.edges as Array<{ id: string }>).map((edge) => edge.id)).toEqual(['e-linked']);
+    expect((projection.stats as Record<string, number>).contextNodes).toBe(2);
+  });
+
+  it('scopes default summary detail to a supplied viewport', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('n-visible', 'box', { x: 10, y: 10, width: 40, height: 40 }, { role: 'service', label: 'Visible API' }),
+      makeNode('n-far', 'box', { x: 1000, y: 1000, width: 40, height: 40 }, { role: 'doc.question', label: 'Far question' })
+    ];
+
+    const packet = createAgentPacket(artifact, 'interpret', 'summary', { viewport: { x: 0, y: 0, width: 100, height: 100 } });
+
+    expect(packet.summaryMarkdown).toContain('Visible API');
+    expect(packet.summaryMarkdown).toContain('omitted 1 nodes, 0 edges');
+    expect((packet.projection as { stats?: Record<string, number> }).stats).toMatchObject({
+      nodes: 1,
+      totalNodes: 2,
+      omittedNodes: 1,
+      visibleNodes: 1,
+      contextNodes: 0
+    });
+    expect(JSON.stringify(packet)).not.toContain('Far question');
+    expect(packet.openQuestions).toEqual([]);
+  });
 });

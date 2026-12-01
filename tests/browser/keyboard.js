@@ -10,6 +10,14 @@
     window.dispatchEvent(new KeyboardEvent('keydown', { key, ...modifiers, bubbles: true, cancelable: true }));
     await settle();
   };
+  const dispatchClipboard = async (type, data) => {
+    const transfer = new DataTransfer();
+    if (data) transfer.setData('text/plain', data);
+    const event = new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: transfer });
+    window.dispatchEvent(event);
+    await settle();
+    return { event, transfer };
+  };
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   document.querySelector('[aria-label="Add mobile screen"]').click();
@@ -47,6 +55,20 @@
   check(snap.ariaPressed === String(!wasOn), 'repeat and Ctrl+A must not toggle autosnap');
   await press('a');
   check(snap.ariaPressed === String(wasOn), 'second A should restore autosnap');
+  document.querySelector('[aria-label="Add mobile screen"]').click();
+  await settle();
+  const clipboardBase = scene();
+  const baseCount = clipboardBase.nodes.length;
+  const copied = await dispatchClipboard('copy');
+  const copiedText = copied.transfer.getData('text/plain');
+  check(copied.event.defaultPrevented && copiedText.includes('wireframe-clipboard/v1'), 'copy should write a scene fragment');
+  const copiedCount = JSON.parse(copiedText).nodes.length;
+  await dispatchClipboard('paste', copiedText);
+  check(scene().nodes.length === baseCount + copiedCount, `paste: ${scene().nodes.length} nodes, expected ${baseCount + copiedCount}`);
+  await dispatchClipboard('cut');
+  check(scene().nodes.length === baseCount, `cut: ${scene().nodes.length} nodes, expected ${baseCount}`);
+  await dispatchClipboard('paste', copiedText);
+  check(scene().nodes.length === baseCount + copiedCount, `cut paste: ${scene().nodes.length} nodes, expected ${baseCount + copiedCount}`);
   if (failures.length) throw new Error(failures.join('; '));
   return 'keyboard regression checks passed';
 })()

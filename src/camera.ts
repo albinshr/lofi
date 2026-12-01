@@ -18,13 +18,20 @@ export interface WorldBounds {
   maxY: number;
 }
 
-export const MIN_ZOOM = 1e-12;
+export const MIN_ZOOM = 0.01;
 export const MAX_ZOOM = 1e12;
 export const DEFAULT_CAMERA: CameraState = { x: 0, y: 0, zoom: 0.6 };
 
 export function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return 1;
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
+
+export function zoomFactorFromWheel(deltaY: number, deltaMode = 0): number {
+  if (!Number.isFinite(deltaY) || deltaY === 0) return 1;
+  const unitScale = deltaMode === 1 ? 16 : deltaMode === 2 ? 400 : 1;
+  const factor = Math.exp(-deltaY * unitScale * 0.01);
+  return Math.min(1.2, Math.max(1 / 1.2, factor));
 }
 
 export function screenToWorld(point: Point, camera: CameraState, viewport: ViewportSize): Point {

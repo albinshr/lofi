@@ -4,13 +4,17 @@ import {
   clampZoom,
   panCameraByScreenDelta,
   screenToWorld,
+  viewportWorldBounds,
   worldToScreen,
   worldRebaseOffset,
   zoomCameraAt,
+  zoomFactorFromWheel,
   type CameraState,
   type ViewportSize
 } from './camera';
+import { clipboardFragmentBounds, createClipboardFragment, parseClipboardFragment, pasteClipboardFragment, serializeClipboardFragment, type SceneClipboardFragment } from './clipboard';
 import { SceneSvg } from './SceneSvg';
+import { SelectionContextBar } from './selectionContext';
 import { boundsIntersect, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
 import {
   containsBounds,
@@ -23,6 +27,7 @@ import {
   nudgeObjects,
   pointInBox,
   resizeNode,
+  correctNodePrimitive,
   type DragState,
   type EdgeEnd,
   type ResizeCorner,
@@ -31,14 +36,15 @@ import {
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
 import { loadLocalPages, loadLocalVersionHistory, saveLocalPages, saveLocalVersionHistory } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
+import { roughRectStrokePaths } from './rough';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, isScreenNode, type ScreenKind } from './screens';
-import { textHeight } from './text';
+import { textFontSize, textLayout } from './text';
 import { applyPatch, type RefinementPreview, type ScenePatch } from './agent';
 import { buildFeedbackRefinement } from './feedback';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from './project';
-import { createAgentPacket, toCompactArtifact, type ProjectionMode } from './serialization';
-import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary } from './host';
+import { createAgentPacket, toCompactArtifact, type ProjectionMode, type ProjectionOptions } from './serialization';
+import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary, WireframeHostViewport } from './host';
 import {
   appendVersion,
   approveVersion,
@@ -68,10 +74,11 @@ interface TextEditing {
   id: string | null;
   x: number;
   y: number;
-  width: number;
   value: string;
   role: string;
 }
+
+const TEXT_MAX_WIDTH = 480;
 
 export default function App() {
   const [pagesState, setPagesState] = useState<PagesState>(() => loadLocalPages() ?? createPagesState());
@@ -91,6 +98,7 @@ export default function App() {
   const [compareMode, setCompareModeState] = useState(false);
   const [compareSide, setCompareSideState] = useState<'current' | 'previous'>('current');
   const [agentStatus, setAgentStatusState] = useState('');
+  const [showHotkeys, setShowHotkeys] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -112,6 +120,8 @@ export default function App() {
   const compareSideRef = useRef<'current' | 'previous'>(compareSide);
   const agentStatusRef = useRef(agentStatus);
   const hostActionsRef = useRef<WireframeHostApi | null>(null);
+  const clipboardRef = useRef<SceneClipboardFragment | null>(null);
+  const pasteCountRef = useRef(0);
 
   function setFeedback(next: string): void {
     feedbackRef.current = next;
@@ -257,22 +267,77 @@ export default function App() {
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
+    let gestureActive = false;
+    let previousGestureScale = 1;
+
+    const zoomAtClientPoint = (factor: number, clientX: number, clientY: number): void => {
       const rect = viewport.getBoundingClientRect();
       const size = { width: rect.width, height: rect.height };
-      const pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      const pointer = { x: clientX - rect.left, y: clientY - rect.top };
+      const targetZoom = clampZoom(cameraRef.current.zoom * factor);
+      const prepared = prepareCameraForZoom(targetZoom);
+      applyCamera(zoomCameraAt(prepared, pointer, factor, size), activePageIdRef.current, targetZoom);
+    };
+    const gestureScale = (event: Event): number | null => {
+      const scale = (event as Event & { scale?: unknown }).scale;
+      return typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : null;
+    };
+    const gestureClientPoint = (event: Event): Point => {
+      const rect = viewport.getBoundingClientRect();
+      const gesture = event as Event & { clientX?: unknown; clientY?: unknown };
+      return {
+        x: typeof gesture.clientX === 'number' ? gesture.clientX : rect.left + rect.width / 2,
+        y: typeof gesture.clientY === 'number' ? gesture.clientY : rect.top + rect.height / 2
+      };
+    };
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      if (gestureActive) return;
       if (event.metaKey || event.ctrlKey) {
-        const factor = Math.exp(-event.deltaY * 0.0015);
-        const targetZoom = clampZoom(cameraRef.current.zoom * factor);
-        const prepared = prepareCameraForZoom(targetZoom);
-        applyCamera(zoomCameraAt(prepared, pointer, factor, size), activePageIdRef.current, targetZoom);
+        zoomAtClientPoint(zoomFactorFromWheel(event.deltaY, event.deltaMode), event.clientX, event.clientY);
         return;
       }
       applyCamera(panCameraByScreenDelta(cameraRef.current, event.deltaX, event.deltaY));
     };
+    const onGestureStart = (event: Event) => {
+      const scale = gestureScale(event);
+      if (scale === null) return;
+      event.preventDefault();
+      gestureActive = true;
+      previousGestureScale = scale;
+    };
+    const onGestureChange = (event: Event) => {
+      const scale = gestureScale(event);
+      if (scale === null) return;
+      event.preventDefault();
+      if (!gestureActive) {
+        gestureActive = true;
+        previousGestureScale = scale;
+      }
+      const factor = scale / previousGestureScale;
+      previousGestureScale = scale;
+      if (factor !== 1) {
+        const point = gestureClientPoint(event);
+        zoomAtClientPoint(factor, point.x, point.y);
+      }
+    };
+    const onGestureEnd = () => {
+      gestureActive = false;
+      previousGestureScale = 1;
+    };
+
     viewport.addEventListener('wheel', onWheel, { passive: false });
-    return () => viewport.removeEventListener('wheel', onWheel);
+    viewport.addEventListener('gesturestart', onGestureStart, { passive: false });
+    viewport.addEventListener('gesturechange', onGestureChange, { passive: false });
+    viewport.addEventListener('gestureend', onGestureEnd);
+    viewport.addEventListener('gesturecancel', onGestureEnd);
+    return () => {
+      viewport.removeEventListener('wheel', onWheel);
+      viewport.removeEventListener('gesturestart', onGestureStart);
+      viewport.removeEventListener('gesturechange', onGestureChange);
+      viewport.removeEventListener('gestureend', onGestureEnd);
+      viewport.removeEventListener('gesturecancel', onGestureEnd);
+    };
   }, []);
 
   useEffect(() => {
@@ -341,6 +406,75 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp);
     };
   });
+
+  useEffect(() => {
+    const onCopy = (event: ClipboardEvent) => {
+      if (isTextInput(event.target)) return;
+      captureSelectionClipboard(event);
+    };
+    const onCut = (event: ClipboardEvent) => {
+      if (isTextInput(event.target)) return;
+      const fragment = captureSelectionClipboard(event);
+      if (!fragment) return;
+      const removeIdSet = new Set(expandScreenSelection(artifactRef.current, selection));
+      for (const edge of fragment.edges) removeIdSet.add(edge.id);
+      commitScene(removeIds(artifactRef.current, [...removeIdSet]));
+      setSelection([]);
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      if (isTextInput(event.target) || editingLocked()) return;
+      const customText = event.clipboardData?.getData('application/x-wireframe-scene') ?? '';
+      const plainText = event.clipboardData?.getData('text/plain') ?? '';
+      const clipboardText = customText || plainText;
+      const fragment = clipboardText ? parseClipboardFragment(clipboardText) : clipboardRef.current;
+      if (!fragment) return;
+      event.preventDefault();
+      pasteSceneFragment(fragment);
+    };
+    window.addEventListener('copy', onCopy);
+    window.addEventListener('cut', onCut);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('copy', onCopy);
+      window.removeEventListener('cut', onCut);
+      window.removeEventListener('paste', onPaste);
+    };
+  });
+
+  function captureSelectionClipboard(event: ClipboardEvent): SceneClipboardFragment | null {
+    if (editingLocked() || selection.length === 0) return null;
+    const fragment = createClipboardFragment(artifactRef.current, selection);
+    if (!fragment) return null;
+    clipboardRef.current = fragment;
+    pasteCountRef.current = 0;
+    const serialized = serializeClipboardFragment(fragment);
+    event.clipboardData?.setData('application/x-wireframe-scene', serialized);
+    event.clipboardData?.setData('text/plain', serialized);
+    event.preventDefault();
+    return fragment;
+  }
+
+  function pasteSceneFragment(fragment: SceneClipboardFragment): void {
+    const size = viewportSizeRef.current;
+    const cameraState = cameraRef.current;
+    const viewportCenter = screenToWorld({ x: size.width / 2, y: size.height / 2 }, cameraState, size);
+    const bounds = clipboardFragmentBounds(fragment);
+    const pasteIndex = pasteCountRef.current + 1;
+    pasteCountRef.current = pasteIndex;
+    let target = viewportCenter;
+    if (bounds) {
+      const fragmentCenter = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+      const visibleBounds = viewportWorldBounds(cameraState, size);
+      const visible = fragmentCenter.x >= visibleBounds.minX && fragmentCenter.x <= visibleBounds.maxX && fragmentCenter.y >= visibleBounds.minY && fragmentCenter.y <= visibleBounds.maxY;
+      const step = 24 / cameraState.zoom;
+      target = visible
+        ? { x: fragmentCenter.x + step * pasteIndex, y: fragmentCenter.y + step * pasteIndex }
+        : { x: viewportCenter.x + step * (pasteIndex - 1), y: viewportCenter.y + step * (pasteIndex - 1) };
+    }
+    const pasted = pasteClipboardFragment(artifactRef.current, fragment, target);
+    commitScene(pasted.artifact);
+    setSelection(pasted.selection);
+  }
 
 
   function zoomBy(factor: number): void {
@@ -664,6 +798,30 @@ export default function App() {
     return similar ? { ...result.bounds, width: similar.bounds.width, height: similar.bounds.height } : result.bounds;
   }
 
+  function correctSelectedPrimitive(primitive: 'box' | 'ellipse' | 'image' | 'path'): void {
+    if (selection.length !== 1 || editingLocked()) return;
+    const id = selection[0];
+    const current = artifactRef.current.nodes.find((node) => node.id === id);
+    if (!current || current.primitive === primitive) return;
+    commitScene(correctNodePrimitive(artifactRef.current, id, primitive));
+    setSelection([id]);
+  }
+
+  function commitSelectedNodeField(field: 'label' | 'role', value: string): void {
+    if (selection.length !== 1 || editingLocked()) return;
+    const id = selection[0];
+    const current = artifactRef.current.nodes.find((node) => node.id === id);
+    if (!current) return;
+    const clean = field === 'role' ? value.trim() || 'unknown' : value.trim();
+    if (current[field] === clean) return;
+    const next = cloneArtifact(artifactRef.current);
+    const node = next.nodes.find((entry) => entry.id === id);
+    if (!node) return;
+    node[field] = clean;
+    commitScene(next);
+    setSelection([id]);
+  }
+
   function setTextEditingState(next: TextEditing | null): void {
     editingTextRef.current = next;
     setEditingText(next);
@@ -674,7 +832,6 @@ export default function App() {
       id: node?.id ?? null,
       x: node?.bounds.x ?? point.x,
       y: node?.bounds.y ?? point.y,
-      width: node?.bounds.width ?? 240,
       value: node?.label ?? '',
       role: node?.role ?? 'doc.paragraph'
     });
@@ -699,16 +856,17 @@ export default function App() {
     }
 
     const next = cloneArtifact(currentArtifact);
-    const height = textHeight(label, edit.width);
+    const layout = textLayout(label, TEXT_MAX_WIDTH, textFontSize(edit.role));
     if (edit.id) {
       const node = next.nodes.find((entry) => entry.id === edit.id);
       if (!node) return;
       node.label = label;
-      node.bounds.height = height;
+      node.bounds.width = layout.width;
+      node.bounds.height = layout.height;
       node.parentId = containingScreenId(next, node.bounds);
     } else {
       const id = allocateNodeId(next);
-      next.nodes.push(makeNode(id, 'text', { x: edit.x, y: edit.y, width: edit.width, height }, {
+      next.nodes.push(makeNode(id, 'text', { x: edit.x, y: edit.y, width: layout.width, height: layout.height }, {
         role: edit.role,
         label,
         zIndex: 10 + next.nodes.length
@@ -813,6 +971,10 @@ export default function App() {
   }
 
   function handleEscape(): void {
+    if (showHotkeys) {
+      setShowHotkeys(false);
+      return;
+    }
     if (activeStroke.length > 0 || strokeRef.current.length > 0) {
       cancelActiveStroke();
       return;
@@ -882,11 +1044,31 @@ export default function App() {
     return agentResult(true, `Generated ${generated.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe'} as ${versionId}.`);
   }
 
+  function currentViewportState(): WireframeHostViewport {
+    const cameraState = { ...cameraRef.current };
+    const size = { ...viewportSizeRef.current };
+    const worldBounds = viewportWorldBounds(cameraState, size);
+    return {
+      camera: cameraState,
+      size,
+      world: {
+        x: worldBounds.minX,
+        y: worldBounds.minY,
+        width: worldBounds.maxX - worldBounds.minX,
+        height: worldBounds.maxY - worldBounds.minY
+      }
+    };
+  }
+
   function currentAgentPacket(
     intent: 'interpret' | 'refine' | 'implement' | 'review' = 'interpret',
-    projectionMode: ProjectionMode = 'summary'
+    projectionMode: ProjectionMode = 'summary',
+    options: ProjectionOptions = {}
   ): Record<string, unknown> {
-    const packet = createAgentPacket(artifactRef.current, intent, projectionMode);
+    const projectionOptions = (projectionMode === 'viewport' || projectionMode === 'summary') && !options.viewport
+      ? { ...options, viewport: currentViewportState().world }
+      : options;
+    const packet = createAgentPacket(artifactRef.current, intent, projectionMode, projectionOptions);
     const history = versionHistoryRef.current;
     const active = history ? getActiveVersion(history) : null;
     const context: Record<string, string> = {};
@@ -1095,6 +1277,7 @@ export default function App() {
         patchOps: previewRef.current.patch.ops.length
       } : null,
       compare: { mode: compareModeRef.current, side: compareSideRef.current },
+      viewport: currentViewportState(),
       status: agentStatusRef.current
     };
   }
@@ -1122,7 +1305,8 @@ export default function App() {
       format: 'wireframe-host-api/v1',
       summary: hostSummary,
       scene: () => toCompactArtifact(artifactRef.current),
-      packet: (intent, projection) => currentAgentPacket(intent, projection),
+      viewport: currentViewportState,
+      packet: (intent, projection, options) => currentAgentPacket(intent, projection, options),
       generate: (prompt) => hostAction(() => generateInitialArtifact(prompt)),
       refine: (feedbackText) => hostAction(() => requestRefinement(feedbackText)),
       stagePatch: (patch, explanation) => hostAction(() => stagePatch(patch, explanation)),
@@ -1142,7 +1326,8 @@ export default function App() {
       format: 'wireframe-host-api/v1',
       summary: () => requireHostActions().summary(),
       scene: () => requireHostActions().scene(),
-      packet: (intent, projection) => requireHostActions().packet(intent, projection),
+      viewport: () => requireHostActions().viewport(),
+      packet: (intent, projection, options) => requireHostActions().packet(intent, projection, options),
       generate: (prompt) => requireHostActions().generate(prompt),
       refine: (feedbackText) => requireHostActions().refine(feedbackText),
       stagePatch: (patch, explanation) => requireHostActions().stagePatch(patch, explanation),
@@ -1167,6 +1352,9 @@ export default function App() {
   const renderedArtifact = compareMode && compareSide === 'previous' && compareBase ? compareBase.artifact : artifact;
   const viewingOlderVersion = Boolean(versionHistory && activeVersionIndex >= 0 && activeVersionIndex < versionHistory.versions.length - 1);
   const hasContent = artifact.nodes.length > 0 || artifact.edges.length > 0;
+  const editorMetrics = editingText ? measureTextEditor(editingText, camera, viewportSize) : null;
+  const selectedNode = selection.length === 1 ? artifact.nodes.find((node) => node.id === selection[0]) : undefined;
+  const selectedParent = selectedNode?.parentId ? artifact.nodes.find((node) => node.id === selectedNode.parentId) : undefined;
 
   return (
     <div className="app-shell">
@@ -1209,12 +1397,35 @@ export default function App() {
         </button>
         <span className="toolbar-divider" />
         <button type="button" className="icon-button fit-button" aria-label="Fit content" title="Fit content (Cmd/Ctrl+0)" onClick={fitContent}>Fit</button>
+        <span className="toolbar-divider" />
+        <button
+          type="button"
+          className={`icon-button guide-button ${showHotkeys ? 'active' : ''}`}
+          aria-label="Show keyboard shortcuts"
+          aria-expanded={showHotkeys}
+          title="Keyboard shortcuts"
+          onClick={() => setShowHotkeys((visible) => !visible)}
+        >?</button>
+        {showHotkeys ? (
+          <div className="hotkey-guide" role="dialog" aria-label="Keyboard shortcuts">
+            <div className="hotkey-row"><span>Select / Draw / Erase / Text</span><kbd>V D E T</kbd></div>
+            <div className="hotkey-row"><span>Autosnap</span><kbd>A</kbd></div>
+            <div className="hotkey-row"><span>Copy / Cut / Paste</span><kbd>⌘/Ctrl C X V</kbd></div>
+            <div className="hotkey-row"><span>Duplicate screen</span><kbd>⌘/Ctrl D</kbd></div>
+            <div className="hotkey-row"><span>Undo / Redo</span><kbd>⌘/Ctrl Z · ⇧Z</kbd></div>
+            <div className="hotkey-row"><span>Move selection</span><kbd>Arrows · ⇧Arrows</kbd></div>
+            <div className="hotkey-row"><span>Zoom / Fit</span><kbd>⌘/Ctrl + - 0</kbd></div>
+            <div className="hotkey-row"><span>Pan</span><kbd>Space + drag</kbd></div>
+            <div className="hotkey-row"><span>Delete / Cancel</span><kbd>Del · Esc</kbd></div>
+          </div>
+        ) : null}
       </header>
 
       <main
         className="canvas-viewport"
         ref={viewportRef}
         onPointerDown={(event) => {
+          setShowHotkeys(false);
           if (spaceDown && !dragRef.current) {
             dragRef.current = { type: 'pan', startClient: { x: event.clientX, y: event.clientY }, startCamera: cameraRef.current };
           }
@@ -1227,7 +1438,7 @@ export default function App() {
           artifact={renderedArtifact}
           camera={camera}
           viewport={viewportSize}
-          selectedIds={compareMode ? [] : selection}
+          selectedIds={compareMode ? [] : selection.filter((id) => id !== editingText?.id)}
           affectedIds={preview?.affectedTargets ?? []}
           dimmed={compareMode && compareSide === 'previous'}
           activeStroke={activeStroke}
@@ -1240,22 +1451,38 @@ export default function App() {
           onEndpointPointerDown={onEndpointPointerDown}
           onScreenClose={editingLocked() ? undefined : closeScreen}
         />
-        {editingText ? (
-          <textarea
-            className="text-editor"
-            aria-label="Edit text"
-            value={editingText.value}
-            autoFocus
-            style={textEditorStyle(editingText, camera, viewportSize)}
+        {editingText && editorMetrics ? (
+          <div
+            className="text-editor-shell"
+            style={{ left: editorMetrics.left, top: editorMetrics.top, width: editorMetrics.width, height: editorMetrics.height }}
             onPointerDown={(event) => event.stopPropagation()}
-            onChange={(event) => setTextEditingState({ ...editingText, value: event.target.value })}
-            onBlur={finishTextEditing}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === 'Escape') cancelTextEditing();
-              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') finishTextEditing();
-            }}
-          />
+          >
+            <svg
+              className="text-editor-ink"
+              width={editorMetrics.width}
+              height={editorMetrics.height}
+              viewBox={`0 0 ${editorMetrics.width} ${editorMetrics.height}`}
+              aria-hidden="true"
+            >
+              {roughRectStrokePaths({ x: 2, y: 2, width: Math.max(1, editorMetrics.width - 4), height: Math.max(1, editorMetrics.height - 4) }, editingText.id ?? 'new-text', 2.5).map((d, index) => (
+                <path key={index} d={d} />
+              ))}
+            </svg>
+            <textarea
+              className="text-editor"
+              aria-label="Edit text"
+              value={editingText.value}
+              autoFocus
+              style={{ fontSize: editorMetrics.fontSize, padding: `${editorMetrics.verticalPadding}px 0` }}
+              onChange={(event) => setTextEditingState({ ...editingText, value: event.target.value })}
+              onBlur={finishTextEditing}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === 'Escape') cancelTextEditing();
+                if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') finishTextEditing();
+              }}
+            />
+          </div>
         ) : null}
 
         {!hasContent ? (
@@ -1264,6 +1491,15 @@ export default function App() {
             <p>Describe the project in the host agent conversation. The agent stages previews here; this canvas stays for drawing, review, and correction.</p>
             <p className="empty-hints">Draw with D, edit with T. Cmd/Ctrl+0 fits the board.</p>
           </section>
+        ) : null}
+
+        {selectedNode && !compareMode && editingText?.id !== selectedNode.id ? (
+          <SelectionContextBar
+            node={selectedNode}
+            parentLabel={selectedParent?.label || selectedParent?.id || null}
+            onCorrectPrimitive={correctSelectedPrimitive}
+            onCommitField={commitSelectedNodeField}
+          />
         ) : null}
 
         {preview ? (
@@ -1362,15 +1598,29 @@ function fitCameraToArtifact(artifact: Artifact, viewport: ViewportSize): Camera
   };
 }
 
-function textEditorStyle(edit: TextEditing, camera: CameraState, viewport: ViewportSize): React.CSSProperties {
+function measureTextEditor(edit: TextEditing, camera: CameraState, viewport: ViewportSize): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  fontSize: number;
+  verticalPadding: number;
+} {
   const topLeft = worldToScreen({ x: edit.x, y: edit.y }, camera, viewport);
-  const height = textHeight(edit.value || 'Text', edit.width);
+  const baseFontSize = textFontSize(edit.role);
+  const layout = textLayout(edit.value || 'Text', TEXT_MAX_WIDTH, baseFontSize);
+  const width = Math.max(40, layout.width * camera.zoom);
+  const height = Math.max(28, layout.height * camera.zoom);
+  const fontSize = Math.max(8, baseFontSize * camera.zoom);
+  const textHeight = layout.lines.length * fontSize * 1.25;
+  const verticalPadding = Math.max(0, (height - textHeight) / 2);
   return {
     left: topLeft.x,
     top: topLeft.y,
-    width: Math.max(80, edit.width * camera.zoom),
-    height: Math.max(34, height * camera.zoom),
-    fontSize: Math.max(8, 16 * camera.zoom)
+    width,
+    height,
+    fontSize,
+    verticalPadding
   };
 }
 

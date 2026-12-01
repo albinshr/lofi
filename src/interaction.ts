@@ -1,5 +1,5 @@
 import type { CameraState } from './camera';
-import { nearestNodeWithin } from './geometry';
+import { nearestNodeWithin, simplifyPoints } from './geometry';
 import { cloneArtifact } from './scene';
 import { expandScreenSelection, syncScreenParents } from './screens';
 import type { Artifact, Bounds, Point, SceneNode } from './types';
@@ -16,6 +16,65 @@ export type DragState =
   | { type: 'endpoint'; original: Artifact; id: string; end: EdgeEnd; moved: boolean }
   | { type: 'pan'; startClient: Point; startCamera: CameraState }
   | { type: 'erase' };
+
+
+export type CorrectablePrimitive = 'box' | 'ellipse' | 'image' | 'path';
+
+export function correctNodePrimitive(original: Artifact, id: string, primitive: CorrectablePrimitive): Artifact {
+  const next = cloneArtifact(original);
+  const node = next.nodes.find((entry) => entry.id === id);
+  if (!node || !isCorrectablePrimitive(node.primitive) || node.primitive === primitive) return next;
+
+  if (primitive === 'path') node.points = annotationPointsFor(node);
+  else node.points = undefined;
+
+  node.primitive = primitive;
+  node.confidence = 1;
+  node.role = correctedRole(node.role, primitive);
+  node.layout = {
+    ...node.layout,
+    snapped: primitive !== 'path',
+    sizeQuantum: primitive === 'path' ? undefined : node.layout.sizeQuantum
+  };
+  return syncScreenParents(next);
+}
+
+function isCorrectablePrimitive(primitive: SceneNode['primitive']): primitive is CorrectablePrimitive {
+  return primitive === 'box' || primitive === 'ellipse' || primitive === 'image' || primitive === 'path';
+}
+
+function correctedRole(role: string, primitive: CorrectablePrimitive): string {
+  if (!['', 'unknown', 'annotation', 'image'].includes(role)) return role;
+  if (primitive === 'path') return 'annotation';
+  if (primitive === 'image') return 'image';
+  return 'unknown';
+}
+
+function annotationPointsFor(node: SceneNode): Point[] {
+  const stroke = node.rawStroke?.filter((point, index, points) => index === 0 || point.x !== points[index - 1].x || point.y !== points[index - 1].y) ?? [];
+  if (stroke.length < 2) {
+    const { x, y, width, height } = node.bounds;
+    return [
+      { x, y },
+      { x: x + width, y },
+      { x: x + width, y: y + height },
+      { x, y: y + height },
+      { x, y }
+    ];
+  }
+  const xs = stroke.map((point) => point.x);
+  const ys = stroke.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const width = Math.max(1e-12, Math.max(...xs) - minX);
+  const height = Math.max(1e-12, Math.max(...ys) - minY);
+  const scaleX = node.bounds.width / width;
+  const scaleY = node.bounds.height / height;
+  return simplifyPoints(stroke.map((point) => ({
+    x: node.bounds.x + (point.x - minX) * scaleX,
+    y: node.bounds.y + (point.y - minY) * scaleY
+  })), 2);
+}
 
 export function moveSelection(original: Artifact, selection: string[], dx: number, dy: number): Artifact {
   const next = cloneArtifact(original);
