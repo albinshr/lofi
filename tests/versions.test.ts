@@ -10,6 +10,7 @@ import {
   getActiveVersion,
   nextRevisionNumber,
   parseVersionHistory,
+  scenesEquivalent,
   serializeVersionHistory,
   stepVersion
 } from '../src/versions';
@@ -112,6 +113,22 @@ describe('immutable version history', () => {
     expect(handoff.agentBriefMarkdown).toContain('"role":"ai.objective"');
     expect(handoff.agentBriefMarkdown).toContain('Approved version: v1');
     expect(artifactForVersion(approved, getActiveVersion(approved)).status).toBe('ready');
+  });
+
+  it('does not treat artifact-level changes as equivalent scene content', () => {
+    const artifact = artifactWithObjective();
+    const renamed = cloneArtifact(artifact);
+    renamed.title = 'Changed without approval';
+    const retargeted = cloneArtifact(artifact);
+    retargeted.metadata.prompt = 'different source intent';
+    const countersOnly = cloneArtifact(artifact);
+    countersOnly.metadata.nextNode = 99;
+    countersOnly.metadata.nextEdge = 99;
+    countersOnly.metadata.updatedBy = 'agent';
+
+    expect(scenesEquivalent(artifact, renamed)).toBe(false);
+    expect(scenesEquivalent(artifact, retargeted)).toBe(false);
+    expect(scenesEquivalent(artifact, countersOnly)).toBe(true);
   });
 
   it('survives compact JSON serialization with versions, approval, roles, and parent links intact', () => {

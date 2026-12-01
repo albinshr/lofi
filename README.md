@@ -147,13 +147,13 @@ await host.approve();
 await host.implementationHandoff();
 ```
 
-Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`. `implementationHandoff()` fails while the working copy has unapproved changes, so the builder cannot receive a stale approved scene by accident. MCP remains the preferred host transport when available; this bridge is the companion-browser transport.
+Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. MCP remains the preferred host transport when available; this bridge is the companion-browser transport.
 
 Website import keeps the user workflow URL-only. A URL-only `generate` call first tries a browser fetch, but most cross-origin websites block browser reads with CORS. When that fails, the host agent should fetch the URL with its own approved web capability, then call `importWebsite(url, html)`. Wireframe parses the HTML into editable navigation, hero, input, action, card, section, media-placeholder, and footer blocks. It does not execute page JavaScript, copy brand styling, capture screenshots, bypass authentication or paywalls, or promise pixel-perfect layout fidelity. If the board already has content, website replacement goes through the same preview boundary as every other generated artifact.
 
 ## Portable build
 
-`npm run build` creates `dist/wireframe-standalone.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness.
+`npm run build` creates `dist/wireframe.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness.
 
 For Devin Desktop's in-IDE preview tab, run:
 
@@ -161,7 +161,7 @@ For Devin Desktop's in-IDE preview tab, run:
 npm run preview
 ```
 
-Then open `http://127.0.0.1:4173/wireframe-standalone.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
+Then open `http://127.0.0.1:4173/wireframe.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
 
 
 The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, AI R&D generation, immutable versions, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile/desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.

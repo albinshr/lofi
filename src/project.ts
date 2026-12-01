@@ -51,8 +51,8 @@ export function generateProjectArtifact(prompt: string): Artifact {
   return isAiResearchPrompt(prompt) ? generateAiRdArtifact(prompt) : generateUiWireframeArtifact(prompt);
 }
 
-export function buildGeneratedReplacementPreview(base: Artifact, generated: Artifact): RefinementPreview {
-  const replacement = rebaseGeneratedArtifactIds(base, generated);
+export function buildGeneratedReplacementPreview(base: Artifact, generated: Artifact, options: { reservedIds?: Iterable<string> } = {}): RefinementPreview {
+  const replacement = rebaseGeneratedArtifactIds(base, generated, options.reservedIds ?? []);
   const prompt = typeof generated.metadata.prompt === 'string' ? generated.metadata.prompt : generated.title;
   const website = typeof generated.metadata.sourceUrl === 'string';
   const kindLabel = website ? 'website wireframe' : replacement.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe';
@@ -74,21 +74,36 @@ export function buildGeneratedReplacementPreview(base: Artifact, generated: Arti
   };
 }
 
-function rebaseGeneratedArtifactIds(base: Artifact, generated: Artifact): Artifact {
+function rebaseGeneratedArtifactIds(base: Artifact, generated: Artifact, reservedIds: Iterable<string>): Artifact {
   const replacement = structuredClone(generated);
   let nextNode = Math.max(Number(base.metadata.nextNode ?? 1), nextCounter(base.nodes.map((node) => node.id), 'n'));
   let nextEdge = Math.max(Number(base.metadata.nextEdge ?? 1), nextCounter(base.edges.map((edge) => edge.id), 'e'));
+  const usedIds = new Set(reservedIds);
+  for (const node of base.nodes) usedIds.add(node.id);
+  for (const edge of base.edges) usedIds.add(edge.id);
   const nodeIds = new Map<string, string>();
 
   for (const node of replacement.nodes) {
-    const id = `n${nextNode}`;
-    nextNode += 1;
+    let id = node.id;
+    if (!id || usedIds.has(id)) {
+      do {
+        id = `n${nextNode}`;
+        nextNode += 1;
+      } while (usedIds.has(id));
+    }
+    usedIds.add(id);
     nodeIds.set(node.id, id);
     node.id = id;
   }
   for (const edge of replacement.edges) {
-    const id = `e${nextEdge}`;
-    nextEdge += 1;
+    let id = edge.id;
+    if (!id || usedIds.has(id)) {
+      do {
+        id = `e${nextEdge}`;
+        nextEdge += 1;
+      } while (usedIds.has(id));
+    }
+    usedIds.add(id);
     edge.id = id;
   }
   for (const node of replacement.nodes) {
@@ -98,8 +113,8 @@ function rebaseGeneratedArtifactIds(base: Artifact, generated: Artifact): Artifa
     if (edge.fromId) edge.fromId = nodeIds.get(edge.fromId) ?? edge.fromId;
     if (edge.toId) edge.toId = nodeIds.get(edge.toId) ?? edge.toId;
   }
-  replacement.metadata.nextNode = nextNode;
-  replacement.metadata.nextEdge = nextEdge;
+  replacement.metadata.nextNode = Math.max(nextNode, nextCounter(replacement.nodes.map((node) => node.id), 'n'));
+  replacement.metadata.nextEdge = Math.max(nextEdge, nextCounter(replacement.edges.map((edge) => edge.id), 'e'));
   return replacement;
 }
 

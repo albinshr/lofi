@@ -217,46 +217,59 @@ function nearestNodeId(artifact: Artifact, point: Point, radius: number, exclude
 export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
   if (patch.baseRev !== artifact.rev) throw new Error(`stale patch: baseRev ${patch.baseRev}, scene rev ${artifact.rev}`);
   const next = cloneArtifact(artifact);
+  let patchHasEffect = false;
   for (const op of patch.ops) {
     if (op.op === 'move') {
       const node = next.nodes.find((entry) => entry.id === op.id);
-      if (node) {
-        node.bounds.x = Math.round(op.x);
-        node.bounds.y = Math.round(op.y);
+      if (!node) throw new Error(`patch targets missing node ${op.id}`);
+      const x = Math.round(op.x);
+      const y = Math.round(op.y);
+      if (node.bounds.x !== x || node.bounds.y !== y) {
+        node.bounds.x = x;
+        node.bounds.y = y;
         markRefined(node);
+        patchHasEffect = true;
       }
     }
     if (op.op === 'resize') {
       const node = next.nodes.find((entry) => entry.id === op.id);
-      if (node) {
-        node.bounds.width = Math.max(1, Math.round(op.width));
-        node.bounds.height = Math.max(1, Math.round(op.height));
+      if (!node) throw new Error(`patch targets missing node ${op.id}`);
+      const width = Math.max(1, Math.round(op.width));
+      const height = Math.max(1, Math.round(op.height));
+      if (node.bounds.width !== width || node.bounds.height !== height) {
+        node.bounds.width = width;
+        node.bounds.height = height;
         markRefined(node);
+        patchHasEffect = true;
       }
     }
     if (op.op === 'set') {
       const node = next.nodes.find((entry) => entry.id === op.id);
       const edge = next.edges.find((entry) => entry.id === op.id);
-      if (node) {
-        if (op.field === 'role') node.role = op.value;
-        if (op.field === 'label') node.label = op.value;
-        if (op.field === 'status') node.status = op.value as SceneNode['status'];
-        if (op.field === 'intent') node.intent = op.value as SceneNode['intent'];
-        markRefined(node);
-      } else if (edge) {
-        if (op.field === 'role') edge.role = op.value;
-        if (op.field === 'label') edge.label = op.value;
-        if (op.field === 'status') edge.status = op.value as SceneEdge['status'];
-        if (op.field === 'intent') edge.intent = op.value as SceneEdge['intent'];
-        markRefined(edge);
+      if (!node && !edge) throw new Error(`patch targets missing object ${op.id}`);
+      const target = (node ?? edge) as SceneNode | SceneEdge;
+      if ((target as unknown as Record<string, string>)[op.field] !== op.value) {
+        if (op.field === 'role') target.role = op.value;
+        if (op.field === 'label') target.label = op.value;
+        if (op.field === 'status') target.status = op.value as SceneNode['status'];
+        if (op.field === 'intent') target.intent = op.value as SceneNode['intent'];
+        markRefined(target);
+        patchHasEffect = true;
       }
     }
     if (op.op === 'connect') {
       const edge = next.edges.find((entry) => entry.id === op.edge);
-      if (edge) {
-        edge.fromId = op.from === undefined ? edge.fromId : op.from;
-        edge.toId = op.to === undefined ? edge.toId : op.to;
+      if (!edge) throw new Error(`patch targets missing edge ${op.edge}`);
+      if ((typeof op.from === 'string' && !next.nodes.some((node) => node.id === op.from)) || (typeof op.to === 'string' && !next.nodes.some((node) => node.id === op.to))) {
+        throw new Error(`patch connects edge ${op.edge} to a missing node`);
+      }
+      const fromId = op.from === undefined ? edge.fromId : op.from;
+      const toId = op.to === undefined ? edge.toId : op.to;
+      if (edge.fromId !== fromId || edge.toId !== toId) {
+        edge.fromId = fromId;
+        edge.toId = toId;
         markRefined(edge);
+        patchHasEffect = true;
       }
     }
     if (op.op === 'replaceArtifact') {
@@ -268,20 +281,38 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
       next.nodes = replacement.nodes;
       next.edges = replacement.edges;
       next.metadata = {
-        ...next.metadata,
         ...replacement.metadata,
-        createdBy: next.metadata.createdBy,
+        createdBy: replacement.metadata.createdBy ?? next.metadata.createdBy,
+        updatedBy: replacement.metadata.updatedBy ?? next.metadata.updatedBy,
         nextNode: Math.max(Number(next.metadata.nextNode ?? 1), Number(replacement.metadata.nextNode ?? 1)),
         nextEdge: Math.max(Number(next.metadata.nextEdge ?? 1), Number(replacement.metadata.nextEdge ?? 1))
       };
+      patchHasEffect = true;
     }
-    if (op.op === 'addNode') next.nodes.push(structuredClone(op.node));
-    if (op.op === 'addEdge') next.edges.push(structuredClone(op.edge));
+    if (op.op === 'addNode') {
+      if (!op.node?.id) throw new Error('addNode patch op needs a node id');
+      if (next.nodes.some((node) => node.id === op.node.id)) throw new Error(`patch reuses node id ${op.node.id}`);
+      next.nodes.push(structuredClone(op.node));
+      patchHasEffect = true;
+    }
+    if (op.op === 'addEdge') {
+      if (!op.edge?.id) throw new Error('addEdge patch op needs an edge id');
+      if (next.edges.some((edge) => edge.id === op.edge.id)) throw new Error(`patch reuses edge id ${op.edge.id}`);
+      if ((op.edge.fromId && !next.nodes.some((node) => node.id === op.edge.fromId)) || (op.edge.toId && !next.nodes.some((node) => node.id === op.edge.toId))) {
+        throw new Error(`patch adds edge ${op.edge.id} with a missing endpoint node`);
+      }
+      next.edges.push(structuredClone(op.edge));
+      patchHasEffect = true;
+    }
     if (op.op === 'remove') {
+      const hasTarget = next.nodes.some((node) => node.id === op.id) || next.edges.some((edge) => edge.id === op.id);
+      if (!hasTarget) throw new Error(`patch targets missing object ${op.id}`);
       next.nodes = next.nodes.filter((node) => node.id !== op.id);
       next.edges = next.edges.filter((edge) => edge.id !== op.id && edge.fromId !== op.id && edge.toId !== op.id);
+      patchHasEffect = true;
     }
   }
+  if (patch.ops.length > 0 && !patchHasEffect) throw new Error('patch has no effect');
   next.status = 'draft';
   next.rev = artifact.rev + 1;
   next.metadata.updatedBy = 'agent';

@@ -78,6 +78,7 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 - `Cmd/Ctrl+=` / `Cmd/Ctrl+-` zoom around the viewport center. There are no toolbar zoom buttons; wheel and trackpad zoom cover pointer-centric zooming.
 - Zoom out stops at 1% so large boards remain navigable without reaching unusable or numerically unstable scales.
 - The toolbar **Fit** control or `Cmd/Ctrl+0` fits existing content to the viewport, subject to the same 1% minimum zoom.
+- Applying a wholesale replacement preview also fits the replacement content. Ordinary refinement previews keep the current camera stable.
 - The default drawing surface is infinite. The SVG renders the current viewport window into unbounded world coordinates.
 - The background grid is a tiled SVG pattern in screen space. Modulo camera phase and power-of-two spacing keep it continuous while panning and zooming without finite line geometry.
 

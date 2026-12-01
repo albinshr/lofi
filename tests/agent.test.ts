@@ -52,4 +52,13 @@ describe('deterministic mock agent', () => {
     expect(refined.status).toBe('draft');
     expect(() => applyPatch(refined, preview.patch)).toThrow('stale patch');
   });
+
+  it('rejects patches with missing targets or no semantic effect', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
+
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'move', id: 'missing', x: 24, y: 24 }] })).toThrow('missing node');
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'move', id: 'n1', x: 10, y: 10 }] })).toThrow('no effect');
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'set', id: 'n1', field: 'label', value: 'Save' }] })).toThrow('no effect');
+  });
 });

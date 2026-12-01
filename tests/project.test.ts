@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPatch } from '../src/agent';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from '../src/project';
 import { allocateNodeId, createArtifact, makeNode } from '../src/scene';
+import { normalizeImportedScene } from '../src/sceneimport';
 
 describe('generated artifact replacement', () => {
   it('stages replacement as a preview instead of mutating existing content', () => {
@@ -40,5 +41,27 @@ describe('generated artifact replacement', () => {
     expect(replaced.kind).toBe('ai-rd-system');
     expect(replaced.metadata.prompt).toBe('train a model with evaluation feedback');
     expect(replaced.nodes).toHaveLength(op.artifact.nodes.length);
+  });
+
+  it('preserves noncolliding semantic import ids through replacement staging', () => {
+    const base = createArtifact('design', 'Existing artifact', false);
+    base.nodes.push(makeNode(allocateNodeId(base), 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'User work' }));
+    const generated = normalizeImportedScene({
+      title: 'Replacement mobile',
+      template: 'mobile',
+      nodes: [
+        { id: 'screen', primitive: 'group', role: 'screen.mobile', label: 'Home', x: 0, y: 0, width: 390, height: 844 },
+        { id: 'cta', role: 'button', label: 'Go', x: 24, y: 760, width: 160, height: 44, parentId: 'screen' }
+      ],
+      edges: [{ id: 'cta-flow', fromId: 'cta', toId: 'screen', role: 'opens' }]
+    });
+
+    const preview = buildGeneratedReplacementPreview(base, generated);
+    const op = preview.patch.ops[0];
+    if (op.op !== 'replaceArtifact') throw new Error('expected replacement op');
+
+    expect(op.artifact.nodes.map((node) => node.id)).toEqual(['screen', 'cta']);
+    expect(op.artifact.nodes[1].parentId).toBe('screen');
+    expect(op.artifact.edges[0]).toMatchObject({ id: 'cta-flow', fromId: 'cta', toId: 'screen' });
   });
 });

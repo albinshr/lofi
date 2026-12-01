@@ -24,7 +24,7 @@ function activate(context) {
       panel.onDidDispose(() => {
         panel = undefined;
       });
-      const htmlPath = path.join(context.extensionPath, 'wireframe-standalone.html');
+      const htmlPath = path.join(context.extensionPath, 'wireframe.html');
       panel.webview.html = fs.readFileSync(htmlPath, 'utf8');
     })
   );

@@ -30,7 +30,7 @@ Wireframe renders inside a host-provided tab, panel, webview, or companion windo
 
 ### IDE webview extension
 
-For VS Code-compatible hosts (Devin, Windsurf, Cursor), `extension/` builds a minimal extension that opens Wireframe in a webview panel beside the agent conversation. The extension injects the self-contained `dist/wireframe-standalone.html` build, so the canvas needs no dev server inside the IDE. `npm run extension` rebuilds the bundle and packages `extension/wireframe-canvas.vsix`; install it once with the IDE's `--install-extension` CLI and open it with the **Wireframe: Open Canvas** command. The panel reuses one instance, keeps state while hidden, and persists scenes in the webview origin's local storage. This is the tier-1 host surface; the companion browser bridge below remains the fallback for hosts without extension points.
+For VS Code-compatible hosts (Devin, Windsurf, Cursor), `extension/` builds a minimal extension that opens Wireframe in a webview panel beside the agent conversation. The extension injects the self-contained `dist/wireframe.html` build, so the canvas needs no dev server inside the IDE. `npm run extension` rebuilds the bundle and packages `extension/wireframe-canvas.vsix`; install it once with the IDE's `--install-extension` CLI and open it with the **Wireframe: Open Canvas** command. The panel reuses one instance, keeps state while hidden, and persists scenes in the webview origin's local storage. This is the tier-1 host surface; the companion browser bridge below remains the fallback for hosts without extension points.
 
 ### Companion browser bridge
 
@@ -49,16 +49,17 @@ Mutation and review methods return promises. Await them before reading dependent
 - `importScene(scene)` imports a tolerant compact scene for image or sketch reconstruction: nodes need only `x`, `y`, `width`, `height`; ids, primitives, edge endpoints, z-order, and style defaults are filled in. The agent is the vision layer; the canvas never interprets pixels.
 - `importWebsite(url, html?)` converts website HTML into a semantic desktop wireframe. Host agents should fetch the HTML outside the browser and pass it, because browser-side fetch usually fails on cross-origin reads. Without `html`, Wireframe attempts a direct browser fetch first.
 - `refine(feedback)` builds a deterministic interpretation preview from conversation feedback.
-- `stagePatch(patch, explanation)` stages an agent-authored scene patch with recognized input, inferred action, affected targets, uncertainty, and confidence.
+- `stagePatch(patch, explanation)` stages an agent-authored scene patch with recognized input, inferred action, affected targets, uncertainty, and confidence. Missing-target, duplicate-ID, dangling-endpoint, and no-effect patches are rejected before preview instead of creating phantom versions.
 - `applyPreview()` commits the active preview only after the user confirms in the host conversation or clicks Apply in the canvas.
 - `cancelPreview()` discards the active preview without changing the revision.
 - `previousVersion()`, `nextVersion()`, `compare()`, and `revert()` control version review.
 - `approve()` marks the active version ready for implementation.
-- `implementationHandoff()` returns the approved no-reprompt implementation brief as Markdown, including unresolved `doc.question` nodes. It fails while the working copy has unapproved changes; approve the current version again or restore the approved version first.
+- `implementationHandoff()` returns the approved no-reprompt implementation brief as Markdown, including unresolved `doc.question` nodes. It fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes; approve the current version again or restore the approved version first.
 
 Bridge rules:
 
 - Staging must never mutate the working scene. Only preview application mutates it.
+- Wholesale replacement preserves noncolliding agent-authored node and edge IDs plus their parent and endpoint references; only colliding IDs are rebased. Applying replacement uses the replacement's provenance metadata rather than leaking stale source metadata, and fits the camera to the replacement content.
 - Agents pass the current `baseRev` when staging patches. Stale patches are rejected before preview.
 - Agents use `summary()` for orientation, `packet(intent, 'viewport')` for the visible work area, and `scene()` or a full packet only when exact offscreen geometry is necessary.
 - Website import produces editable semantic blocks from HTML structure. It does not execute page JavaScript, capture screenshots, bypass authentication or paywalls, copy brand styling, or promise pixel-perfect layout fidelity.

@@ -27,7 +27,7 @@
   },
   "files": [
     "extension.js",
-    "wireframe-standalone.html",
+    "wireframe.html",
     "LICENSE"
   ]
 }

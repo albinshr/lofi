@@ -1064,7 +1064,12 @@ export default function App() {
 
   function commitGeneratedArtifact(generated: Artifact, note: string): WireframeHostResult {
     if (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0) {
-      const replacementPreview = buildGeneratedReplacementPreview(artifactRef.current, generated);
+      const reservedIds = new Set<string>();
+      for (const version of versionHistoryRef.current?.versions ?? []) {
+        for (const node of version.artifact.nodes) reservedIds.add(node.id);
+        for (const edge of version.artifact.edges) reservedIds.add(edge.id);
+      }
+      const replacementPreview = buildGeneratedReplacementPreview(artifactRef.current, generated, { reservedIds });
       setCompareMode(false);
       setCompareSide('current');
       setPreview(replacementPreview);
@@ -1151,6 +1156,11 @@ export default function App() {
     if (patch.baseRev !== artifactRef.current.rev) {
       return agentResult(false, `Patch is stale: baseRev ${patch.baseRev}, scene rev ${artifactRef.current.rev}. Read the current scene again.`);
     }
+    try {
+      applyPatch(artifactRef.current, patch);
+    } catch (error) {
+      return agentResult(false, `Patch invalid: ${error instanceof Error ? error.message : 'unknown patch error'}`);
+    }
     const stagedPatch = structuredClone(patch);
     const nextPreview: RefinementPreview = {
       id: `host-preview-${artifactRef.current.rev}`,
@@ -1193,6 +1203,7 @@ export default function App() {
       redoStack.current = [];
       updateVersionHistory(appended.history);
       setActiveArtifact(cloneArtifact(refined));
+      if (replacement) applyCamera(fitCameraToArtifact(refined, viewportSizeRef.current));
       setPreview(null);
       setCompareMode(false);
       setCompareSide('current');

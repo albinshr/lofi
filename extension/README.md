@@ -10,6 +10,6 @@ in the panel origin's local storage.
 
 ## Building
 
-The extension bundles `dist/wireframe-standalone.html` from the Wireframe repo.
+The extension bundles `dist/wireframe.html` from the Wireframe repo.
 Run `npm run extension` in the repo root to rebuild the standalone bundle and
 package a fresh `.vsix`.

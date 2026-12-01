@@ -131,7 +131,24 @@ export function approveVersion(history: VersionHistory, id = history.activeVersi
 
 export function scenesEquivalent(a: Artifact, b: Artifact): boolean {
   const diff = diffArtifacts(a, b);
-  return diff.upsertNodes.length === 0 && diff.upsertEdges.length === 0 && diff.deleteNodes.length === 0 && diff.deleteEdges.length === 0;
+  return diff.upsertNodes.length === 0
+    && diff.upsertEdges.length === 0
+    && diff.deleteNodes.length === 0
+    && diff.deleteEdges.length === 0
+    && a.id === b.id
+    && a.kind === b.kind
+    && a.template === b.template
+    && a.title === b.title
+    && JSON.stringify(semanticMetadata(a)) === JSON.stringify(semanticMetadata(b));
+}
+
+function semanticMetadata(artifact: Artifact): Record<string, string | number | undefined> {
+  const ignored = new Set(['updatedBy', 'nextNode', 'nextEdge', 'approvedVersionId']);
+  return Object.fromEntries(
+    Object.entries(artifact.metadata)
+      .filter(([key]) => !ignored.has(key))
+      .sort(([a], [b]) => a.localeCompare(b))
+  );
 }
 
 export function checkpointWorkingCopy(history: VersionHistory, artifact: Artifact): { history: VersionHistory; checkpoint?: ArtifactVersion } {

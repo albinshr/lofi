@@ -90,7 +90,7 @@ await window.wireframeHost.importScene({
 
 Compact rules: only `x`, `y`, `width`, `height` are required per node (or a `bounds` object); `primitive` defaults to `box`, ids are assigned when missing, optional `zIndex` is preserved, and edge endpoints are derived from referenced nodes. Reconstruct faithfully — visible template regions are not added automatically, so include a `screen.mobile`/`screen.desktop` group node when the source shows a device frame.
 
-On an empty board both imports commit immediately as v1. With content present they stage a replacement preview instead — never overwrite silently.
+On an empty board both imports commit immediately as v1. With content present they stage a replacement preview instead — never overwrite silently. If the user applies replacement, noncolliding author-assigned IDs survive; only colliding IDs are rebased, so read the scene only when a follow-on mutation needs unknown or colliding generated IDs.
 
 ## GitHub workflow
 
