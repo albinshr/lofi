@@ -20,5 +20,14 @@
         "category": "Wireframe"
       }
     ]
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/albinshr/wireframe"
+  },
+  "files": [
+    "extension.js",
+    "wireframe-standalone.html",
+    "LICENSE"
+  ]
 }
