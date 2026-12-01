@@ -105,7 +105,7 @@ export function SceneSvg({
             <EdgeShape key={edge.id} artifact={artifact} edge={edge} offsetX={offsetX} offsetY={offsetY} affected={affectedIds.includes(edge.id)} onPointerDown={onEdgePointerDown} />
           ))}
           {onScreenClose ? nodes.filter(isScreenNode).map((node) => (
-            <ScreenCloseControl key={`close-${node.id}`} node={shiftNode(node, offsetX, offsetY)} zoom={renderCamera.zoom} onClose={onScreenClose} />
+            <ScreenCloseControl key={`close-${node.id}`} node={shiftNode(node, offsetX, offsetY)} onClose={onScreenClose} />
           )) : null}
         </g>
         {activeStroke.length > 1 ? (
@@ -356,19 +356,17 @@ function WrappedNodeLabel({ node }: { node: SceneNode }) {
 
 function ScreenCloseControl({
   node,
-  zoom,
   onClose
 }: {
   node: SceneNode;
-  zoom: number;
   onClose?: (id: string) => void;
 }) {
-  const hitRadius = 12 / zoom;
-  const backdropRadius = 7.5 / zoom;
-  const focusRadius = 9.5 / zoom;
-  const arm = 3.2 / zoom;
+  const hitRadius = 13;
+  const backdropRadius = 8;
+  const focusRadius = 10.5;
+  const arm = 3.4;
   const labelWidth = (node.label ?? '').length * 14 * 0.62;
-  const cx = node.bounds.x + labelWidth + 6 / zoom + backdropRadius;
+  const cx = node.bounds.x + labelWidth + 8 + backdropRadius;
   const cy = node.bounds.y - 17;
 
   function activate(event: React.MouseEvent<SVGElement> | React.KeyboardEvent<SVGElement>): void {
@@ -397,14 +395,15 @@ function ScreenCloseControl({
       }}
     >
       <circle cx={cx} cy={cy} r={hitRadius} fill="var(--wf-color-paper)" opacity="0" pointerEvents="all" />
-      <circle className="screen-close-backdrop" cx={cx} cy={cy} r={backdropRadius} fill="var(--wf-color-paper)" stroke="var(--wf-color-accent)" strokeWidth={1 / zoom} opacity="0" pointerEvents="none" />
-      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--wf-color-accent)" strokeWidth={1.5 / zoom} opacity="0" pointerEvents="none" />
+      <circle className="screen-close-backdrop" cx={cx} cy={cy} r={backdropRadius} fill="var(--wf-color-paper)" stroke="var(--wf-color-accent)" strokeWidth={1.2} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
+      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--wf-color-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
       <path
         className="screen-close-mark"
         d={`M ${cx - arm} ${cy - arm} L ${cx + arm} ${cy + arm} M ${cx + arm} ${cy - arm} L ${cx - arm} ${cy + arm}`}
         fill="none"
         stroke="var(--wf-color-ink-muted)"
-        strokeWidth={1.4 / zoom}
+        strokeWidth={1.5}
+        vectorEffect="non-scaling-stroke"
         strokeLinecap="round"
         pointerEvents="none"
       />
