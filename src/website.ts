@@ -32,6 +32,7 @@ type HtmlNode = HtmlElement | HtmlText;
 const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 const HEADING_TAGS = new Set(['h1', 'h2', 'h3']);
 const IGNORED_TEXT_TAGS = new Set(['script', 'style', 'svg', 'noscript', 'template']);
+const MAX_HTML_LENGTH = 2_000_000;
 
 export function standaloneWebsiteUrl(text: string): string | null {
   const trimmed = text.trim();
@@ -47,9 +48,12 @@ export function normalizeWebsiteUrl(input: string, baseUrl?: string): string {
   const trimmed = input.trim();
   if (!trimmed) throw new Error('A website URL is required.');
   const local = /^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?([/?#]|$)/i.test(trimmed);
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `${local ? 'http' : 'https'}://${trimmed}`;
+  const relative = /^\.{0,2}\//.test(trimmed);
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !local;
+  const withScheme = relative || hasScheme ? trimmed : `${local ? 'http' : 'https'}://${trimmed}`;
   const parsed = new URL(withScheme, baseUrl);
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Only http and https websites can be imported.');
+  if (parsed.username || parsed.password) throw new Error('Website URLs must not include credentials.');
   return parsed.toString();
 }
 
@@ -58,11 +62,12 @@ export async function fetchWebsiteHtml(url: string): Promise<{ html: string; fin
   if (!response.ok) throw new Error(`Website request failed with HTTP ${response.status}.`);
   const html = await response.text();
   if (!html.trim()) throw new Error('Website response was empty.');
-  if (html.length > 2_000_000) throw new Error('Website HTML is too large to import safely.');
+  if (html.length > MAX_HTML_LENGTH) throw new Error('Website HTML is too large to import safely.');
   return { html, finalUrl: response.url || url };
 }
 
 export function extractWebsite(html: string, url: string): WebsiteExtraction {
+  if (html.length > MAX_HTML_LENGTH) throw new Error('Website HTML is too large to import safely.');
   const normalizedUrl = normalizeWebsiteUrl(url);
   const root = parseHtml(html);
   const body = findAll(root, (element) => element.tag === 'body')[0] ?? root;
@@ -179,23 +184,20 @@ function artifactFromWebsite(site: WebsiteExtraction): Artifact {
   if (site.actions.length > 0) {
     let x = 64;
     let rowY = y;
+    const actionMaxX = hasMedia ? 800 : 1376;
     for (const label of site.actions.slice(0, 6)) {
       const width = Math.min(184, Math.max(96, 56 + label.length * 6));
-      if (x + width > 1376) {
+      if (x + width > actionMaxX) {
         x = 64;
         rowY += 52;
       }
       add('button', label, x, rowY, width, 40, 'box', 0.8);
       x += width + 16;
-      if (x > 1200) {
-        x = 64;
-        rowY += 52;
-      }
     }
     y = rowY + 58;
   }
 
-  y = Math.max(y + 12, 356);
+  y = Math.max(y + 12, hasMedia ? 400 : 356);
   if (site.cards.length > 0) {
     const cards = site.cards.slice(0, 6);
     const gap = 24;
@@ -204,9 +206,10 @@ function artifactFromWebsite(site: WebsiteExtraction): Artifact {
       const column = index % 3;
       const row = Math.floor(index / 3);
       const cardY = y + row * 196;
-      const cardNode = add('card', card.title, 64 + column * (cardWidth + gap), cardY, cardWidth, 172, 'box', 0.8);
+      const cardNode = add('card', '', 64 + column * (cardWidth + gap), cardY, cardWidth, 172, 'box', 0.8);
+      add('doc.section', card.title, cardNode.bounds.x + 18, cardY + 18, cardWidth - 36, 30, 'text', 0.78, cardNode.id);
       if (card.text) {
-        add('doc.paragraph', card.text, cardNode.bounds.x + 18, cardY + 72, cardWidth - 36, 68, 'text', 0.7, cardNode.id);
+        add('doc.paragraph', card.text, cardNode.bounds.x + 18, cardY + 58, cardWidth - 36, 76, 'text', 0.7, cardNode.id);
       }
     });
     y += Math.ceil(cards.length / 3) * 196;
@@ -285,6 +288,7 @@ function findAll(root: HtmlElement, predicate: (element: HtmlElement) => boolean
   const matches: HtmlElement[] = [];
   const visit = (node: HtmlNode): void => {
     if (node.type !== 'element') return;
+    if ('hidden' in node.attrs || node.attrs['aria-hidden']?.toLowerCase() === 'true') return;
     if (predicate(node)) matches.push(node);
     for (const child of node.children) visit(child);
   };
@@ -341,7 +345,9 @@ function firstLede(root: HtmlElement): string {
 function extractCards(root: HtmlElement): Array<{ title: string; text: string }> {
   const cards = findAll(root, (element) => {
     if (element.tag === 'article' || element.tag === 'details') return true;
-    return /\b(card|tile|panel)\b/.test(element.attrs.class?.toLowerCase() ?? '');
+    const className = element.attrs.class?.toLowerCase() ?? '';
+    if (/\b(cards|card-container|card-list|card-grid|card-wrapper)\b/.test(className)) return false;
+    return /\b(card|tile|panel)\b/.test(className);
   });
   const output: Array<{ title: string; text: string }> = [];
   const seen = new Set<string>();

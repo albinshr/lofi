@@ -49,8 +49,8 @@ user prompts agent with the wireframe skill
 
 ### Basic flow
 
-1. User prompts the agent with the wireframe skill and describes the project.
-2. Agent creates or opens a wireframe artifact and generates a simple first version.
+1. User prompts the agent with the wireframe skill and describes the project or sends a website URL to use as a starting point.
+2. Agent creates or opens a wireframe artifact and generates a simple first version. Website starts are semantic, editable low-fidelity structure rather than screenshots or pixel-perfect copies.
 3. User views the wireframe, moves or edits objects, changes text, and draws extra intent.
 4. User gives feedback to the agent in the normal conversation.
 5. Agent updates the artifact through the preview boundary and commits the applied result as a new version.

@@ -43,6 +43,8 @@ import { textFontSize, textLayout } from './text';
 import { applyPatch, type RefinementPreview, type ScenePatch } from './agent';
 import { buildFeedbackRefinement } from './feedback';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from './project';
+import { fetchWebsiteHtml, generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
+import { normalizeImportedScene } from './sceneimport';
 import { createAgentPacket, toCompactArtifact, type ProjectionMode, type ProjectionOptions } from './serialization';
 import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary, WireframeHostViewport } from './host';
 import {
@@ -1006,11 +1008,54 @@ export default function App() {
     applyCamera(fitCameraToArtifact(result.artifact, viewportSizeRef.current));
   }
 
-  function generateInitialArtifact(prompt: string): WireframeHostResult {
+  function generateInitialArtifact(prompt: string): WireframeHostResult | Promise<WireframeHostResult> {
     const trimmed = prompt.trim();
     if (!trimmed) return agentResult(false, 'A project prompt is required before generation.');
+    const websiteUrl = standaloneWebsiteUrl(trimmed);
+    if (websiteUrl) return importWebsiteArtifact(websiteUrl);
+    return commitGeneratedArtifact(generateProjectArtifact(trimmed), 'Agent-generated artifact');
+  }
+
+  async function importWebsiteArtifact(url: string, suppliedHtml?: string): Promise<WireframeHostResult> {
+    let normalizedUrl: string;
+    try {
+      normalizedUrl = normalizeWebsiteUrl(url, window.location.href);
+    } catch (error) {
+      return agentResult(false, error instanceof Error ? error.message : 'The website URL is invalid.');
+    }
+
+    let html = suppliedHtml;
+    let finalUrl = normalizedUrl;
+    if (!html) {
+      try {
+        const fetched = await fetchWebsiteHtml(normalizedUrl);
+        html = fetched.html;
+        finalUrl = fetched.finalUrl;
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : 'unknown browser fetch error';
+        return agentResult(false, `Could not read ${normalizedUrl} from the browser: ${detail}. If the site blocks cross-origin reads, the host agent can fetch the HTML outside the browser and call importWebsite(url, html).`);
+      }
+    }
+
+    try {
+      const generated = generateWebsiteWireframeArtifact(html, finalUrl);
+      return commitGeneratedArtifact(generated, 'Agent-generated website wireframe');
+    } catch (error) {
+      return agentResult(false, error instanceof Error ? error.message : 'Could not convert the website HTML into a wireframe.');
+    }
+  }
+
+  function importSceneArtifact(scene: Parameters<typeof normalizeImportedScene>[0]): WireframeHostResult {
+    try {
+      const generated = normalizeImportedScene(scene);
+      return commitGeneratedArtifact(generated, `Agent-imported scene: ${generated.title}`);
+    } catch (error) {
+      return agentResult(false, error instanceof Error ? error.message : 'Could not import the scene.');
+    }
+  }
+
+  function commitGeneratedArtifact(generated: Artifact, note: string): WireframeHostResult {
     if (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0) {
-      const generated = generateProjectArtifact(trimmed);
       const replacementPreview = buildGeneratedReplacementPreview(artifactRef.current, generated);
       setCompareMode(false);
       setCompareSide('current');
@@ -1018,7 +1063,6 @@ export default function App() {
       return agentResult(true, 'Replacement preview ready. Apply it only if the current artifact should be replaced.');
     }
 
-    const generated = generateProjectArtifact(trimmed);
     let history = versionHistoryRef.current;
     let versionId = 'v1';
     if (history) {
@@ -1027,13 +1071,13 @@ export default function App() {
       const appended = appendVersion(checkpointed, generated, {
         origin: 'generated',
         baseVersionId: checkpointed.activeVersionId,
-        note: 'Agent-generated artifact'
+        note
       });
       history = appended.history;
       versionId = appended.version.id;
     } else {
       generated.rev = 0;
-      history = createVersionHistory(generated, 'generated', 'Agent-generated first artifact');
+      history = createVersionHistory(generated, 'generated', note);
     }
     undoStack.current = [];
     redoStack.current = [];
@@ -1041,7 +1085,8 @@ export default function App() {
     updateVersionHistory(history);
     setActiveArtifact(cloneArtifact(generated));
     applyCamera(fitCameraToArtifact(generated, viewportSizeRef.current));
-    return agentResult(true, `Generated ${generated.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe'} as ${versionId}.`);
+    const artifactLabel = generated.metadata.sourceUrl ? 'website wireframe' : generated.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe';
+    return agentResult(true, `Generated ${artifactLabel} as ${versionId}.`);
   }
 
   function currentViewportState(): WireframeHostViewport {
@@ -1287,16 +1332,18 @@ export default function App() {
     return hostActionsRef.current;
   }
 
-  function hostAction<T extends WireframeHostResult>(action: () => T): Promise<T> {
+  function hostAction<T extends WireframeHostResult>(action: () => T | Promise<T>): Promise<T> {
     return new Promise((resolve, reject) => {
-      let result: T;
+      let result: T | Promise<T>;
       try {
         result = action();
       } catch (error) {
         reject(error);
         return;
       }
-      setTimeout(() => resolve(result), 0);
+      Promise.resolve(result).then((value) => {
+        setTimeout(() => resolve(value), 0);
+      }, reject);
     });
   }
 
@@ -1308,6 +1355,8 @@ export default function App() {
       viewport: currentViewportState,
       packet: (intent, projection, options) => currentAgentPacket(intent, projection, options),
       generate: (prompt) => hostAction(() => generateInitialArtifact(prompt)),
+      importWebsite: (url, html) => hostAction(() => importWebsiteArtifact(url, html)),
+      importScene: (scene) => hostAction(() => importSceneArtifact(scene)),
       refine: (feedbackText) => hostAction(() => requestRefinement(feedbackText)),
       stagePatch: (patch, explanation) => hostAction(() => stagePatch(patch, explanation)),
       applyPreview: () => hostAction(applyActivePreview),
@@ -1329,6 +1378,8 @@ export default function App() {
       viewport: () => requireHostActions().viewport(),
       packet: (intent, projection, options) => requireHostActions().packet(intent, projection, options),
       generate: (prompt) => requireHostActions().generate(prompt),
+      importWebsite: (url, html) => requireHostActions().importWebsite(url, html),
+      importScene: (scene) => requireHostActions().importScene(scene),
       refine: (feedbackText) => requireHostActions().refine(feedbackText),
       stagePatch: (patch, explanation) => requireHostActions().stagePatch(patch, explanation),
       applyPreview: () => requireHostActions().applyPreview(),

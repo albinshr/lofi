@@ -46,6 +46,7 @@ Start with the row matching the task. Do not read every design file by default.
 - Keep privileged or security-sensitive behavior opt-in and document exact permission requirements.
 - Treat automated verification, release artifacts, issue templates, and maintainer docs as part of the product, not optional cleanup.
 
+
 ## Project creation loop
 
 When a user asks to create a project with Wireframe:
@@ -59,6 +60,36 @@ When a user asks to create a project with Wireframe:
 7. Build the application from the approved semantic scene, preserving user edits, labels, naming, and intent.
 
 For AI research or model-development projects, prefer a simple AI R&D system diagram over a UI wireframe unless the user is clearly designing an interface. Use a small set of semantic blocks for the research objective, data, experiment or training run, model, evaluation, feedback, and infrastructure. Keep the diagram editable like simple logic pieces; do not turn it into executable visual logic or infrastructure orchestration in the MVP.
+
+### Fast creation inputs
+
+Create time should stay under a few seconds. Use the input-specific fast path; never re-read the scene after a successful import — the bridge result already confirms the outcome.
+
+**Website URL input.** Fetch the HTML outside the browser (`curl`, `webfetch`, or the harness's fetch tool — typically a few hundred milliseconds) and pass it in one call:
+
+```js
+await window.wireframeHost.importWebsite('https://example.com', html);
+```
+
+Browser-side fetch usually fails on cross-origin reads, so host-side fetching is the fast default. `generate(prompt)` also auto-detects a standalone URL, but prefer the explicit host-side fetch. Import runs in milliseconds; the total budget is dominated by the fetch.
+
+**Image input (screenshot, photo of a sketch, mockup).** The agent is the vision layer — the canvas never interprets pixels. Read the image directly, author the compact scene in one pass, and import it in one call:
+
+```js
+await window.wireframeHost.importScene({
+  title: 'Habit tracker home',
+  template: 'mobile',
+  nodes: [
+    { id: 'screen', primitive: 'group', role: 'screen.mobile', label: 'Home', x: 0, y: 0, width: 390, height: 844 },
+    { id: 'cta', role: 'button', label: 'Add habit', x: 24, y: 760, width: 160, height: 44, parentId: 'screen' }
+  ],
+  edges: [{ fromId: 'search', toId: 'card1' }]
+});
+```
+
+Compact rules: only `x`, `y`, `width`, `height` are required per node (or a `bounds` object); `primitive` defaults to `box`, ids are assigned when missing, and edge endpoints are derived from referenced nodes. Reconstruct faithfully — visible template regions are not added automatically, so include a `screen.mobile`/`screen.desktop` group node when the source shows a device frame.
+
+On an empty board both imports commit immediately as v1. With content present they stage a replacement preview instead — never overwrite silently.
 
 ## GitHub workflow
 

@@ -19,6 +19,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Screen duplication for fast iteration.
 - Semantic roles and editable labels.
 - Design-doc text blocks and notes.
+- Website HTML import into an editable low-fidelity desktop wireframe through the host agent bridge.
 - Agent send packet.
 - HTML/CSS/SVG inspectable rendering.
 - CSS-variable token output.
@@ -43,6 +44,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Full style inspector.
 - Brand colors or high-fidelity styling.
 - Real image assets.
+- Pixel-perfect website cloning, JavaScript execution during website import, or bypassing authentication and paywalls.
 - Collaboration between multiple people.
 - Hand-drawn rendering filters.
 - Automatic background sending to agents.
@@ -77,3 +79,4 @@ The design is working when:
 23. MCP-capable hosts can pull scene projections and stage scene patches directly.
 24. Staged patches mutate the working scene only after user confirmation.
 25. The UI exposes no tool or panel that does not serve the draw-send-refine loop.
+26. A user can send a website URL to the host agent; the agent imports the page HTML and Wireframe shows an editable semantic wireframe with navigation, hero, inputs, actions, cards or sections, media placeholders, and footer content when present.

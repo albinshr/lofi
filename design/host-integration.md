@@ -45,7 +45,9 @@ Read methods:
 
 Mutation and review methods return promises. Await them before reading dependent state:
 
-- `generate(prompt)` creates the first artifact on an empty board. If content already exists, it stages a replacement preview instead of overwriting the working copy.
+- `generate(prompt)` creates the first artifact on an empty board. If content already exists, it stages a replacement preview instead of overwriting the working copy. A standalone URL prompt imports the website instead.
+- `importScene(scene)` imports a tolerant compact scene (for image or sketch reconstruction): nodes need only `x`, `y`, `width`, `height`; ids, primitives, edge endpoints, and style defaults are filled in. The agent is the vision layer; the canvas never interprets pixels.
+- `importWebsite(url, html?)` converts website HTML into a semantic desktop wireframe. Without `html`, Wireframe attempts a direct browser fetch; cross-origin read failures are expected for many sites. When that happens, the host agent fetches the URL through its own approved web capability and retries with `(url, html)`.
 - `refine(feedback)` builds a deterministic interpretation preview from conversation feedback.
 - `stagePatch(patch, explanation)` stages an agent-authored scene patch with recognized input, inferred action, affected targets, uncertainty, and confidence.
 - `applyPreview()` commits the active preview only after the user confirms in the host conversation or clicks Apply in the canvas.
@@ -59,5 +61,7 @@ Bridge rules:
 - Staging must never mutate the working scene. Only preview application mutates it.
 - Agents pass the current `baseRev` when staging patches. Stale patches are rejected before preview.
 - Agents use `summary()` for orientation, `packet(intent, 'viewport')` for the visible work area, and `scene()` or a full packet only when exact offscreen geometry is necessary.
+- Website import produces editable semantic blocks from HTML structure. It does not execute page JavaScript, capture screenshots, bypass authentication or paywalls, copy brand styling, or promise pixel-perfect layout fidelity.
+- Remote website fetching is host-mediated. Wireframe must not require a permissive proxy or broad network permission just to render an import.
 - The host must treat `applyPreview()` as a user-confirmed operation. Untrusted or autonomous sessions must not stage and apply their own patches in one hidden step.
 - The bridge is a companion-window transport, not a replacement for MCP. MCP remains the preferred transport when the host supports it.

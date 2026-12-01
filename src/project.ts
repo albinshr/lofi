@@ -54,14 +54,15 @@ export function generateProjectArtifact(prompt: string): Artifact {
 export function buildGeneratedReplacementPreview(base: Artifact, generated: Artifact): RefinementPreview {
   const replacement = rebaseGeneratedArtifactIds(base, generated);
   const prompt = typeof generated.metadata.prompt === 'string' ? generated.metadata.prompt : generated.title;
-  const kindLabel = replacement.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe';
+  const website = typeof generated.metadata.sourceUrl === 'string';
+  const kindLabel = website ? 'website wireframe' : replacement.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe';
   const affectedTargets = [...base.nodes.map((node) => node.id), ...base.edges.map((edge) => edge.id)].sort();
   return {
     id: `replace-preview-${base.rev}`,
     baseRev: base.rev,
     recognizedInput: [
       `existing artifact: ${base.nodes.length} nodes and ${base.edges.length} edges`,
-      `new project prompt: “${prompt}”`
+      website ? `website URL: “${prompt}”` : `new project prompt: “${prompt}”`
     ],
     inferredActions: [`replace the working copy with a generated ${kindLabel}`],
     affectedTargets,
@@ -69,7 +70,7 @@ export function buildGeneratedReplacementPreview(base: Artifact, generated: Arti
     changeList: [`replaced “${base.title}” with “${replacement.title}”`],
     patch: { baseRev: base.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] },
     confidence: 0.86,
-    note: `replace with generated wireframe: ${prompt}`
+    note: website ? `replace with website wireframe: ${prompt}` : `replace with generated wireframe: ${prompt}`
   };
 }
 
