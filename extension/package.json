@@ -1,0 +1,24 @@
+{
+  "name": "wireframe-canvas",
+  "displayName": "Wireframe Canvas",
+  "description": "Open the Wireframe semantic sketchpad in an editor panel beside your agent chat.",
+  "version": "0.1.0",
+  "publisher": "wireframe",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "main": "extension.js",
+  "activationEvents": [
+    "onCommand:wireframe.openCanvas"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "wireframe.openCanvas",
+        "title": "Open Canvas",
+        "category": "Wireframe"
+      }
+    ]
+  }
+}

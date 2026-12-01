@@ -82,6 +82,23 @@ A compact AI R&D feedback-loop example lives at [`examples/ai-rd-feedback-loop.j
 On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **Enter** to apply an active preview. Use the toolbar zoom controls or **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
 
 
+## Open in your IDE
+
+Wireframe ships as a small VS Code-compatible extension that opens the canvas in an editor panel beside your agent chat. It works in VS Code forks such as Devin, Windsurf, and Cursor.
+
+```bash
+npm run extension   # builds the standalone bundle and packages extension/wireframe-canvas.vsix
+```
+
+Install once with your IDE's CLI, for example:
+
+```bash
+/Applications/Devin.app/Contents/Resources/app/bin/devin-desktop --install-extension extension/wireframe-canvas.vsix
+# or: code --install-extension extension/wireframe-canvas.vsix
+```
+
+Then reload the window once (**Developer: Reload Window**) and run **Wireframe: Open Canvas** from the command palette. The panel keeps its state while hidden, and scenes persist in the panel's local storage. Re-run `npm run extension` and reinstall to pick up canvas changes.
+
 ## Host agent bridge
 
 Wireframe does not embed its own agent conversation. The host agent owns prompts and feedback; the canvas owns drawing, preview, and confirmation. When the host can evaluate JavaScript in the browser surface, it uses `window.wireframeHost`:

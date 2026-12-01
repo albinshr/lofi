@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "preview": "npm run build && node scripts/serve-dist.mjs"
+    "preview": "npm run build && node scripts/serve-dist.mjs",
+    "extension": "npm run build && node scripts/build-extension.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

@@ -28,6 +28,10 @@ Wireframe renders inside a host-provided tab, panel, webview, or companion windo
 - Without MCP, use the smallest portable send packet the host can transport.
 - Use the best available host mechanism for sending context to the active agent.
 
+### IDE webview extension
+
+For VS Code-compatible hosts (Devin, Windsurf, Cursor), `extension/` builds a minimal extension that opens Wireframe in a webview panel beside the agent conversation. The extension injects the self-contained `dist/wireframe-standalone.html` build, so the canvas needs no dev server inside the IDE. `npm run extension` rebuilds the bundle and packages `extension/wireframe-canvas.vsix`; install it once with the IDE's `--install-extension` CLI and open it with the **Wireframe: Open Canvas** command. The panel reuses one instance, keeps state while hidden, and persists scenes in the webview origin's local storage. This is the tier-1 host surface; the companion browser bridge below remains the fallback for hosts without extension points.
+
 ### Companion browser bridge
 
 When the host can evaluate JavaScript inside the Wireframe browser surface but does not have MCP scene sync, Wireframe exposes `window.wireframeHost` as `wireframe-host-api/v1`. The host agent conversation uses this bridge; Wireframe does not embed a parallel prompt or feedback panel.
