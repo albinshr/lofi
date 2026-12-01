@@ -1208,9 +1208,6 @@ export default function App() {
           <ScreenIcon kind="desktop" />
         </button>
         <span className="toolbar-divider" />
-        <button type="button" className="icon-button" aria-label="Zoom out" title="Zoom out (Cmd/Ctrl+-)" onClick={() => zoomBy(1 / 1.2)}>−</button>
-        <span className="zoom-readout" aria-label="Current zoom">{Math.round(camera.zoom * 100)}%</span>
-        <button type="button" className="icon-button" aria-label="Zoom in" title="Zoom in (Cmd/Ctrl+=)" onClick={() => zoomBy(1.2)}>+</button>
         <button type="button" className="icon-button fit-button" aria-label="Fit content" title="Fit content (Cmd/Ctrl+0)" onClick={fitContent}>Fit</button>
       </header>
 

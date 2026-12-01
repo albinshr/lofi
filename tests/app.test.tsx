@@ -40,8 +40,9 @@ describe('minimal app shell', () => {
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">E<');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">T<');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">A<');
-    expect(markup).toContain('Zoom out');
-    expect(markup).toContain('Zoom in');
+    expect(markup).not.toContain('Zoom out');
+    expect(markup).not.toContain('Zoom in');
+    expect(markup).not.toContain('zoom-readout');
     expect(markup).toContain('Fit content');
   });
 });

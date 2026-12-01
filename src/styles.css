@@ -300,13 +300,6 @@ button.active {
   font-size: 11px;
 }
 
-.zoom-readout {
-  min-width: 38px;
-  color: var(--wf-color-ink-muted);
-  font-size: 11px;
-  text-align: center;
-}
-
 .fit-button {
   width: auto;
   padding: 0 8px;
