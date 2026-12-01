@@ -364,11 +364,11 @@ function ScreenCloseControl({
   onClose?: (id: string) => void;
 }) {
   const hitRadius = 12 / zoom;
-  const ringRadius = 7 / zoom;
-  const focusRadius = 9 / zoom;
-  const arm = 3 / zoom;
+  const backdropRadius = 7.5 / zoom;
+  const focusRadius = 9.5 / zoom;
+  const arm = 3.2 / zoom;
   const labelWidth = (node.label ?? '').length * 14 * 0.62;
-  const cx = node.bounds.x + labelWidth + 6 / zoom + ringRadius;
+  const cx = node.bounds.x + labelWidth + 6 / zoom + backdropRadius;
   const cy = node.bounds.y - 17;
 
   function activate(event: React.MouseEvent<SVGElement> | React.KeyboardEvent<SVGElement>): void {
@@ -397,14 +397,14 @@ function ScreenCloseControl({
       }}
     >
       <circle cx={cx} cy={cy} r={hitRadius} fill="var(--wf-color-paper)" opacity="0" pointerEvents="all" />
-      <circle className="screen-close-ring" cx={cx} cy={cy} r={ringRadius} fill="var(--wf-color-paper)" stroke="var(--wf-color-ink-muted)" strokeWidth={1 / zoom} opacity="0.86" pointerEvents="none" />
-      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--wf-color-accent)" strokeWidth={2 / zoom} opacity="0" pointerEvents="none" />
+      <circle className="screen-close-backdrop" cx={cx} cy={cy} r={backdropRadius} fill="var(--wf-color-paper)" stroke="var(--wf-color-accent)" strokeWidth={1 / zoom} opacity="0" pointerEvents="none" />
+      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--wf-color-accent)" strokeWidth={1.5 / zoom} opacity="0" pointerEvents="none" />
       <path
         className="screen-close-mark"
         d={`M ${cx - arm} ${cy - arm} L ${cx + arm} ${cy + arm} M ${cx + arm} ${cy - arm} L ${cx - arm} ${cy + arm}`}
         fill="none"
         stroke="var(--wf-color-ink-muted)"
-        strokeWidth={1.5 / zoom}
+        strokeWidth={1.4 / zoom}
         strokeLinecap="round"
         pointerEvents="none"
       />
