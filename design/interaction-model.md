@@ -70,10 +70,9 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 
 - Two-finger scroll or mouse wheel pans.
 - `Space+drag` also pans.
-- Pinch or `Cmd/Ctrl+scroll` zooms multiplicatively around the pointer position; wheel input uses exponential scaling normalized across pixel, line, and page delta modes.
+- Pinch or `Cmd/Ctrl+scroll` zooms around the pointer position.
 - `Cmd/Ctrl+=` / `Cmd/Ctrl+-` zoom around the viewport center. There are no toolbar zoom buttons; wheel and trackpad zoom cover pointer-centric zooming.
-- Zoom out stops at 1% so large boards remain navigable without reaching unusable or numerically unstable scales.
-- The toolbar **Fit** control or `Cmd/Ctrl+0` fits existing content to the viewport, subject to the same 1% minimum zoom.
+- The toolbar **Fit** control or `Cmd/Ctrl+0` fits existing content to the viewport.
 - The default drawing surface is infinite. The SVG renders the current viewport window into unbounded world coordinates.
 - The background grid is a tiled SVG pattern in screen space. Modulo camera phase and power-of-two spacing keep it continuous while panning and zooming without finite line geometry.
 
