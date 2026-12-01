@@ -35,6 +35,11 @@ describe('minimal app shell', () => {
     expect(markup).not.toContain('agent-panel');
     expect(markup).toContain('Ask your agent for a wireframe');
     expect(markup).toContain('host agent conversation');
+    expect(markup).toContain('class="shortcut-badge" aria-hidden="true">V<');
+    expect(markup).toContain('class="shortcut-badge" aria-hidden="true">D<');
+    expect(markup).toContain('class="shortcut-badge" aria-hidden="true">E<');
+    expect(markup).toContain('class="shortcut-badge" aria-hidden="true">T<');
+    expect(markup).toContain('class="shortcut-badge" aria-hidden="true">A<');
     expect(markup).toContain('Zoom out');
     expect(markup).toContain('Zoom in');
     expect(markup).toContain('Fit content');

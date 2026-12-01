@@ -1184,6 +1184,7 @@ export default function App() {
               title={`${entry.label} (${entry.shortcut})`}
             >
               <ToolIcon tool={entry.id} />
+              <kbd className="shortcut-badge" aria-hidden="true">{entry.shortcut}</kbd>
             </button>
           ))}
         </div>
@@ -1197,6 +1198,7 @@ export default function App() {
           onClick={toggleAutosnap}
         >
           <SnapIcon />
+          <kbd className="shortcut-badge" aria-hidden="true">A</kbd>
         </button>
         <span className="toolbar-divider" />
         <button type="button" className="icon-button" aria-label="Add mobile screen" title="Add mobile screen" onClick={() => insertScreen('mobile')}>

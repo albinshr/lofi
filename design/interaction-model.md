@@ -78,6 +78,8 @@ The default board is unbounded. There is no fixed artboard edge. Mobile and desk
 
 ### Shortcuts
 
+Tool and autosnap buttons carry a tiny corner letter showing their key, so shortcuts are discoverable without opening documentation.
+
 | Action | Shortcut |
 |---|---|
 | Select | `V` |

@@ -91,11 +91,26 @@ button.active {
 
 .tool-button,
 .icon-button {
+  position: relative;
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
   padding: 0;
+}
+
+.shortcut-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 8px;
+  line-height: 1;
+  color: var(--wf-color-ink-muted);
+  pointer-events: none;
 }
 
 .tool-button svg,
