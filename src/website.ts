@@ -67,6 +67,7 @@ export async function fetchWebsiteHtml(url: string): Promise<{ html: string; fin
 }
 
 export function extractWebsite(html: string, url: string): WebsiteExtraction {
+  if (!html.trim()) throw new Error('Website HTML is empty.');
   if (html.length > MAX_HTML_LENGTH) throw new Error('Website HTML is too large to import safely.');
   const normalizedUrl = normalizeWebsiteUrl(url);
   const root = parseHtml(html);

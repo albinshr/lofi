@@ -1026,7 +1026,7 @@ export default function App() {
 
     let html = suppliedHtml;
     let finalUrl = normalizedUrl;
-    if (!html) {
+    if (html === undefined) {
       try {
         const fetched = await fetchWebsiteHtml(normalizedUrl);
         html = fetched.html;

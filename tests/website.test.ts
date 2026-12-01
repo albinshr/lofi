@@ -24,6 +24,10 @@ describe('website URL detection', () => {
 });
 
 describe('website extraction', () => {
+  it('rejects empty HTML instead of inventing a page', () => {
+    expect(() => extractWebsite('   ', 'https://empty.example.com')).toThrow('Website HTML is empty');
+  });
+
   it('extracts semantic page structure from HTML', () => {
     const site = extractWebsite(customerServiceHtml, 'https://help.example.com');
 

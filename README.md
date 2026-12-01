@@ -120,7 +120,8 @@ host.viewport();                   // camera plus visible world-space rectangle
 host.packet('interpret', 'viewport'); // visible work area only; offscreen counts stay as counts
 host.packet('interpret', 'summary');  // orientation detail scoped to the visible area
 await host.generate('customer service dashboard');
-await host.importWebsite('https://example.com', html);   // fetch html host-side; browser fetch hits CORS
+await host.generate('https://example.com');      // convenience when the browser may read the site
+await host.importWebsite('https://example.com', html);   // preferred: the host fetched html itself
 await host.importScene({                                  // image/sketch input: agent authors the scene
   title: 'Habit tracker home',
   template: 'mobile',
@@ -128,8 +129,6 @@ await host.importScene({                                  // image/sketch input:
     { id: 'cta', role: 'button', label: 'Add habit', x: 24, y: 760, width: 160, height: 44 }
   ]
 });
-await host.generate('https://example.com');      // URL-only website import when the browser may read it
-await host.importWebsite('https://example.com', html); // preferred after the host fetches the page itself
 await host.refine('close the feedback loop');
 await host.stagePatch({
   baseRev: 3,
