@@ -66,7 +66,7 @@ Intent notes let the user point at exactly what an agent should interpret. They 
 - `Cmd/Ctrl+Enter` saves the note as open. `Escape` cancels the composer.
 - Open notes can be edited or deleted before they are sent.
 - Notes render as small numbered pins in canvas chrome. They are not artifact nodes and do not affect layout, selection hit-testing, or exports of the visual design itself.
-- The user may queue multiple open notes and send them as one batch. Sending locks the included notes until the resulting preview is applied or canceled.
+- The user may queue multiple open notes and send them as one batch. Sending queues and locks the included notes against accidental edits while pending. The user can explicitly reopen or dismiss pending notes; applying a related preview marks them applied, while canceling it reopens them.
 - The preview groups recognized input, inferred action, affected targets, and uncertainty by note when the agent supplies note provenance.
 - Applying the preview marks included notes applied and links them to the resulting revision/version. Canceling returns them to open.
 - The first implementation scope requires a selected object or edge. Untargeted canvas-region notes may be added later when target inference is reliable.

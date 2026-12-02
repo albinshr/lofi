@@ -11,14 +11,20 @@ remains registered as an alias for existing keybindings and host integrations.
 
 ## Agent (MCP) connectivity
 
-The panel is static-only: it loads the standalone `lofi.html` bundle in a
-webview and has no MCP connection to your host agent. Drawing, editing, and
-version history work fully offline, but agent-driven generation, import, and
-previewed mutations are not available inside the panel.
+The panel loads the standalone `lofi.html` bundle in a webview. Drawing,
+editing, and version history work offline without any agent connection.
 
-For MCP control, use the browser canvas served by `npm run agent-space` in the
-LoFi repo, which exposes the scene to MCP-capable hosts through
-`scripts/lofi-mcp-core.mjs`.
+For live MCP control, start `npm run agent-space` in the LoFi repo before or
+after opening the panel. When a valid user-private
+`~/.config/lofi/canvas-bridge.json` session exists, the extension injects only
+its per-process canvas WebSocket URL and canvas access key into the webview.
+The canvas and agent-space server then mutually authenticate before any invoke
+traffic is accepted. The extension never reads or injects `agent-space.json`,
+the generated MCP config, or the stable MCP token.
+
+If no valid session exists, the same panel opens as a static local-only canvas.
+Discovery is reread each time **LoFi: Open Canvas** runs; if the panel opened
+before the agent space started, run the command again after starting the server.
 
 ## Building
 

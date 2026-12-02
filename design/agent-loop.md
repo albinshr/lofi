@@ -158,7 +158,7 @@ Project creation starts when the user prompts the agent with the LoFi skill. The
 
 Every applied agent update creates an immutable version snapshot. Version navigation must let the user move backward and forward through snapshots without losing the working artifact. Feedback applies to the currently viewed or explicitly selected version. If the user gives feedback while viewing an older version, the agent must treat that version as the base and say so before applying changes.
 
-The agent must not start application implementation only because a wireframe exists. Implementation starts after the user explicitly approves the wireframe in the canvas or asks the agent to build from it. Approval is canvas-only: neither MCP nor the public host API exposes an approve method. The implementation handoff uses the approved version as its source of truth.
+The agent must not start application implementation only because a wireframe exists. Implementation starts after the user explicitly approves the wireframe in the canvas. A chat build request before approval is not approval; ask the user to click **Approve** first. Approval is canvas-only: neither MCP nor the public host API exposes an approve method. The implementation handoff uses the approved version as its source of truth.
 
 Implementation handoff packet:
 

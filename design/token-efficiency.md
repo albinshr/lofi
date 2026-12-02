@@ -60,7 +60,7 @@ Rules:
 - Default object fields are omitted. When every object shares the same nondefault `source`, `status`, `confidence`, or `intent`, the optional `d|` record stores it once.
 - Node options include `stroke`, `fill`, `strokeWidth`, `cornerRadius`, `cornerSmoothing`, `snapped`, `snapTarget`, `sizeQuantum`, repeated `constraint`, and `points=x,y;x,y` when nondefault.
 - Edge options include `strokeWidth` when nondefault. Connected edges include `fromAnchor=x,y` and `toAnchor=x,y` when the user chose a specific normalized attachment point. Meaningful provenance such as `source=agent` is preserved; `rawStroke` and ID-allocation metadata stay out of the interchange format.
-- Intent-note `c|` records are optional. `targetIds` is a comma-separated list of percent-encoded IDs and may be empty; ordinary alphanumeric IDs remain unencoded, while `%`, commas, spaces, and other reserved characters use standard percent-encoding. `anchor` is `x,y` or empty. Resolution metadata uses optional keys such as `resolvedRev`, `version`, `outcome`, and `confidence`. Notes are coordination metadata, not visual objects, and do not affect the artifact `rev` embedded in the `a|` record.
+- Intent-note `c|` records are optional. An empty note `status` field means `open`; nonempty statuses must be one of the documented intent-note status values. `targetIds` is a comma-separated list of percent-encoded IDs and may be empty; ordinary alphanumeric IDs remain unencoded, while `%`, commas, spaces, and other reserved characters use standard percent-encoding. `anchor` is `x,y` or empty. Resolution metadata uses optional keys such as `resolvedRev`, `version`, `outcome`, and `confidence`. Notes are coordination metadata, not visual objects, and do not affect the artifact `rev` embedded in the `a|` record.
 - Escape `\` as `\\`, `|` as `\|`, newline as `\n`, and carriage return as `\r` inside fields.
 - Importers must reject duplicate object or note IDs, dangling parents, dangling edge endpoints, malformed endpoints, malformed note anchors, and invalid enum values.
 
@@ -133,7 +133,7 @@ Current resources use the connected artifact:
 - `lofi://artifact/current/viewport`
 - `lofi://artifact/current/selection`
 
-Planned intent-note support adds `lofi://artifact/current/intent-notes`. Planned token resources remain `lofi://artifact/{id}/tokens`. There is no `render.svg` resource: SVG is the most token-expensive scene representation, while `.wf` covers structure and editing and `render_snapshot` covers visual verification.
+Current intent-note resources are `lofi://artifact/current/intent-notes` and `lofi://artifact/current/pending-intent-notes`. Planned token resources remain `lofi://artifact/{id}/tokens`. There is no `render.svg` resource: SVG is the most token-expensive scene representation, while `.wf` covers structure and editing and `render_snapshot` covers visual verification.
 
 Core read tools:
 
@@ -146,7 +146,7 @@ Core read tools:
 - `get_viewport`
 - `get_packet`
 
-Planned intent-note read tools are `get_intent_notes` and `get_pending_intent_notes`; implement them with the intent-note MVP rather than exposing placeholder responses.
+Current intent-note read tools are `get_intent_notes` and `get_pending_intent_notes`.
 
 Core creation and review tools:
 

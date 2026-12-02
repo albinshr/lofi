@@ -78,7 +78,7 @@ The design is working when:
 15. Agent interpretation preview shows recognized input, inferred action, affected targets, and uncertainty before mutation.
 16. Agent changes are visible and reversible.
 17. The user can iterate repeatedly, navigate backward and forward through versions, approve the final artifact, and send that approved version for implementation.
-18. The agent does not start application implementation before explicit user approval or an explicit build request.
+18. The agent does not start application implementation before explicit canvas approval; a build request does not substitute for it.
 19. The visual output remains black, white, gray, and one functional accent by default.
 20. Rendered nodes and edges are inspectable HTML/CSS/SVG with stable data attributes.
 21. Scene objects reference semantic token names rather than raw color values.

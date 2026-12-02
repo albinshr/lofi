@@ -681,9 +681,9 @@ server.listen(port, host, () => {
   const mcpConfigPath = writeMcpConfigSnippet();
   const sessionPath = writeBridgeSessionFile();
   console.log(`LoFi canvas: ${canvasUrl}`);
-  console.log(`MCP endpoint: ${mcpUrl}`);
-  console.log(`Canvas events: ${canvasEventsUrl}`);
-  console.log(`Devin CLI: devin mcp add -s user lofi '${mcpUrl}'`);
+  console.log('MCP endpoint: ready (tokenized URL is in the user-private generated config, not printed here)');
+  console.log('Canvas events: ready (derive /events/<token> from the private configured /mcp/<token> URL)');
+  console.log('Devin CLI: devin mcp add -s user lofi -- node "/absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs"');
   console.log('Stdio adapter: node scripts/lofi-mcp-stdio.mjs (reads the generated user-private MCP config or LOFI_MCP_URL; tokenized argv URLs are rejected)');
   if (mcpConfigPath) console.log(`MCP config snippet: ${mcpConfigPath}`);
   if (sessionPath) console.log(`Canvas bridge session: ${sessionPath}`);

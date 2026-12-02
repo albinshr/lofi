@@ -59,7 +59,7 @@ When a user asks to create a project with LoFi:
 3. Let the user view the artifact, move or edit objects, draw extra intent, add targeted intent notes when available, and give feedback in the normal conversation.
 4. Apply feedback through the agent preview boundary and commit each applied update as a new version.
 5. Preserve backward and forward navigation through versions. Use the currently viewed or explicitly selected version as the base for new feedback.
-6. Repeat the feedback loop until the user explicitly approves the artifact or asks for implementation.
+6. Repeat the feedback loop until the user explicitly approves the artifact in the canvas. If the user asks for implementation first, ask them to complete canvas approval.
 7. Build the application from the approved semantic scene, preserving user edits, labels, naming, and intent.
 
 For AI research or model-development projects, prefer a simple AI R&D system diagram over a UI wireframe unless the user is clearly designing an interface. Use a small set of semantic blocks for the research objective, data, experiment or training run, model, evaluation, feedback, and infrastructure. Keep the diagram editable like simple logic pieces; do not turn it into executable visual logic or infrastructure orchestration in the MVP.

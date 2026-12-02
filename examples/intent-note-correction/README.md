@@ -60,6 +60,6 @@ In a real host integration, the agent reads the queued notes and target context 
 
 ## Current limitations
 
-- Sending a batch does **not** wake, push, or invoke an MCP-connected agent automatically. The UI exposes/copies a manual host prompt. When the authenticated bridge is connected, the agent space republishes `intentNotesQueued` on its loopback SSE stream, but hosts that cannot subscribe still need polling or that prompt.
+- Sending a batch does **not** invoke an MCP-connected agent automatically. The UI exposes/copies a manual host prompt. When the authenticated bridge is connected, the agent space republishes `intentNotesQueued` on its loopback SSE stream as a wake signal; hosts that cannot subscribe still need polling or that prompt.
 - `sourceNoteId` is patch/preview provenance. The final `.wf` format preserves the applied notes and their resolution provenance, but it does not currently annotate each edge line with the source note id.
 - Applied notes currently share the patch-level resolution summary when one preview resolves multiple notes. The per-note semantic rationale is visible in the preview explanation, not duplicated into each final note resolution.

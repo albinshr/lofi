@@ -53,6 +53,6 @@ All visible objects use the default grayscale `ink`/`paper` token semantics. No 
 
 ## Reusing the artifacts
 
-`approved-support-console.wf` is durable line-oriented scene text. It can be inspected directly or imported onto an empty board with `importWf`/`import_scene` for review. Because it represents the **approved** scene, its artifact record is `ready` at rev 2 and its refined flow edges carry `status=refined`.
+`approved-support-console.wf` is durable line-oriented scene text. It can be inspected directly or imported onto an empty board with `importWf`/`import_wf` for review. Because it represents the **approved** scene, its artifact record is `ready` at rev 2 and its refined flow edges carry `status=refined`.
 
 `implementation-handoff.md` is an example capture, not a live contract. Regenerate it by running the browser proof or by repeating the same host sequence and calling `implementationHandoff` before any post-approval edit.

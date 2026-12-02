@@ -685,6 +685,7 @@ it('republishes authenticated intent-note events over the token-scoped event str
       sseRequest.end();
     });
 
+    expect(child.startupOutput).not.toContain(isolatedToken);
     const canvas = await rawHttpRequest({ port: targetPort, path: keyedCanvasPath(child.startupOutput, targetPort) });
     const wsConfig = canvasWsConfigFromHtml(canvas.body);
     const socket = await openWebSocket(wsConfig.url);
