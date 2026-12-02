@@ -157,9 +157,11 @@ const canvasWsPath = '/canvas';
 const canvasAccessKey = randomBytes(24).toString('base64url');
 const mcpPath = `/mcp/${encodeURIComponent(token)}`;
 const invokePath = `/invoke/${encodeURIComponent(token)}`;
+const canvasEventsPath = `/events/${encodeURIComponent(token)}`;
 const canvasUrl = `http://${host}:${port}${canvasHttpPath}?k=${encodeURIComponent(canvasAccessKey)}`;
 const canvasWsUrl = `ws://${host}:${port}${canvasWsPath}`;
 const mcpUrl = `http://${host}:${port}${mcpPath}`;
+const canvasEventsUrl = `http://${host}:${port}${canvasEventsPath}`;
 const allowedHostHeaders = new Set([`${host}:${port}`, `localhost:${port}`]);
 const allowedBrowserOrigins = new Set([`http://${host}:${port}`, `http://localhost:${port}`]);
 const standalonePath = fileURLToPath(new URL('../dist/lofi.html', import.meta.url));
@@ -278,12 +280,28 @@ const REMOTE_METHODS = new Set([
 ]);
 
 let canvasSocket = null;
+const canvasEventSubscribers = new Set();
 const connectingCanvasSockets = new Set();
 const pending = new Map();
 const configuredMaxUnreadyCanvasSockets = Number(process.env.LOFI_MAX_UNREADY_CANVAS_SOCKETS || 16);
 const maxUnreadyCanvasSockets = Number.isInteger(configuredMaxUnreadyCanvasSockets) && configuredMaxUnreadyCanvasSockets > 0
   ? configuredMaxUnreadyCanvasSockets
   : 16;
+
+function publishCanvasEvent(event, payload) {
+  if (typeof event !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]{0,79}$/.test(event)) return;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+  const body = JSON.stringify({
+    format: 'lofi-canvas-event/v1',
+    event,
+    payload,
+    at: new Date().toISOString()
+  });
+  if (body.length > 64 * 1024) return;
+  for (const res of canvasEventSubscribers) {
+    res.write(`data: ${body}\n\n`);
+  }
+}
 
 function noCanvasError() {
   if (connectingCanvasSockets.size > 0) {
@@ -319,6 +337,10 @@ function handleCanvasMessage(data) {
   try {
     message = JSON.parse(String(data));
   } catch {
+    return;
+  }
+  if (message.type === 'event') {
+    publishCanvasEvent(message.event, message.payload);
     return;
   }
   if (message.type !== 'result' || typeof message.id !== 'string') return;
@@ -572,6 +594,27 @@ const server = createServer((req, res) => {
       return;
     }
 
+    if (url.pathname === canvasEventsPath) {
+      if (!isAllowedBrowserOrigin(req.headers.origin)) {
+        writeJson(res, 403, { error: `invalid Origin header; use http://${host}:${port} or http://localhost:${port}` });
+        return;
+      }
+      if (req.method !== 'GET') {
+        writeJson(res, 405, { error: 'method not allowed' });
+        return;
+      }
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-store',
+        connection: 'keep-alive',
+        'x-accel-buffering': 'no'
+      });
+      res.write(': lofi canvas event stream\n\n');
+      canvasEventSubscribers.add(res);
+      req.on('close', () => canvasEventSubscribers.delete(res));
+      return;
+    }
+
     if (url.pathname === invokePath) {
       // /invoke is the trusted-local stdio adapter control channel. It is protected
       // by the same loopback Host validation as every route plus the stable agent
@@ -620,6 +663,7 @@ server.on('upgrade', (req, socket, head) => {
 
 const heartbeat = setInterval(() => {
   if (canvasSocket?.readyState === 1) canvasSocket.ping();
+  for (const res of canvasEventSubscribers) res.write(': heartbeat\n\n');
 }, 30000);
 heartbeat.unref();
 
@@ -638,6 +682,7 @@ server.listen(port, host, () => {
   const sessionPath = writeBridgeSessionFile();
   console.log(`LoFi canvas: ${canvasUrl}`);
   console.log(`MCP endpoint: ${mcpUrl}`);
+  console.log(`Canvas events: ${canvasEventsUrl}`);
   console.log(`Devin CLI: devin mcp add -s user lofi '${mcpUrl}'`);
   console.log('Stdio adapter: node scripts/lofi-mcp-stdio.mjs (reads the generated user-private MCP config or LOFI_MCP_URL; tokenized argv URLs are rejected)');
   if (mcpConfigPath) console.log(`MCP config snippet: ${mcpConfigPath}`);
@@ -652,6 +697,8 @@ function shutdown() {
   server.close(() => process.exit(0));
   wss.close();
   if (canvasSocket) canvasSocket.close();
+  for (const res of canvasEventSubscribers) res.end();
+  canvasEventSubscribers.clear();
   setTimeout(() => process.exit(0), 500).unref();
 }
 

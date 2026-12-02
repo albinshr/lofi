@@ -1309,13 +1309,13 @@ export default function App() {
     const prompt = manualIntentNotePrompt(noteIds);
     setIntentHostPrompt(prompt);
     const transportDetail = bridgeEventSent
-      ? 'A bridge event was emitted, but the agent may still need to poll or receive the manual prompt.'
+      ? 'A bridge event was emitted to event-stream subscribers, but the agent may still need to poll or receive the manual prompt.'
       : 'No agent was triggered; use MCP polling or copy the manual host prompt.';
     setIntentBatchMessage(`Queued ${noteIds.length} intent ${noteIds.length === 1 ? 'note' : 'notes'}. ${transportDetail}`);
     void copyTextToClipboard(prompt).then((copied) => {
       setIntentBatchMessage(`Queued ${noteIds.length} intent ${noteIds.length === 1 ? 'note' : 'notes'}. ${copied ? 'Manual host prompt copied.' : 'Copy the manual host prompt below.'} ${transportDetail}`);
     });
-    return agentResult(true, `Queued intent notes ${noteIds.join(', ')} for host processing. The agent has not been triggered automatically.`);
+    return agentResult(true, `Queued intent notes ${noteIds.join(', ')} for host processing. The event stream was notified when connected; the agent has not been triggered automatically.`);
   }
 
   function copyIntentHostPrompt(): void {

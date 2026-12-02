@@ -93,7 +93,7 @@ Workflow:
 
 1. User selects an object or edge, writes an intent note, and optionally queues more notes.
 2. Sending locks the included notes and packages their ids, bodies, explicit `targetIds`, creation revisions, and the smallest useful target context.
-3. The host agent receives the batch through the best available transport. If the host supports notifications or subscriptions, LoFi emits a compact `intentNotesQueued` event. If push is unavailable, the notes remain discoverable through MCP polling or a copied host-conversation prompt. LoFi must not claim the agent was triggered when the transport cannot trigger it.
+3. The host agent receives the batch through the best available transport. LoFi emits a compact `intentNotesQueued` event to the loopback SSE stream when the authenticated canvas bridge is connected. Hosts that cannot subscribe still use MCP polling or the copied host-conversation prompt. LoFi must not claim the agent was triggered when the transport cannot trigger it.
 4. Agent treats `targetIds` as authoritative. It does not infer a different target unless a target id is missing.
 5. Agent interprets each note as a proposed mutation, parameter, question, or context. Ambiguous notes produce uncertainty or questions, not guessed mutations.
 6. Agent stages one patch against the current visual `baseRev`. Patch operations should carry optional `sourceNoteId` provenance when the implementation supports it.

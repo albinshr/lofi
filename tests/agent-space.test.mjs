@@ -650,6 +650,66 @@ it('requires mutual canvas key proof and rejects invocations for a displaced soc
   }
 }, 10000);
 
+it('republishes authenticated intent-note events over the token-scoped event stream', async () => {
+  const targetPort = 56000 + Math.floor(Math.random() * 3000);
+  const isolatedToken = 'event-stream-test-token';
+  const child = await startAgentSpace(targetPort, { LOFI_BRIDGE_TOKEN: isolatedToken });
+  const sockets = [];
+  let sseRequest;
+  try {
+    const denied = await rawHttpRequest({ port: targetPort, path: `/events/${isolatedToken}`, method: 'POST' });
+    expect(denied.status).toBe(405);
+
+    const eventReceived = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('canvas event stream did not publish intentNotesQueued')), 3000);
+      sseRequest = request({
+        hostname: '127.0.0.1',
+        port: targetPort,
+        path: `/events/${isolatedToken}`,
+        method: 'GET',
+        headers: { Host: `127.0.0.1:${targetPort}` }
+      }, (res) => {
+        expect(res.statusCode).toBe(200);
+        expect(res.headers['content-type']).toContain('text/event-stream');
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          text += chunk;
+          const dataLine = text.split('\n').find((line) => line.startsWith('data: '));
+          if (!dataLine) return;
+          clearTimeout(timer);
+          resolve(JSON.parse(dataLine.slice('data: '.length)));
+        });
+      });
+      sseRequest.on('error', reject);
+      sseRequest.end();
+    });
+
+    const canvas = await rawHttpRequest({ port: targetPort, path: keyedCanvasPath(child.startupOutput, targetPort) });
+    const wsConfig = canvasWsConfigFromHtml(canvas.body);
+    const socket = await openWebSocket(wsConfig.url);
+    sockets.push(socket);
+    await authenticateCanvasSocket(socket, wsConfig.key);
+    socket.send(JSON.stringify({
+      type: 'event',
+      event: 'intentNotesQueued',
+      payload: { count: 2, notes: [{ id: 'c1', targetIds: ['n1'] }] }
+    }));
+
+    const published = await eventReceived;
+    expect(published).toMatchObject({
+      format: 'lofi-canvas-event/v1',
+      event: 'intentNotesQueued',
+      payload: { count: 2, notes: [{ id: 'c1', targetIds: ['n1'] }] }
+    });
+    expect(typeof published.at).toBe('string');
+  } finally {
+    sseRequest?.destroy();
+    for (const socket of sockets) socket.close();
+    await stopAgentSpace(child);
+  }
+}, 10000);
+
 it('writes a private bridge session file without the MCP token and removes only its own session on shutdown', async () => {
   const home = mkdtempSync(join(tmpdir(), 'lofi-bridge-session-home-'));
   const configDir = join(home, '.config', 'lofi');
