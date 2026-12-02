@@ -25,6 +25,7 @@ interface SceneSvgProps {
   artifact: Artifact;
   camera?: CameraState;
   viewport?: ViewportSize;
+  interactionMode?: 'select' | 'shape' | 'arrow' | 'erase' | 'text' | 'pan';
   selectedIds: string[];
   focusedObjectId?: string | null;
   affectedIds?: string[];
@@ -47,6 +48,7 @@ export function SceneSvg({
   artifact,
   camera,
   viewport,
+  interactionMode = 'select',
   selectedIds,
   focusedObjectId = null,
   affectedIds = [],
@@ -91,7 +93,8 @@ export function SceneSvg({
       data-camera-zoom={renderCamera.zoom}
       data-visible-nodes={nodes.length}
       data-visible-edges={edges.length}
-      className="scene-svg"
+      className={`scene-svg scene-tool-${interactionMode}`}
+      data-interaction-mode={interactionMode}
       width="100%"
       height="100%"
       viewBox={`0 0 ${viewportSize.width} ${viewportSize.height}`}
@@ -122,7 +125,7 @@ export function SceneSvg({
             />
           ))}
           {edges.map((edge) => (
-            <EdgeShape key={edge.id} artifact={artifact} edge={edge} offsetX={offsetX} offsetY={offsetY} affected={affectedIds.includes(edge.id)} onPointerDown={onEdgePointerDown} />
+            <EdgeShape key={edge.id} artifact={artifact} edge={edge} zoom={renderCamera.zoom} offsetX={offsetX} offsetY={offsetY} affected={affectedIds.includes(edge.id)} onPointerDown={onEdgePointerDown} />
           ))}
           {onScreenClose ? nodes.filter(isScreenNode).map((node) => (
             <ScreenCloseControl key={`close-${node.id}`} node={shiftNode(node, offsetX, offsetY)} onClose={onScreenClose} />
@@ -1016,6 +1019,7 @@ function TextShape({ node }: { node: SceneNode }) {
 function EdgeShape({
   artifact,
   edge,
+  zoom,
   offsetX,
   offsetY,
   affected,
@@ -1023,6 +1027,7 @@ function EdgeShape({
 }: {
   artifact: Artifact;
   edge: SceneEdge;
+  zoom: number;
   offsetX: number;
   offsetY: number;
   affected: boolean;
@@ -1034,6 +1039,7 @@ function EdgeShape({
     to: { x: worldEndpoints.to.x - offsetX, y: worldEndpoints.to.y - offsetY }
   };
   const strokeWidth = edge.strokeWidth ?? 2;
+  const hitStrokeWidth = Math.max(strokeWidth + 8 / Math.max(0.001, zoom), 12 / Math.max(0.001, zoom));
   const dash = edge.source === 'agent' || edge.status === 'refined' ? '6 4' : undefined;
   return (
     <g
@@ -1062,12 +1068,14 @@ function EdgeShape({
         />
       ) : null}
       <line
+        data-edge-hit={edge.id}
+        data-hit-width={hitStrokeWidth}
         x1={endpoints.from.x}
         y1={endpoints.from.y}
         x2={endpoints.to.x}
         y2={endpoints.to.y}
         stroke="var(--lf-color-accent, var(--wf-color-accent))"
-        strokeWidth={strokeWidth + 6}
+        strokeWidth={hitStrokeWidth}
         opacity="0"
         strokeLinecap="round"
       />
@@ -1172,6 +1180,7 @@ function NodeSelection({
   const outlineGap = 3 / zoom;
   const outlineWidth = 2 / zoom;
   const handleSize = 8 / zoom;
+  const handleHitSize = 20 / zoom;
   const corners: Record<ResizeCorner, Point> = {
     nw: { x: node.bounds.x, y: node.bounds.y },
     ne: { x: node.bounds.x + node.bounds.width, y: node.bounds.y },
@@ -1198,24 +1207,35 @@ function NodeSelection({
         strokeWidth={outlineWidth}
       />
       {!fixedSize ? (Object.keys(corners) as ResizeCorner[]).map((corner) => (
-        <path
-          key={corner}
-          d={continuousSquirclePath(
-            {
-              x: corners[corner].x - handleSize / 2,
-              y: corners[corner].y - handleSize / 2,
-              width: handleSize,
-              height: handleSize
-            },
-            2.5 / zoom,
-            60
-          )}
-          fill="var(--lf-color-paper, var(--wf-color-paper))"
-          stroke="var(--lf-color-accent, var(--wf-color-accent))"
-          strokeWidth={outlineWidth}
-          pointerEvents="all"
-          onPointerDown={(event) => onResizeHandlePointerDown?.(event, node.id, corner)}
-        />
+        <g key={corner} data-resize-handle={`${node.id}:${corner}`}>
+          <rect
+            data-resize-hit={corner}
+            className={`resize-hit resize-hit-${corner}`}
+            x={corners[corner].x - (corner.includes('w') ? handleHitSize - handleSize / 2 : handleSize / 2)}
+            y={corners[corner].y - (corner.includes('n') ? handleHitSize - handleSize / 2 : handleSize / 2)}
+            width={handleHitSize}
+            height={handleHitSize}
+            fill="transparent"
+            pointerEvents="all"
+            onPointerDown={(event) => onResizeHandlePointerDown?.(event, node.id, corner)}
+          />
+          <path
+            d={continuousSquirclePath(
+              {
+                x: corners[corner].x - handleSize / 2,
+                y: corners[corner].y - handleSize / 2,
+                width: handleSize,
+                height: handleSize
+              },
+              2.5 / zoom,
+              60
+            )}
+            fill="var(--lf-color-paper, var(--wf-color-paper))"
+            stroke="var(--lf-color-accent, var(--wf-color-accent))"
+            strokeWidth={outlineWidth}
+            pointerEvents="none"
+          />
+        </g>
       )) : null}
     </g>
   );
@@ -1242,20 +1262,32 @@ function EdgeSelection({
     to: { x: worldEndpoints.to.x - offsetX, y: worldEndpoints.to.y - offsetY }
   };
   const outlineWidth = 2 / zoom;
+  const endpointHitRadius = 10 / zoom;
   return (
     <g>
       <line x1={endpoints.from.x} y1={endpoints.from.y} x2={endpoints.to.x} y2={endpoints.to.y} stroke="var(--lf-color-accent, var(--wf-color-accent))" strokeWidth={5 / zoom} opacity="0.2" pointerEvents="none" />
       {(['from', 'to'] as EdgeEnd[]).map((end) => (
-        <circle
-          key={end}
-          cx={endpoints[end].x}
-          cy={endpoints[end].y}
-          r={6 / zoom}
-          fill="var(--lf-color-paper, var(--wf-color-paper))"
-          stroke="var(--lf-color-accent, var(--wf-color-accent))"
-          strokeWidth={outlineWidth}
-          onPointerDown={(event) => onEndpointPointerDown?.(event, edge.id, end)}
-        />
+        <g key={end} data-endpoint-handle={`${edge.id}:${end}`}>
+          <circle
+            data-endpoint-hit={end}
+            className="endpoint-hit"
+            cx={endpoints[end].x}
+            cy={endpoints[end].y}
+            r={endpointHitRadius}
+            fill="transparent"
+            pointerEvents="all"
+            onPointerDown={(event) => onEndpointPointerDown?.(event, edge.id, end)}
+          />
+          <circle
+            cx={endpoints[end].x}
+            cy={endpoints[end].y}
+            r={6 / zoom}
+            fill="var(--lf-color-paper, var(--wf-color-paper))"
+            stroke="var(--lf-color-accent, var(--wf-color-accent))"
+            strokeWidth={outlineWidth}
+            pointerEvents="none"
+          />
+        </g>
       ))}
     </g>
   );

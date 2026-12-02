@@ -6,20 +6,36 @@
 
 LoFi is a simple design workspace for technical people who do not work as designers. Its first use is pre-implementation correction of internal tools built with coding agents. Users draw and edit low-fidelity interface structure, workflows, diagrams, and implementation ideas. Then they hand agents approved semantic artifacts to build from.
 
-## Try it
+## Try it now
 
-**Static canvas, no install:** open [https://albinshr.github.io/lofi/](https://albinshr.github.io/lofi/) after the first Pages deployment, or download [the portable `lofi.html` release artifact](https://github.com/albinshr/lofi/releases/latest/download/lofi.html) and open it directly in a browser. Both paths run the same self-contained canvas for drawing and editing.
+![LoFi canvas showing a semantic support-console wireframe with versions and approval controls](docs/lofi-support-console-screenshot.png)
 
-**Agent-controlled canvas:**
+### Choose the right canvas
+
+| Static canvas on GitHub Pages | Full agent-controlled local canvas |
+| --- | --- |
+| Runs entirely in the browser; no Node, clone, or install. | Runs from this repository with Node.js and a local loopback server. |
+| Draw and edit wireframes, use templates, navigate versions, and import/export `.wf` files. | Includes the static canvas plus MCP tools for generation, imports, refinement previews, version review, and implementation handoff. |
+| Does not provide the supported MCP control channel or live agent-space connection. | Requires `npm run agent-space`, the printed keyed URL, and MCP host configuration. |
+
+**Static canvas:** open [https://albinshr.github.io/lofi/](https://albinshr.github.io/lofi/). The GitHub Pages deployment is live.
+
+**Full agent-controlled local quickstart:** use Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, then run:
 
 ```bash
+git clone https://github.com/albinshr/lofi.git
+cd lofi
 npm ci
 npm run agent-space
 ```
 
-Open the printed keyed canvas URL (`/?k=...`), then configure your agent host to use the LoFi MCP server. Full agent control requires this local loopback server because the browser canvas is the scene authority; the Pages site is only the static canvas.
+Open the printed keyed canvas URL (`/?k=...`). For Devin CLI, connect the MCP adapter once with your absolute repository path:
 
-GitHub Pages is not enabled for this repository yet. Before the first deployment, enable it once under **Settings → Pages → Build and deployment → Source → GitHub Actions**, then push to `main` or run the **Deploy Pages** workflow manually. Until then the workflow skips deployment with a notice; after that, pushes to `main` publish the static canvas automatically.
+```bash
+devin mcp add -s user lofi -- node "/absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs"
+```
+
+Other MCP hosts can use the generated configuration described in the detailed workflow below. There is no published npm package or one-command server installer yet; that distribution path is future work, and cloning this repository is the supported full-canvas setup path.
 
 ## Who it is for
 

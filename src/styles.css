@@ -233,6 +233,55 @@ button.active {
   background: transparent;
 }
 
+.scene-tool-select {
+  cursor: default;
+}
+
+.scene-tool-shape,
+.scene-tool-arrow {
+  cursor: crosshair;
+}
+
+.scene-tool-text {
+  cursor: text;
+}
+
+.scene-tool-erase {
+  cursor: cell;
+}
+
+.scene-tool-pan {
+  cursor: grab;
+}
+
+.scene-tool-pan:active {
+  cursor: grabbing;
+}
+
+.scene-tool-select [data-node-id],
+.scene-tool-select [data-edge-id],
+.endpoint-hit {
+  cursor: move;
+}
+
+.scene-tool-text [data-node-id][data-primitive="text"] {
+  cursor: text;
+}
+
+.scene-tool-erase [data-node-id][data-role^="screen."] {
+  cursor: not-allowed;
+}
+
+.resize-hit-nw,
+.resize-hit-se {
+  cursor: nwse-resize;
+}
+
+.resize-hit-ne,
+.resize-hit-sw {
+  cursor: nesw-resize;
+}
+
 .screen-close {
   cursor: pointer;
   outline: none;
@@ -604,6 +653,61 @@ button.active {
 .bridge-status.busy,
 .bridge-status.unauthorized {
   color: var(--lf-color-ink, var(--wf-color-ink));
+}
+
+.agent-status {
+  position: absolute;
+  right: 12px;
+  bottom: 56px;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(430px, calc(100% - 24px));
+  padding: 8px 8px 8px 10px;
+  border: 1px solid rgb(24 23 20 / 0.075);
+  border-radius: 16px;
+  corner-shape: squircle;
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 93%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.52),
+    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.07),
+    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.06);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.agent-status.error {
+  border-color: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 48%, transparent);
+}
+
+.agent-status-label {
+  flex: 0 0 auto;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-weight: 650;
+}
+
+.agent-status.error .agent-status-label {
+  color: var(--lf-color-accent, var(--wf-color-accent));
+}
+
+.agent-status-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-status button {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: 14px;
+  line-height: 1;
 }
 
 .sr-only {

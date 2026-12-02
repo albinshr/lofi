@@ -132,6 +132,7 @@ export default function App() {
   const [compareMode, setCompareModeState] = useState(false);
   const [compareSide, setCompareSideState] = useState<'current' | 'previous'>('current');
   const [agentStatus, setAgentStatusState] = useState('');
+  const [agentStatusError, setAgentStatusErrorState] = useState(false);
   const [bridgeStatus, setBridgeStatusState] = useState<AgentBridgeStatus>({ state: 'off', message: 'Agent bridge off' });
   const [bridgeActivity, setBridgeActivityState] = useState('');
   const [intentBatchMessage, setIntentBatchMessage] = useState('');
@@ -228,9 +229,10 @@ export default function App() {
     setCompareSideState(next);
   }
 
-  function setAgentStatus(next: string): void {
+  function setAgentStatus(next: string, isError = false): void {
     agentStatusRef.current = next;
     setAgentStatusState(next);
+    setAgentStatusErrorState(isError);
   }
 
   function updateVersionHistory(next: VersionHistory | null): void {
@@ -239,7 +241,7 @@ export default function App() {
   }
 
   function agentResult(ok: boolean, message: string): LofiHostResult {
-    setAgentStatus(message);
+    setAgentStatus(message, !ok);
     return { ok, message };
   }
 
@@ -761,6 +763,7 @@ export default function App() {
       commitScene(next);
       setSelection([id]);
       setFocusedObjectId(id);
+      setTool('select');
       announce(`Box ${id} inserted at the viewport center and selected.`);
       return true;
     }
@@ -776,6 +779,7 @@ export default function App() {
       commitScene(next);
       setSelection([id]);
       setFocusedObjectId(id);
+      setTool('select');
       announce(`Arrow ${id} inserted at the viewport center and selected.`);
       return true;
     }
@@ -1104,6 +1108,7 @@ export default function App() {
     }));
     commitScene(next);
     setSelection([id]);
+    setTool('select');
   }
 
   function finishStroke(stroke: StrokePoint[], rawStroke: StrokePoint[] = stroke): void {
@@ -1117,6 +1122,7 @@ export default function App() {
     if (consumed) {
       commitScene(next);
       setSelection([consumed.targetId]);
+      setTool('select');
       return;
     }
     if (result.kind === 'line' || result.kind === 'arrow') {
@@ -1137,6 +1143,7 @@ export default function App() {
       const menuId = kind === 'line' ? composeMenuIcon(next, id) : null;
       commitScene(next);
       setSelection([menuId ?? id]);
+      setTool('select');
       return;
     }
 
@@ -1160,6 +1167,7 @@ export default function App() {
     if (created && primitive !== 'group') created.parentId = containingScreenId(next, created.bounds);
     commitScene(next);
     setSelection([id]);
+    setTool('select');
   }
 
   function snapToSimilarSize(result: RecognitionResult, nodes: SceneNode[], tolerance: number): Bounds {
@@ -1643,9 +1651,8 @@ export default function App() {
   function importWfFile(file: File): void {
     if (!file.name.toLowerCase().endsWith('.wf')) return;
     file.text().then((text) => {
-      const result = importWfArtifact(text);
-      setAgentStatus(result.message);
-    }, () => setAgentStatus(`Could not read ${file.name}.`));
+      importWfArtifact(text);
+    }, () => setAgentStatus(`Could not read ${file.name}.`, true));
   }
 
   function onCanvasDrop(event: React.DragEvent<HTMLElement>): void {
@@ -2249,7 +2256,7 @@ export default function App() {
                 setTool(entry.id);
               }}
               aria-label={`${entry.label} (${entry.shortcut})`}
-              title={`${entry.label} (${entry.shortcut})`}
+              title={`${entry.id === 'text' ? 'Add text' : entry.label} (${entry.shortcut})`}
             >
               <ToolIcon tool={entry.id} />
               <kbd className="shortcut-badge" aria-hidden="true">{entry.shortcut}</kbd>
@@ -2294,7 +2301,7 @@ export default function App() {
             <div className="hotkey-row"><span>Select / Shape / Arrow / Erase / Text</span><kbd>V D A E T</kbd></div>
             <div className="hotkey-row"><span>Previous / next scene object</span><kbd>[ ]</kbd></div>
             <div className="hotkey-row"><span>Select focused object / multi-toggle</span><kbd>Enter Space · ⇧Enter</kbd></div>
-            <div className="hotkey-row"><span>Centered Text / Shape / Arrow</span><kbd>T D A then Enter</kbd></div>
+            <div className="hotkey-row"><span>Add centered text / shape / arrow</span><kbd>T D A then Enter</kbd></div>
             <div className="hotkey-row"><span>Autosnap</span><kbd>S</kbd></div>
             <div className="hotkey-row"><span>Create intent note for selection</span><kbd>C</kbd></div>
             <div className="hotkey-row"><span>Apply agent preview</span><kbd>Enter</kbd></div>
@@ -2363,6 +2370,7 @@ export default function App() {
           artifact={renderedArtifact}
           camera={camera}
           viewport={viewportSize}
+          interactionMode={spaceDown ? 'pan' : tool}
           selectedIds={compareMode ? [] : selection.filter((id) => id !== editingText?.id)}
           focusedObjectId={compareMode ? null : focusedObjectId}
           affectedIds={preview?.affectedTargets ?? []}
@@ -2499,6 +2507,20 @@ export default function App() {
             {intentBatchMessage ? <p className="intent-batch-message" role="status">{intentBatchMessage}</p> : null}
           </div>
         ) : null}
+        {agentStatus ? (
+          <div
+            className={`agent-status ${agentStatusError ? 'error' : 'ok'}`}
+            role={agentStatusError ? 'alert' : 'status'}
+            aria-live={agentStatusError ? 'assertive' : 'polite'}
+            data-agent-status="true"
+            data-status-kind={agentStatusError ? 'error' : 'ok'}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <span className="agent-status-label">{agentStatusError ? 'Error' : 'Agent'}</span>
+            <span className="agent-status-message">{agentStatus}</span>
+            <button type="button" aria-label="Dismiss agent status" onClick={() => setAgentStatus('')}>×</button>
+          </div>
+        ) : null}
         {bridgeStatus.state !== 'off' ? (
           <div className={`bridge-status ${bridgeStatus.state}`} role="status" aria-live="polite">
             <span className="bridge-status-dot" aria-hidden="true" />
@@ -2623,7 +2645,7 @@ export default function App() {
                 setEmptyStateDismissed(true);
               }}>Draw with Shape</button>
             </div>
-            <p className="empty-hints">No design-tool knowledge required. Draw shapes with D, arrows with A, edit with T. Cmd/Ctrl+0 fits the board.</p>
+            <p className="empty-hints">No design-tool knowledge required. Draw rough boxes with D, arrows with A, and add text with T. Cmd/Ctrl+0 fits the board.</p>
           </section>
         ) : null}
 

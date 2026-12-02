@@ -224,4 +224,26 @@ describe('SVG rendering contract', () => {
     expect(markup).toMatch(/data-node-id="custom1"[^>]*data-corner-radius="18"[^>]*data-corner-smoothing="90"/);
   });
 
+  it('renders enlarged zoom-aware hit targets for resize handles, endpoints, and edges', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('box1', 'box', { x: 0, y: 0, width: 120, height: 80 })];
+    artifact.edges = [makeEdge('edge1', 'arrow', { x: 140, y: 40 }, { x: 240, y: 40 })];
+    const markup = renderToStaticMarkup(
+      <SceneSvg
+        artifact={artifact}
+        selectedIds={['box1', 'edge1']}
+        camera={{ x: 0, y: 0, zoom: 0.5 }}
+        viewport={{ width: 800, height: 600 }}
+        interactionMode="shape"
+      />
+    );
+
+    expect(markup).toContain('scene-tool-shape');
+    expect(markup.match(/data-resize-hit=/g)).toHaveLength(4);
+    expect(markup).toContain('width="40" height="40"');
+    expect(markup.match(/data-endpoint-hit=/g)).toHaveLength(2);
+    expect(markup).toContain('r="20"');
+    expect(markup).toContain('data-hit-width="24"');
+  });
+
 });

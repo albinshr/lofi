@@ -104,13 +104,37 @@ Purpose: continuous autonomous improvement of LoFi toward a presentable, usable,
 | 04:49 | Audit contradictions fixed and pushed | `886a4a0 Close release audit contradictions` | Startup no longer prints tokenized MCP/SSE URLs or recommends tokenized argv; regression asserts stable token absence from startup output. Extension README now describes validated live bridge plus static fallback. Docs consistently require canvas approval, document implemented note resources/tools, correct SSE wake semantics, `.wf` status defaults, note reopen/dismiss lifecycle, key injection, and `import_wf` naming. Focused 19/19 agent-space/extension tests and typecheck green | Rerun final full verification and commit nightly log |
 | 04:52 | Test infrastructure hardened | `30235cc Allocate agent-space test ports safely` | Agent-space integration tests now allocate OS-selected free loopback ports instead of random high ports, removing collision flakes when heartbeat and focused verification overlap. Focused file passed 13/13 | Monitor final CI matrix |
 
+| 04:52 | Verification heartbeat 20 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 05:03 | Verification heartbeat 21 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 05:14 | Verification heartbeat 22 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 06:07 | Verification heartbeat 23 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 06:18 | Verification heartbeat 24 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 06:31 | Verification heartbeat 25 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 06:42 | Verification heartbeat 26 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 07:41 | Verification heartbeat 27 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 08:42 | Verification heartbeat 28 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 08:53 | Verification heartbeat 29 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 09:04 | Verification heartbeat 30 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 09:15 | Verification heartbeat 31 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 09:25 | Verification heartbeat 32 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 10:02 | Verification heartbeat 33 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 10:13 | Verification heartbeat 34 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 10:23 | Verification heartbeat 35 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 10:33 | Verification heartbeat 36 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 10:44 | Verification heartbeat 37 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 10:54 | Verification heartbeat 38 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 11:12 | Public adoption lane completed | README and support-console screenshot | Static Pages canvas is presented as live zero-install path; full agent canvas quickstart now uses clone plus `npm ci` plus `npm run agent-space`; static/agent limitations explicit | Final integration review |
+| 11:41 | First-run ergonomics and affordances completed | GitHub #14 #16 | First object remains movable after creation; invalid `.wf` and agent failures surface visibly; text guidance corrected; cursor affordances and zoom-aware hit targets added | Final verification gate |
+| 11:50 | Final verification gate green | `npm test`; `npm run test:browser`; `npm run typecheck`; `npm run build` | 256/256 unit/integration tests passed; 24/24 browser regression files passed; strict typecheck passed; production and standalone builds passed | Commit, push, redeploy, and tag release |
+| 11:52 | Final critic review | Read-only integration critic | No P0/P1 blockers. P2s accepted: status overlap only during preview, undocumented Select+drag pan, future npm/server distribution | Track remaining distribution work separately |
+
 ## Morning handoff
 
 ### Final repository state
 
-- Latest pushed product/code commit at final log update: `455178e Remove unused event URL assembly`. The overnight handoff document itself was committed in `2e3b8b3`; this final status amendment only updates the log.
-- Working tree should contain only this log until it is committed; all product, security, documentation, test, packaging, and workflow lanes were pushed incrementally.
-- Local final product gate after the audit fixes: **255/255 unit/integration tests passed**, strict typecheck passed, **22/22 browser regression files passed**, production build passed, standalone `dist/lofi.html` build passed.
+- This log is committed with the public-sharing polish checkpoint that follows the overnight handoff.
+- Working tree is intended to be clean after that checkpoint commit; product, security, documentation, test, packaging, workflow, first-run ergonomics, cursor affordance, and adoption lanes are included.
+- Local final product gate after the public-sharing fixes: **256/256 unit/integration tests passed**, strict typecheck passed, **24/24 browser regression files passed**, production build passed, standalone `dist/lofi.html` build passed.
 - `npm audit --audit-level=high`: **0 vulnerabilities**.
 - `npm run extension`: passed; `extension/lofi-canvas.vsix` packaged successfully.
 - `npm run bench:tokens`: `.wf` measured 551 vs 1,389 estimated compact-JSON tokens on the Amazon fixture (**60.3% reduction**) and 303 vs 663 on the AI R&D fixture (**54.3% reduction**). These are byte/4 estimates, not vendor-token exact counts.
@@ -147,10 +171,9 @@ npm run agent-space
 
 ### Remaining manual or accepted limitations
 
-- GitHub Pages still needs one manual repository-settings step: **Settings → Pages → Build and deployment → Source → GitHub Actions**. The workflow now skips cleanly until then.
-- No release tag was cut overnight. The release workflow exists and expects tag/package/extension versions to match.
+- GitHub Pages is enabled and live at `https://albinshr.github.io/lofi/`; pushes to `main` redeploy the static canvas automatically.
+- The release workflow exists and expects tag/package/extension versions to match. The public-sharing checkpoint is intended to be tagged as `v0.1.0` after push.
 - The SSE stream is a wake signal, not an MCP server notification and not proof that an agent started.
 - The local canvas key and loopback tokens are not protection against malicious software already running as the same OS user; docs state this boundary.
 - Replacement preview ghosts are structural semantic geometry, not pixel-identical high-fidelity renderings.
 - Intent notes are batch-oriented; selective per-note application remains out of MVP scope.
-| 04:52 | Verification heartbeat 20 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |

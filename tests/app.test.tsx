@@ -45,6 +45,8 @@ describe('minimal app shell', () => {
     expect(markup).not.toContain('agent-panel');
     expect(markup).toContain('Sketch the idea. Let the agent structure it.');
     expect(markup).toContain('No design-tool knowledge required');
+    expect(markup).toContain('Draw rough boxes with D, arrows with A, and add text with T');
+    expect(markup).not.toContain('edit with T');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">V<');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">D<');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">E<');

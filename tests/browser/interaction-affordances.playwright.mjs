@@ -1,0 +1,110 @@
+export default async function interactionAffordancesRegression(page) {
+  const failures = [];
+  const check = (ok, message) => { if (!ok) failures.push(message); };
+  const settle = async () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const scene = async () => page.evaluate(() => {
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    return pages.find((entry) => entry.id === activePageId).artifact;
+  });
+  const screenPoint = async (world) => page.evaluate((point) => {
+    const view = window.lofiHost.viewport();
+    const rect = document.querySelector('.canvas-viewport').getBoundingClientRect();
+    return {
+      x: rect.left + (point.x - view.camera.x) * view.camera.zoom + view.size.width / 2,
+      y: rect.top + (point.y - view.camera.y) * view.camera.zoom + view.size.height / 2
+    };
+  }, world);
+  const elementAt = async (point) => page.evaluate((position) => {
+    const element = document.elementFromPoint(position.x, position.y);
+    return element ? {
+      tag: element.tagName,
+      cursor: getComputedStyle(element).cursor,
+      resizeHit: element.getAttribute('data-resize-hit'),
+      endpointHit: element.getAttribute('data-endpoint-hit'),
+      edgeHit: element.getAttribute('data-edge-hit'),
+      nodeId: element.closest('[data-node-id]')?.getAttribute('data-node-id') ?? null,
+      edgeId: element.closest('[data-edge-id]')?.getAttribute('data-edge-id') ?? null
+    } : null;
+  }, point);
+  const clickWorld = async (point) => {
+    const screen = await screenPoint(point);
+    await page.mouse.click(screen.x, screen.y);
+    await settle();
+  };
+
+  const imported = await page.evaluate(() => window.lofiHost.importScene({
+    title: 'Interaction affordances',
+    nodes: [{ id: 'box', role: 'card', label: 'Card', x: 0, y: 0, width: 120, height: 80 }],
+    edges: [{ id: 'edge', kind: 'arrow', from: { x: 200, y: 40 }, to: { x: 320, y: 40 } }]
+  }));
+  check(imported.ok, `fixture import failed: ${imported.message}`);
+  await settle();
+
+  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'crosshair', 'Shape tool does not use a crosshair cursor');
+  await page.locator('[aria-label="Text (T)"]').click();
+  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'text', 'Text tool does not use a text cursor');
+  await page.locator('[aria-label="Erase (E)"]').click();
+  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'cell', 'Erase tool does not use a distinct erase cursor');
+  await page.locator('[aria-label="Select (V)"]').click();
+  await settle();
+  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'default', 'Select tool does not use the default canvas cursor');
+
+  const boxCenter = { x: 60, y: 40 };
+  const boxScreen = await screenPoint(boxCenter);
+  await page.mouse.move(boxScreen.x, boxScreen.y);
+  const hoveredNode = await elementAt(boxScreen);
+  check(hoveredNode?.nodeId === 'box' && hoveredNode.cursor === 'move', `select hover over node produced ${JSON.stringify(hoveredNode)}, expected move cursor on box`);
+
+  await clickWorld(boxCenter);
+  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['box']), 'box was not selected before resize hit test');
+  const corner = await screenPoint({ x: 120, y: 80 });
+  const resizePoint = { x: corner.x + 6, y: corner.y + 6 };
+  await page.mouse.move(resizePoint.x, resizePoint.y);
+  const resizeTarget = await elementAt(resizePoint);
+  check(resizeTarget?.resizeHit === 'se', `outside-visible resize point hit ${JSON.stringify(resizeTarget)}, expected se hit area`);
+  check(resizeTarget?.cursor === 'nwse-resize', `se resize cursor was ${resizeTarget?.cursor}, expected nwse-resize`);
+  const beforeResize = (await scene()).nodes.find((node) => node.id === 'box').bounds;
+  await page.mouse.down();
+  await page.mouse.move(resizePoint.x + 32, resizePoint.y + 24, { steps: 5 });
+  await page.mouse.up();
+  await settle();
+  const afterResize = (await scene()).nodes.find((node) => node.id === 'box').bounds;
+  check(afterResize.width > beforeResize.width && afterResize.height > beforeResize.height, `enlarged resize target did not resize: ${JSON.stringify({ beforeResize, afterResize })}`);
+
+  const edgeMidpoint = { x: 260, y: 40 };
+  const edgeScreen = await screenPoint(edgeMidpoint);
+  const edgeHoverPoint = { x: edgeScreen.x, y: edgeScreen.y + 5 };
+  await page.mouse.move(edgeHoverPoint.x, edgeHoverPoint.y);
+  const edgeTarget = await elementAt(edgeHoverPoint);
+  check(edgeTarget?.edgeHit === 'edge' && edgeTarget.cursor === 'move', `edge hover hit ${JSON.stringify(edgeTarget)}, expected move cursor on enlarged edge hit`);
+  const hitMetrics = await page.evaluate(() => {
+    const hit = document.querySelector('[data-edge-hit="edge"]');
+    return { width: Number(hit?.getAttribute('data-hit-width')), zoom: window.lofiHost.viewport().camera.zoom };
+  });
+  check(hitMetrics.width * hitMetrics.zoom >= 11.9, `edge hit width is not zoom-compensated: ${JSON.stringify(hitMetrics)}`);
+
+  await clickWorld(edgeMidpoint);
+  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['edge']), 'edge was not selected before endpoint hit test');
+  const endpoint = await screenPoint({ x: 320, y: 40 });
+  const endpointPoint = { x: endpoint.x + 6, y: endpoint.y + 6 };
+  await page.mouse.move(endpointPoint.x, endpointPoint.y);
+  const endpointTarget = await elementAt(endpointPoint);
+  check(endpointTarget?.endpointHit === 'to', `outside-visible endpoint point hit ${JSON.stringify(endpointTarget)}, expected to hit area`);
+  check(endpointTarget?.cursor === 'move', `endpoint cursor was ${endpointTarget?.cursor}, expected move`);
+  const beforeEndpoint = (await scene()).edges.find((edge) => edge.id === 'edge').to.x;
+  await page.mouse.down();
+  await page.mouse.move(endpointPoint.x + 30, endpointPoint.y, { steps: 5 });
+  await page.mouse.up();
+  await settle();
+  const afterEndpoint = (await scene()).edges.find((edge) => edge.id === 'edge').to.x;
+  check(afterEndpoint > beforeEndpoint, `enlarged endpoint target did not move endpoint: ${beforeEndpoint} → ${afterEndpoint}`);
+
+  await page.keyboard.down(' ');
+  await settle();
+  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'grab', 'Space pan does not use a grab cursor');
+  await page.keyboard.up(' ');
+  await settle();
+
+  if (failures.length) throw new Error(failures.join('; '));
+  return 'canvas cursor and hit-target affordance regression checks passed';
+}

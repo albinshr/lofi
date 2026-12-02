@@ -34,6 +34,15 @@
   check(artifact.nodes[0]?.label === 'Drop import', `drop label mismatch: ${artifact.nodes[0]?.label}`);
   check(window.lofiHost.sceneWf().includes('n|cta|box|24|760|160|44|button|Drop import||'), 'dropped scene did not round-trip through sceneWf');
 
+  const invalidTransfer = new DataTransfer();
+  invalidTransfer.items.add(new File(['not a valid wf'], 'broken.wf', { type: 'text/plain' }));
+  viewport.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: invalidTransfer }));
+  viewport.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: invalidTransfer }));
+  const errorVisible = await waitFor(() => document.querySelector('[data-agent-status="true"]')?.dataset.statusKind === 'error');
+  check(errorVisible, 'invalid .wf drop did not produce visible status feedback');
+  check(document.querySelector('[data-agent-status="true"]')?.dataset.statusKind === 'error', 'invalid .wf drop status is not marked as an error');
+  check(document.querySelector('[data-agent-status="true"]')?.getAttribute('role') === 'alert', 'invalid .wf drop error does not use alert semantics');
+
   if (failures.length) throw new Error(failures.join('; '));
   return 'wf-file-drop regression checks passed';
 })()
