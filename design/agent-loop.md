@@ -95,7 +95,7 @@ The preview contains four required parts:
 Preview behavior:
 
 - Changed targets are highlighted in-place on the canvas.
-- Wholesale replacement previews identify the input source accurately and summarize the incoming artifact before Apply: title, template, node and edge counts, and a few key labels. Their affected-target copy may say the entire current artifact is affected instead of dumping every raw ID.
+- Wholesale replacement previews identify the input source accurately and summarize the incoming artifact before Apply: title, template, node and edge counts, and a few key labels. They render incoming nodes and edges as noninteractive dotted muted-ink ghost geometry at exact world-space positions and scale. Their affected-target copy may say the entire current artifact is affected instead of dumping every raw ID.
 - Text explanations stay compact and adjacent to the current work.
 - **Apply** commits the pending patch.
 - **Cancel** discards the pending patch without incrementing the artifact revision.
@@ -164,6 +164,7 @@ The handoff scene is the full compact scene from the approved immutable version,
 - Agent-changed objects: dashed ink outline.
 - Agent-added objects: dashed accent outline.
 - Preview-affected objects: solid translucent accent halo, visually distinct from dashed agent-generated output.
+- Incoming replacement objects: dotted muted-ink ghost geometry before Apply.
 - Deleted objects: visible only in compare mode.
 - Selected object: accent outline and handles.
 

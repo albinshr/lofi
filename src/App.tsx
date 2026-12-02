@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_CAMERA,
   clampZoom,
@@ -41,12 +41,12 @@ import { roughRectStrokePaths } from './rough';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, isScreenNode, type ScreenKind } from './screens';
 import { textFontSize, textLayout } from './text';
-import { applyPatch, type RefinementPreview, type ScenePatch } from './agent';
+import { applyPatch, type PatchOp, type RefinementPreview, type ScenePatch } from './agent';
 import { buildFeedbackRefinement } from './feedback';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from './project';
 import { fetchWebsiteHtml, generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
 import { normalizeImportedScene } from './sceneimport';
-import { createAgentPacket, toCompactArtifact, type ProjectionMode, type ProjectionOptions } from './serialization';
+import { createAgentPacket, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions } from './serialization';
 import { parseWf, serializeWf } from './wf';
 import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary, WireframeHostViewport } from './host';
 import {
@@ -1491,7 +1491,12 @@ export default function App() {
   const editorMetrics = editingText ? measureTextEditor(editingText, camera, viewportSize) : null;
   const selectedNode = selection.length === 1 ? artifact.nodes.find((node) => node.id === selection[0]) : undefined;
   const selectedParent = selectedNode?.parentId ? artifact.nodes.find((node) => node.id === selectedNode.parentId) : undefined;
-  const replacementPreview = preview?.patch.ops.some((op) => op.op === 'replaceArtifact') ?? false;
+  const replacementOp = preview?.patch.ops.find((op): op is Extract<PatchOp, { op: 'replaceArtifact' }> => op.op === 'replaceArtifact');
+  const previewReplacementArtifact = useMemo(() => {
+    if (!replacementOp) return null;
+    return hydrateCompactArtifact(replacementOp.artifact as Partial<CompactArtifact>);
+  }, [replacementOp]);
+  const replacementPreview = Boolean(replacementOp);
 
   return (
     <div className="app-shell">
@@ -1585,6 +1590,7 @@ export default function App() {
           viewport={viewportSize}
           selectedIds={compareMode ? [] : selection.filter((id) => id !== editingText?.id)}
           affectedIds={preview?.affectedTargets ?? []}
+          replacementArtifact={previewReplacementArtifact}
           dimmed={compareMode && compareSide === 'previous'}
           activeStroke={activeStroke}
           marquee={marquee ? normalizeBounds(marquee.start, marquee.current) : null}

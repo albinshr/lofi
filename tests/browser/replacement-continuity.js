@@ -34,6 +34,19 @@
   check(Boolean(halo), 'affected agent-generated target has no preview halo');
   check(halo?.getAttribute('stroke-dasharray') === null, 'affected-target halo is dashed like normal agent-generated output');
   check(Number(halo?.getAttribute('stroke-width')) >= 3.5, `affected-target halo is too thin to distinguish: ${halo?.getAttribute('stroke-width')}`);
+
+  const ghost = document.querySelector('[data-replacement-preview="true"]');
+  check(Boolean(ghost), 'desktop-to-mobile replacement does not render incoming geometry before apply');
+  const mobileFrameGhost = document.querySelector('[data-replacement-node="screen"]');
+  check(mobileFrameGhost?.getAttribute('data-x') === '0', `mobile replacement ghost x is ${mobileFrameGhost?.getAttribute('data-x')}, expected 0`);
+  check(mobileFrameGhost?.getAttribute('data-y') === '0', `mobile replacement ghost y is ${mobileFrameGhost?.getAttribute('data-y')}, expected 0`);
+  check(mobileFrameGhost?.getAttribute('data-width') === '390', `mobile replacement ghost width is ${mobileFrameGhost?.getAttribute('data-width')}, expected 390`);
+  check(mobileFrameGhost?.getAttribute('data-height') === '844', `mobile replacement ghost height is ${mobileFrameGhost?.getAttribute('data-height')}, expected 844`);
+  const mobileEdgeGhost = document.querySelector('[data-replacement-edge="cta-flow"]');
+  check(Boolean(mobileEdgeGhost), 'mobile replacement ghost omits incoming edge geometry');
+  check(Math.abs(Number(mobileEdgeGhost?.getAttribute('data-from-y')) - 760) < 1, `mobile replacement ghost edge starts at y ${mobileEdgeGhost?.getAttribute('data-from-y')}, expected near 760`);
+  check(ghost?.getAttribute('pointer-events') === 'none', 'replacement ghost intercepts pointer input');
+
   const applied = await host.applyPreview();
   check(applied.ok, `replacement apply failed: ${applied.message}`);
 
@@ -48,6 +61,24 @@
   check(Math.abs(viewport.camera.x - 195) < 1, `replacement camera x ${viewport.camera.x}, expected centered near 195`);
   check(Math.abs(viewport.camera.y - 422) < 1, `replacement camera y ${viewport.camera.y}, expected centered near 422`);
   check(Boolean(document.querySelector('[data-node-id="screen"]')), 'replacement screen is not rendered after apply');
+
+  const reverse = await host.importScene({
+    title: 'Desktop replacement',
+    template: 'desktop',
+    nodes: [
+      { id: 'desktop-screen', primitive: 'group', role: 'screen.desktop', label: 'Desktop', x: 0, y: 0, width: 1440, height: 900, zIndex: 1 },
+      { id: 'desktop-cta', role: 'button', label: 'Desktop action', x: 64, y: 800, width: 190, height: 44, parentId: 'desktop-screen', zIndex: 2 }
+    ],
+    edges: [{ id: 'desktop-flow', fromId: 'desktop-cta', toId: 'desktop-screen', role: 'opens' }]
+  });
+  check(reverse.ok, `mobile-to-desktop replacement staging failed: ${reverse.message}`);
+  const reverseGhost = document.querySelector('[data-replacement-preview="true"]');
+  check(Boolean(reverseGhost), 'mobile-to-desktop replacement does not render incoming geometry before apply');
+  const desktopFrameGhost = document.querySelector('[data-replacement-node="desktop-screen"]');
+  check(desktopFrameGhost?.getAttribute('data-width') === '1440', `desktop replacement ghost width is ${desktopFrameGhost?.getAttribute('data-width')}, expected 1440`);
+  check(desktopFrameGhost?.getAttribute('data-height') === '900', `desktop replacement ghost height is ${desktopFrameGhost?.getAttribute('data-height')}, expected 900`);
+  check(Boolean(document.querySelector('[data-replacement-edge="desktop-flow"]')), 'desktop replacement ghost omits incoming edge geometry');
+  check(scene().title === 'Tiny mobile', `mobile-to-desktop replacement mutated artifact before apply: ${scene().title}`);
 
   if (failures.length) throw new Error(failures.join('; '));
   return 'replacement-continuity regression checks passed';

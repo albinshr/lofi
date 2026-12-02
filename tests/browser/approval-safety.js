@@ -15,32 +15,8 @@
   check((await host.approve()).ok, 'initial approval failed');
 
   const compact = host.scene();
-  const replacementNode = compact.nodes.find(node => node.id === 'cta');
-  const replacement = {
-    id: compact.id,
-    kind: compact.kind,
-    template: compact.template,
-    title: 'Changed title without approval',
-    status: 'draft',
-    rev: compact.rev,
-    nodes: [{
-      id: replacementNode.id,
-      primitive: replacementNode.primitive,
-      role: replacementNode.role,
-      label: replacementNode.label,
-      bounds: { ...replacementNode.bounds },
-      parentId: null,
-      zIndex: replacementNode.zIndex ?? 10,
-      source: 'agent',
-      status: 'draft',
-      confidence: replacementNode.confidence ?? 0.8,
-      style: { stroke: 'ink', fill: 'paper', strokeWidth: 2 },
-      layout: { snapped: false, constraints: [] },
-      intent: 'artifact'
-    }],
-    edges: [],
-    metadata: { ...compact.metadata }
-  };
+  const replacement = structuredClone(compact);
+  replacement.title = 'Changed title without approval';
   const staged = await host.stagePatch({ baseRev: compact.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] }, { note: 'title-only replacement' });
   check(staged.ok, `title-only replacement did not stage: ${staged.message}`);
   check((await host.applyPreview()).ok, 'title-only replacement did not apply');

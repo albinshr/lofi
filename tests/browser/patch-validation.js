@@ -53,6 +53,27 @@
   check(scene().rev === baseRev, `rejected patches changed rev to ${scene().rev}`);
   check(history()?.versions.length === 1, `rejected patches created versions: ${history()?.versions.length}`);
 
+  const compactScene = host.scene();
+  const compactNoop = await host.stagePatch({ baseRev, ops: [{ op: 'replaceArtifact', artifact: compactScene }] }, {});
+  check(!compactNoop.ok && compactNoop.message.includes('no effect'), `compact host.scene() no-op replacement did not fail cleanly: ${compactNoop.message}`);
+
+  const compactRoundtrip = structuredClone(host.scene());
+  compactRoundtrip.title = 'Round-tripped patch';
+  compactRoundtrip.nodes[0].label = 'Round trip';
+  const roundtrip = await host.stagePatch({ baseRev, ops: [{ op: 'replaceArtifact', artifact: compactRoundtrip }] }, {
+    inferredActions: ['round-trip the compact scene with a renamed button'],
+    affectedTargets: ['cta']
+  });
+  check(roundtrip.ok, `compact host.scene() replacement did not stage without manual rehydration: ${roundtrip.message}`);
+  const roundtripApply = await host.applyPreview();
+  check(roundtripApply.ok, `compact host.scene() replacement preview did not apply: ${roundtripApply.message}`);
+  const currentCompact = host.scene();
+  check(currentCompact.title === 'Round-tripped patch', `compact round-trip title is ${currentCompact.title}`);
+  check(currentCompact.nodes[0]?.label === 'Round trip', `compact round-trip label is ${currentCompact.nodes[0]?.label}`);
+  check(currentCompact.nodes[0]?.role === 'button', `compact round-trip role is ${currentCompact.nodes[0]?.role}`);
+  check(Boolean(document.querySelector('[data-node-id="cta"]')), 'compact round-trip replacement is not rendered after apply');
+  check(history()?.versions.length === 2, `compact round-trip did not create exactly one applied version: ${history()?.versions.length}`);
+
   if (failures.length) throw new Error(failures.join('; '));
   return 'patch-validation regression checks passed';
 })()

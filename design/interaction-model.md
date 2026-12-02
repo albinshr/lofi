@@ -59,6 +59,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - The host agent requests refinement or stages a patch from the normal conversation.
 - When a preview is open, affected targets highlight in-place with a solid translucent accent halo.
 - Replacement previews describe the incoming artifact's title, template, object counts, and key labels before Apply.
+- Replacement previews show incoming node and edge geometry as a noninteractive dotted muted-ink ghost. The ghost uses exact world-space position and scale; it is not recentered or rescaled for presentation.
 - `Enter` applies the preview when the preview is active and text is not being edited.
 - `Escape` cancels the preview before applying it.
 - Applying is the only action that mutates the working scene.

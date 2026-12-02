@@ -27,6 +27,7 @@ interface SceneSvgProps {
   viewport?: ViewportSize;
   selectedIds: string[];
   affectedIds?: string[];
+  replacementArtifact?: Artifact | null;
   dimmed?: boolean;
   activeStroke?: Point[];
   marquee?: Bounds | null;
@@ -45,6 +46,7 @@ export function SceneSvg({
   viewport,
   selectedIds,
   affectedIds = [],
+  replacementArtifact = null,
   dimmed = false,
   activeStroke = [],
   marquee = null,
@@ -108,6 +110,9 @@ export function SceneSvg({
             <ScreenCloseControl key={`close-${node.id}`} node={shiftNode(node, offsetX, offsetY)} onClose={onScreenClose} />
           )) : null}
         </g>
+        {replacementArtifact ? (
+          <ReplacementArtifactGhost artifact={replacementArtifact} offsetX={offsetX} offsetY={offsetY} />
+        ) : null}
         {activeStroke.length > 1 ? (
           <path
             d={activeStroke.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x - offsetX} ${point.y - offsetY}`).join(' ')}
@@ -500,6 +505,101 @@ function TextShape({ node }: { node: SceneNode }) {
         ))}
       </text>
     </>
+  );
+}
+
+const replacementGhostShape = {
+  fill: 'none',
+  stroke: 'var(--wf-color-ink-muted)',
+  strokeWidth: 1.5,
+  strokeDasharray: '2 5',
+  vectorEffect: 'non-scaling-stroke',
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round'
+} as const;
+
+function ReplacementArtifactGhost({
+  artifact,
+  offsetX,
+  offsetY
+}: {
+  artifact: Artifact;
+  offsetX: number;
+  offsetY: number;
+}) {
+  const nodes = [...artifact.nodes].sort((a, b) => a.zIndex - b.zIndex);
+  return (
+    <g data-replacement-preview="true" pointerEvents="none" opacity="0.56">
+      {nodes.map((node) => <ReplacementNodeGhost key={node.id} node={node} offsetX={offsetX} offsetY={offsetY} />)}
+      {artifact.edges.map((edge) => <ReplacementEdgeGhost key={edge.id} artifact={artifact} edge={edge} offsetX={offsetX} offsetY={offsetY} />)}
+    </g>
+  );
+}
+
+function ReplacementNodeGhost({
+  node,
+  offsetX,
+  offsetY
+}: {
+  node: SceneNode;
+  offsetX: number;
+  offsetY: number;
+}) {
+  const shifted = shiftNode(node, offsetX, offsetY);
+  return (
+    <g
+      data-replacement-node={node.id}
+      data-primitive={node.primitive}
+      data-x={node.bounds.x}
+      data-y={node.bounds.y}
+      data-width={node.bounds.width}
+      data-height={node.bounds.height}
+    >
+      {node.primitive === 'ellipse' ? (
+        <ellipse
+          cx={shifted.bounds.x + shifted.bounds.width / 2}
+          cy={shifted.bounds.y + shifted.bounds.height / 2}
+          rx={shifted.bounds.width / 2}
+          ry={shifted.bounds.height / 2}
+          {...replacementGhostShape}
+        />
+      ) : node.primitive === 'path' ? (
+        <path d={pathData(shifted)} {...replacementGhostShape} />
+      ) : (
+        <rect x={shifted.bounds.x} y={shifted.bounds.y} width={shifted.bounds.width} height={shifted.bounds.height} {...replacementGhostShape} />
+      )}
+    </g>
+  );
+}
+
+function ReplacementEdgeGhost({
+  artifact,
+  edge,
+  offsetX,
+  offsetY
+}: {
+  artifact: Artifact;
+  edge: SceneEdge;
+  offsetX: number;
+  offsetY: number;
+}) {
+  const worldEndpoints = edgeEndpoints(artifact, edge);
+  const endpoints = {
+    from: { x: worldEndpoints.from.x - offsetX, y: worldEndpoints.from.y - offsetY },
+    to: { x: worldEndpoints.to.x - offsetX, y: worldEndpoints.to.y - offsetY }
+  };
+  return (
+    <g
+      data-replacement-edge={edge.id}
+      data-kind={edge.kind}
+      data-from-x={worldEndpoints.from.x}
+      data-from-y={worldEndpoints.from.y}
+      data-to-x={worldEndpoints.to.x}
+      data-to-y={worldEndpoints.to.y}
+    >
+      <line x1={endpoints.from.x} y1={endpoints.from.y} x2={endpoints.to.x} y2={endpoints.to.y} {...replacementGhostShape} />
+      {edge.kind === 'arrow' ? <path d={roughArrowheadPath(endpoints.from, endpoints.to, `${edge.id}:replacement`)} {...replacementGhostShape} /> : null}
+    </g>
   );
 }
 
