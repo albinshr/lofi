@@ -47,8 +47,9 @@ import { buildFeedbackRefinement } from './feedback';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from './project';
 import { fetchWebsiteHtml, generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
 import { normalizeImportedScene } from './sceneimport';
-import { createAgentPacket, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions } from './serialization';
+import { createAgentPacket, diffArtifacts, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions, type SceneDiff } from './serialization';
 import { parseWf, serializeWf } from './wf';
+import { connectAgentBridge, type AgentBridgeStatus } from './agentBridge';
 import type { LofiHostApi, LofiHostPatchExplanation, LofiHostResult, LofiHostSummary, LofiHostViewport } from './host';
 import {
   appendVersion,
@@ -108,6 +109,8 @@ export default function App() {
   const [compareMode, setCompareModeState] = useState(false);
   const [compareSide, setCompareSideState] = useState<'current' | 'previous'>('current');
   const [agentStatus, setAgentStatusState] = useState('');
+  const [bridgeStatus, setBridgeStatusState] = useState<AgentBridgeStatus>({ state: 'off', message: 'Agent bridge off' });
+  const [bridgeActivity, setBridgeActivityState] = useState('');
   const [showHotkeys, setShowHotkeys] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -1414,6 +1417,15 @@ export default function App() {
     }
   }
 
+  function sceneDiffSince(sinceRev: number): SceneDiff {
+    if (!Number.isInteger(sinceRev) || sinceRev < 0) throw new Error('sceneDiff needs a nonnegative integer sinceRev.');
+    const current = artifactRef.current;
+    if (sinceRev === current.rev) return diffArtifacts(current, current);
+    const base = versionHistoryRef.current?.versions.find((version) => version.rev === sinceRev);
+    if (!base) throw new Error(`No immutable scene snapshot is available for rev ${sinceRev}. Read the full scene or use a known version revision.`);
+    return diffArtifacts(base.artifact, current);
+  }
+
   function hostSummary(): LofiHostSummary {
     const currentArtifact = artifactRef.current;
     const history = versionHistoryRef.current;
@@ -1492,6 +1504,8 @@ export default function App() {
       summary: hostSummary,
       scene: () => toCompactArtifact(artifactRef.current),
       sceneWf: () => serializeWf(artifactRef.current),
+      sceneDiff: sceneDiffSince,
+      selection: () => [...selection],
       viewport: currentViewportState,
       packet: (intent, projection, options) => currentAgentPacket(intent, projection, options),
       generate: (prompt) => hostAction(() => generateInitialArtifact(prompt)),
@@ -1518,6 +1532,8 @@ export default function App() {
       summary: () => requireHostActions().summary(),
       scene: () => requireHostActions().scene(),
       sceneWf: () => requireHostActions().sceneWf(),
+      sceneDiff: (sinceRev) => requireHostActions().sceneDiff(sinceRev),
+      selection: () => requireHostActions().selection(),
       viewport: () => requireHostActions().viewport(),
       packet: (intent, projection, options) => requireHostActions().packet(intent, projection, options),
       generate: (prompt) => requireHostActions().generate(prompt),
@@ -1543,6 +1559,12 @@ export default function App() {
       if (window.wireframeHost === api) delete window.wireframeHost;
     };
   }, []);
+
+  useEffect(() => connectAgentBridge({
+    getApi: requireHostActions,
+    onStatus: setBridgeStatusState,
+    onActivity: setBridgeActivityState
+  }), []);
 
   const activeVersion = versionHistory ? getActiveVersion(versionHistory) : null;
   const activeVersionIndex = versionHistory ? versionIndex(versionHistory) : -1;
@@ -1665,6 +1687,12 @@ export default function App() {
           onEndpointPointerDown={onEndpointPointerDown}
           onScreenClose={editingLocked() ? undefined : closeScreen}
         />
+        {bridgeStatus.state !== 'off' ? (
+          <div className={`bridge-status ${bridgeStatus.state}`} role="status" aria-live="polite">
+            <span className="bridge-status-dot" aria-hidden="true" />
+            {bridgeActivity ? `Agent ${bridgeActivity}` : bridgeStatus.message}
+          </div>
+        ) : null}
         {editingText && editorMetrics ? (
           <div
             className="text-editor-shell"

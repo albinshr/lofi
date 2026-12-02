@@ -1,6 +1,6 @@
 import type { ScenePatch } from './agent';
 import type { CameraState, ViewportSize } from './camera';
-import type { CompactArtifact, ProjectionMode, ProjectionOptions } from './serialization';
+import type { CompactArtifact, ProjectionMode, ProjectionOptions, SceneDiff } from './serialization';
 import type { ImportedSceneInput } from './sceneimport';
 import type { Bounds } from './types';
 
@@ -78,6 +78,8 @@ export interface LofiHostApi {
   summary: () => LofiHostSummary;
   scene: () => CompactArtifact;
   sceneWf: () => string;
+  sceneDiff: (sinceRev: number) => SceneDiff;
+  selection: () => string[];
   viewport: () => LofiHostViewport;
   packet: (intent?: 'interpret' | 'refine' | 'implement' | 'review', projection?: ProjectionMode, options?: ProjectionOptions) => Record<string, unknown>;
   generate: (prompt: string) => Promise<LofiHostResult>;

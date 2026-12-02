@@ -1,0 +1,134 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import * as z from 'zod/v4';
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const MUTATION = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
+
+function result(value) {
+  return {
+    content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }],
+    ...(value && typeof value === 'object' && value.ok === false ? { isError: true } : {})
+  };
+}
+
+async function invokeJson(invokeCanvas, method, args = []) {
+  return result(await invokeCanvas(method, args));
+}
+
+export function createLofiMcpServer(invokeCanvas) {
+  const server = new McpServer({
+    name: 'lofi-agent-space',
+    version: '0.1.0'
+  });
+
+  const tool = (name, description, inputSchema, annotations, run) => {
+    server.registerTool(name, {
+      description,
+      ...(inputSchema ? { inputSchema } : {}),
+      annotations
+    }, run);
+  };
+
+  const noArgs = (name, description, method) => {
+    tool(name, description, null, READ_ONLY, async () => invokeJson(invokeCanvas, method));
+  };
+
+  tool('list_artifacts', 'List artifacts visible to the connected LoFi canvas, with revision, version, preview, and viewport metadata.', null, READ_ONLY, async () => {
+    const summary = await invokeCanvas('summary');
+    return result({
+      format: 'lofi-artifact-list/v1',
+      activeArtifactId: summary.artifact.id,
+      artifacts: [summary.artifact],
+      versions: summary.versions,
+      preview: summary.preview,
+      viewport: summary.viewport,
+      status: summary.status
+    });
+  });
+  noArgs('get_artifact_summary', 'Read compact artifact metadata, revision, versions, active preview, compare state, viewport, and bridge status.', 'summary');
+  noArgs('get_scene', 'Read the compact full scene. Prefer get_artifact_summary, get_viewport, or get_scene_diff for routine synchronization.', 'scene');
+  noArgs('get_scene_wf', 'Read the full scene in token-efficient line-oriented .wf format for direct whole-scene editing.', 'sceneWf');
+  noArgs('get_selection', 'Read the IDs currently selected on the canvas.', 'selection');
+  noArgs('get_viewport', 'Read the camera, screen size, and world-space viewport rectangle.', 'viewport');
+
+  tool('get_scene_diff', 'Read only changes since a known immutable scene revision. Falls back with an error when that revision is unavailable.', {
+    sinceRev: z.number().int().nonnegative().describe('Known artifact revision to diff against')
+  }, READ_ONLY, async ({ sinceRev }) => invokeJson(invokeCanvas, 'sceneDiff', [sinceRev]));
+
+  tool('get_packet', 'Build the standard lofi-agent-packet/v1 payload with the smallest useful projection.', {
+    intent: z.enum(['interpret', 'refine', 'implement', 'review']).optional(),
+    projection: z.enum(['summary', 'diff', 'selection', 'viewport', 'full']).optional(),
+    options: z.record(z.string(), z.unknown()).optional()
+  }, READ_ONLY, async ({ intent, projection, options }) => invokeJson(invokeCanvas, 'packet', [intent, projection, options]));
+
+  tool('generate', 'Generate the first editable wireframe or AI R&D system diagram from a prompt. On a nonempty board this stages a replacement preview instead of overwriting.', {
+    prompt: z.string().min(1)
+  }, MUTATION, async ({ prompt }) => invokeJson(invokeCanvas, 'generate', [prompt]));
+
+  tool('import_website', 'Convert website HTML into an editable semantic desktop wireframe. Prefer passing host-fetched HTML because browser cross-origin reads often fail.', {
+    url: z.string().min(1),
+    html: z.string().optional()
+  }, MUTATION, async ({ url, html }) => invokeJson(invokeCanvas, 'importWebsite', [url, html]));
+
+  tool('import_scene', 'Import a tolerant compact scene reconstructed by the agent from an image, screenshot, sketch, or description.', {
+    scene: z.looseObject({
+      nodes: z.array(z.record(z.string(), z.unknown())).min(1),
+      edges: z.array(z.record(z.string(), z.unknown())).optional()
+    })
+  }, MUTATION, async ({ scene }) => invokeJson(invokeCanvas, 'importScene', [scene]));
+
+  tool('import_wf', 'Import a separate line-oriented .wf scene. On a nonempty board this stages a replacement preview.', {
+    text: z.string().min(1)
+  }, MUTATION, async ({ text }) => invokeJson(invokeCanvas, 'importWf', [text]));
+
+  tool('replace_wf', 'Stage an edited .wf round-trip as a whole-scene replacement patch. The embedded rev must match the current base revision.', {
+    text: z.string().min(1)
+  }, MUTATION, async ({ text }) => invokeJson(invokeCanvas, 'replaceWf', [text]));
+
+  tool('refine', 'Build a deterministic interpretation preview from conversation feedback. The user must apply the preview in the canvas.', {
+    feedback: z.string().min(1)
+  }, MUTATION, async ({ feedback }) => invokeJson(invokeCanvas, 'refine', [feedback]));
+
+  tool('stage_scene_patch', 'Stage an agent-authored semantic scene patch with baseRev. This never mutates the working scene; it opens a visible canvas preview for user confirmation.', {
+    patch: z.looseObject({
+      baseRev: z.number().int().nonnegative(),
+      ops: z.array(z.looseObject({ op: z.string().min(1) }))
+    }),
+    explanation: z.record(z.string(), z.unknown()).optional()
+  }, MUTATION, async ({ patch, explanation }) => invokeJson(invokeCanvas, 'stagePatch', [patch, explanation]));
+
+  tool('discard_staged_patch', 'Discard the active staged preview without changing the scene revision.', null, MUTATION, async () => invokeJson(invokeCanvas, 'cancelPreview'));
+  tool('previous_version', 'Navigate to the previous immutable artifact version.', null, MUTATION, async () => invokeJson(invokeCanvas, 'previousVersion'));
+  tool('next_version', 'Navigate to the next immutable artifact version.', null, MUTATION, async () => invokeJson(invokeCanvas, 'nextVersion'));
+  tool('compare', 'Cycle the host-mediated compare view.', null, MUTATION, async () => invokeJson(invokeCanvas, 'compare'));
+  tool('revert', 'Restore the compare base as the working copy without deleting newer immutable versions.', null, DESTRUCTIVE, async () => invokeJson(invokeCanvas, 'revert'));
+  tool('approve', 'Mark the active artifact version ready for implementation.', null, MUTATION, async () => invokeJson(invokeCanvas, 'approve'));
+  tool('implementation_handoff', 'Read the approved no-reprompt implementation handoff brief. Fails while the working copy has unapproved changes.', null, READ_ONLY, async () => invokeJson(invokeCanvas, 'implementationHandoff'));
+
+  const jsonResource = (name, uri, description, method, args = []) => {
+    server.registerResource(name, uri, { description, mimeType: 'application/json' }, async () => ({
+      contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(await invokeCanvas(method, args)) }]
+    }));
+  };
+
+  server.registerResource('artifacts', 'lofi://artifacts', { description: 'LoFi artifact list', mimeType: 'application/json' }, async () => {
+    const summary = await invokeCanvas('summary');
+    return {
+      contents: [{
+        uri: 'lofi://artifacts',
+        mimeType: 'application/json',
+        text: JSON.stringify({ format: 'lofi-artifact-list/v1', activeArtifactId: summary.artifact.id, artifacts: [summary.artifact] })
+      }]
+    };
+  });
+  jsonResource('artifact-summary', 'lofi://artifact/current/summary', 'Compact artifact summary and host state', 'summary');
+  jsonResource('artifact-scene', 'lofi://artifact/current/scene', 'Compact full scene', 'scene');
+  jsonResource('artifact-viewport', 'lofi://artifact/current/viewport', 'Live viewport state', 'viewport');
+  jsonResource('artifact-selection', 'lofi://artifact/current/selection', 'Current selection IDs', 'selection');
+  server.registerResource('artifact-scene-wf', 'lofi://artifact/current/scene.wf', { description: 'Line-oriented .wf scene', mimeType: 'text/plain' }, async () => ({
+    contents: [{ uri: 'lofi://artifact/current/scene.wf', mimeType: 'text/plain', text: await invokeCanvas('sceneWf') }]
+  }));
+
+  return server;
+}
