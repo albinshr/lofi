@@ -934,9 +934,9 @@ export default function App() {
     }
     if (tool !== 'select') return;
     event.stopPropagation();
-    const nextSelection = event.shiftKey ? (selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id]) : [id];
+    const nextSelection = event.shiftKey ? (selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id]) : selection.includes(id) ? selection : [id];
     setSelection(nextSelection);
-    dragRef.current = { type: 'move', start: toWorld(event), original: cloneArtifact(artifactRef.current), moved: false };
+    dragRef.current = { type: 'move', start: toWorld(event), original: cloneArtifact(artifactRef.current), id, moved: false };
   }
 
   function onEdgePointerDown(event: React.PointerEvent<SVGElement>, id: string): void {
@@ -950,8 +950,8 @@ export default function App() {
     }
     if (tool !== 'select') return;
     event.stopPropagation();
-    setSelection(event.shiftKey ? (selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id]) : [id]);
-    dragRef.current = { type: 'move', start: toWorld(event), original: cloneArtifact(artifactRef.current), moved: false };
+    setSelection(event.shiftKey ? (selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id]) : selection.includes(id) ? selection : [id]);
+    dragRef.current = { type: 'move', start: toWorld(event), original: cloneArtifact(artifactRef.current), id, moved: false };
   }
 
   function onResizeHandlePointerDown(event: React.PointerEvent<SVGElement>, id: string, corner: ResizeCorner): void {

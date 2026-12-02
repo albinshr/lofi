@@ -11,7 +11,7 @@ export type EdgeEnd = 'from' | 'to';
 export type DragState =
   | { type: 'draw'; moved?: boolean }
   | { type: 'marquee'; start: Point }
-  | { type: 'move'; start: Point; original: Artifact; moved: boolean }
+  | { type: 'move'; start: Point; original: Artifact; id: string; moved: boolean }
   | { type: 'resize'; start: Point; original: Artifact; id: string; corner: ResizeCorner; moved: boolean }
   | { type: 'endpoint'; original: Artifact; id: string; end: EdgeEnd; moved: boolean }
   | { type: 'pan'; startClient: Point; startCamera: CameraState }
