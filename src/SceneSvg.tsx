@@ -2,6 +2,7 @@ import { useId, useMemo } from 'react';
 import type React from 'react';
 import { viewportWorldBounds, type CameraState, type ViewportSize, type WorldBounds } from './camera';
 import { edgeEndpoints } from './geometry';
+import { connectionPreviewForStroke } from './interaction';
 import { roughArrowheadPath, roughEllipsePath, roughLinePath, roughRectPath, roughRectStrokePaths } from './rough';
 import {
   boundsDiagonal,
@@ -118,6 +119,14 @@ export function SceneSvg({
             pointerEvents="none"
           />
         ) : null}
+        <ActiveConnectionPreview
+          artifact={artifact}
+          stroke={activeStroke}
+          radius={12 / renderCamera.zoom}
+          zoom={renderCamera.zoom}
+          offsetX={offsetX}
+          offsetY={offsetY}
+        />
         {marquee ? (
           <rect
             x={marquee.x - offsetX}
@@ -491,6 +500,52 @@ function TextShape({ node }: { node: SceneNode }) {
         ))}
       </text>
     </>
+  );
+}
+
+function ActiveConnectionPreview({
+  artifact,
+  stroke,
+  radius,
+  zoom,
+  offsetX,
+  offsetY
+}: {
+  artifact: Artifact;
+  stroke: Point[];
+  radius: number;
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+}) {
+  const preview = connectionPreviewForStroke(artifact, stroke, radius);
+  if (!preview) return null;
+  const endpoints = [
+    preview.fromNode ? { end: 'from' as const, point: preview.from } : null,
+    preview.toNode ? { end: 'to' as const, point: preview.to } : null
+  ].filter((entry): entry is { end: 'from' | 'to'; point: Point } => Boolean(entry));
+  return (
+    <g data-connection-preview="true" pointerEvents="none">
+      {endpoints.map(({ end, point }) => (
+        <g key={end} data-connection-end={end}>
+          <circle
+            cx={point.x - offsetX}
+            cy={point.y - offsetY}
+            r={8 / zoom}
+            fill="var(--wf-color-accent)"
+            opacity="0.14"
+          />
+          <circle
+            cx={point.x - offsetX}
+            cy={point.y - offsetY}
+            r={4.5 / zoom}
+            fill="var(--wf-color-paper)"
+            stroke="var(--wf-color-accent)"
+            strokeWidth={1.8 / zoom}
+          />
+        </g>
+      ))}
+    </g>
   );
 }
 

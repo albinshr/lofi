@@ -23,6 +23,8 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - On trackpads, enable Click draw: click once to start, move without holding the button, then click again to finish. `Escape` cancels the active stroke.
 - Slow mouse/trackpad input receives light adaptive smoothing. Raw strokes remain local debugging data.
 - Draw a small head at the end of the same line stroke to make an arrow.
+- Draw a straight connector from one screen or independent object to another to make a directional flow arrow; connector dots preview the attachment points before release.
+- Connected endpoints keep normalized attachment anchors, so moving or resizing a shape preserves the chosen attachment position on its boundary.
 
 ### Text
 
@@ -40,7 +42,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - Drag object moves it.
 - Dragging a screen frame moves the objects contained in that frame.
 - Drag handles resizes it. Screen frames keep fixed template dimensions.
-- Drag arrow endpoints to connect or disconnect them.
+- Drag arrow endpoints to connect or disconnect them. Dropping near an object boundary preserves that attachment position as the object moves or resizes.
 - `Delete` or `Backspace` removes selected objects.
 - Erase removes drawn objects and edges, but never screen frames.
 - The small close control next to a screen frame's label removes the frame and contained objects; drawing an X remains ordinary ink.

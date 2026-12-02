@@ -64,6 +64,8 @@ export interface SceneEdge {
   toId: string | null;
   from: Point;
   to: Point;
+  fromAnchor?: Point;
+  toAnchor?: Point;
   direction: 'forward';
   source: Source;
   status: Status;

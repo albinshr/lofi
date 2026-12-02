@@ -82,6 +82,8 @@ function compactEdge(edge: SceneEdge): CompactEdge {
   if (edge.toId) output.toId = edge.toId;
   if (!edge.fromId) output.from = exactPoint(edge.from);
   if (!edge.toId) output.to = exactPoint(edge.to);
+  if (edge.fromId && edge.fromAnchor) output.fromAnchor = exactPoint(edge.fromAnchor);
+  if (edge.toId && edge.toAnchor) output.toAnchor = exactPoint(edge.toAnchor);
   if (edge.direction !== 'forward') output.direction = edge.direction;
   if (edge.source !== 'user') output.source = edge.source;
   if (edge.status !== 'draft') output.status = edge.status;
@@ -156,6 +158,8 @@ function parseEdge(input: CompactEdge): SceneEdge {
     toId: (input.toId as string | null) ?? null,
     from: exactPoint((input.from ?? { x: 0, y: 0 }) as Point),
     to: exactPoint((input.to ?? { x: 0, y: 0 }) as Point),
+    fromAnchor: input.fromAnchor ? exactPoint(input.fromAnchor as Point) : undefined,
+    toAnchor: input.toAnchor ? exactPoint(input.toAnchor as Point) : undefined,
     direction: 'forward',
     source: (input.source as SceneEdge['source']) ?? 'user',
     status: (input.status as SceneEdge['status']) ?? 'draft',

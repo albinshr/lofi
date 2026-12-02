@@ -58,7 +58,7 @@ The design is working when:
 1. A user can choose mobile, desktop, or design canvas and produce a recognizable artifact in under two minutes.
 2. Drawing a rough square-like stroke creates an exact square quantized to the standard `24px` size quantum, without choosing a rectangle tool.
 3. Drawing a rough circle-like stroke creates a clean ellipse or circle.
-4. Drawing a line with a head in the same stroke creates an arrow.
+4. Drawing a line with a head in the same stroke creates an arrow, and a straight connector between separate flow targets becomes directional.
 5. One completed stroke creates at most one primitive and never merges or splits strokes.
 6. Low-confidence or ambiguous strokes remain editable annotations instead of becoming wrong shapes.
 7. Arrows can connect objects and become first-class edges, including objects in different screen frames.

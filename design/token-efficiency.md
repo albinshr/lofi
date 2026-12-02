@@ -29,7 +29,7 @@ This keeps the canvas inspectable with normal browser DOM/CSS knowledge. Agents 
 - Use integer coordinates and dimensions whenever possible.
 - Omit default values instead of serializing them repeatedly.
 - Store token names such as `ink` and `paper`, not raw hex values.
-- Store object references for connected edges, not duplicate endpoint geometry.
+- Store object references for connected edges, not duplicate endpoint geometry. Normalized endpoint anchors are allowed because they are relative attachment semantics, not world-space duplicates.
 - Do not embed base64 PNGs in normal agent payloads.
 - Prefer SVG references or generated snapshots over inline rendered markup.
 - Group repeated structure instead of expanding it when repetition is semantically exact.

@@ -267,6 +267,8 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
       const fromId = op.from === undefined ? edge.fromId : op.from;
       const toId = op.to === undefined ? edge.toId : op.to;
       if (edge.fromId !== fromId || edge.toId !== toId) {
+        if (edge.fromId !== fromId) edge.fromAnchor = undefined;
+        if (edge.toId !== toId) edge.toAnchor = undefined;
         edge.fromId = fromId;
         edge.toId = toId;
         markRefined(edge);

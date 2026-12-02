@@ -68,6 +68,57 @@ export function boundaryPoint(node: SceneNode, toward: Point): Point {
   return { x: c.x + dx * scale, y: c.y + dy * scale };
 }
 
+export function connectionAnchor(node: SceneNode, point: Point): Point {
+  const anchoredPoint = node.primitive === 'path' && node.points && node.points.length > 1 ? nearestPointOnPath(point, node.points) : point;
+  return {
+    x: clamp01((anchoredPoint.x - node.bounds.x) / Math.max(1e-12, node.bounds.width)),
+    y: clamp01((anchoredPoint.y - node.bounds.y) / Math.max(1e-12, node.bounds.height))
+  };
+}
+
+export function boundaryConnectionAnchor(node: SceneNode, point: Point, radius: number): Point | undefined {
+  return connectionBorderDistance(point, node) <= radius ? connectionAnchor(node, point) : undefined;
+}
+
+export function anchoredBoundaryPoint(node: SceneNode, anchor: Point): Point {
+  const preferred = {
+    x: node.bounds.x + clamp01(anchor.x) * node.bounds.width,
+    y: node.bounds.y + clamp01(anchor.y) * node.bounds.height
+  };
+  if (node.primitive === 'path' && node.points && node.points.length > 1) return preferred;
+  return nearestBoundaryPoint(node, preferred);
+}
+
+function nearestBoundaryPoint(node: SceneNode, point: Point): Point {
+  if (node.primitive === 'ellipse') {
+    const c = center(node.bounds);
+    if (point.x === c.x && point.y === c.y) return { x: c.x + node.bounds.width / 2, y: c.y };
+    return boundaryPoint(node, point);
+  }
+  const bounds = node.bounds;
+  if (!pointInBounds(point, bounds)) {
+    return {
+      x: clamp(point.x, bounds.x, bounds.x + bounds.width),
+      y: clamp(point.y, bounds.y, bounds.y + bounds.height)
+    };
+  }
+  const candidates = [
+    { distance: point.x - bounds.x, point: { x: bounds.x, y: point.y } },
+    { distance: bounds.x + bounds.width - point.x, point: { x: bounds.x + bounds.width, y: point.y } },
+    { distance: point.y - bounds.y, point: { x: point.x, y: bounds.y } },
+    { distance: bounds.y + bounds.height - point.y, point: { x: point.x, y: bounds.y + bounds.height } }
+  ];
+  return candidates.reduce((nearest, candidate) => candidate.distance < nearest.distance ? candidate : nearest).point;
+}
+
+function clamp01(value: number): number {
+  return clamp(value, 0, 1);
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 export function edgeEndpoints(artifact: Artifact, edge: SceneEdge): { from: Point; to: Point } {
   const fromNode = edge.fromId ? artifact.nodes.find((node) => node.id === edge.fromId) : undefined;
   const toNode = edge.toId ? artifact.nodes.find((node) => node.id === edge.toId) : undefined;
@@ -76,18 +127,71 @@ export function edgeEndpoints(artifact: Artifact, edge: SceneEdge): { from: Poin
   const provisionalFrom = fromNode ? center(fromNode.bounds) : fallbackFrom;
   const provisionalTo = toNode ? center(toNode.bounds) : fallbackTo;
   return {
-    from: fromNode ? boundaryPoint(fromNode, provisionalTo) : provisionalFrom,
-    to: toNode ? boundaryPoint(toNode, provisionalFrom) : provisionalTo
+    from: fromNode ? connectedEndpoint(fromNode, edge.fromAnchor, provisionalTo) : provisionalFrom,
+    to: toNode ? connectedEndpoint(toNode, edge.toAnchor, provisionalFrom) : provisionalTo
   };
 }
 
+function connectedEndpoint(node: SceneNode, anchor: Point | undefined, toward: Point): Point {
+  return anchor ? anchoredBoundaryPoint(node, anchor) : boundaryPoint(node, toward);
+}
+
 export function nearestNodeWithin(artifact: Artifact, point: Point, radius: number, excludeIds: string[] = []): SceneNode | undefined {
-  const hits = artifact.nodes
+  const candidates = artifact.nodes
     .filter((node) => !excludeIds.includes(node.id) && node.source !== 'template' && node.primitive !== 'text')
-    .map((node) => ({ node, distance: distanceToBounds(point, node.bounds) }))
-    .filter((hit) => hit.distance <= radius)
-    .sort((a, b) => a.distance - b.distance);
-  return (hits.find((hit) => !isScreenNode(hit.node)) ?? hits[0])?.node;
+    .map((node) => {
+      const inside = pointInBounds(point, node.bounds);
+      const borderDistance = connectionBorderDistance(point, node);
+      return {
+        node,
+        inside,
+        borderDistance,
+        area: node.bounds.width * node.bounds.height
+      };
+    })
+    .filter((hit) => hit.inside || hit.borderDistance <= radius);
+
+  const preciseHits = candidates
+    .filter((hit) => hit.borderDistance <= radius)
+    .sort((a, b) =>
+      a.borderDistance - b.borderDistance ||
+      Number(isScreenNode(a.node)) - Number(isScreenNode(b.node)) ||
+      a.area - b.area ||
+      b.node.zIndex - a.node.zIndex
+    );
+  if (preciseHits.length > 0) return preciseHits[0].node;
+
+  return candidates
+    .filter((hit) => hit.inside)
+    .sort((a, b) =>
+      Number(isScreenNode(a.node)) - Number(isScreenNode(b.node)) ||
+      a.area - b.area ||
+      b.node.zIndex - a.node.zIndex
+    )[0]?.node;
+}
+
+function connectionBorderDistance(point: Point, node: SceneNode): number {
+  if (node.primitive === 'path' && node.points && node.points.length > 1) return pathDistance(point, node.points);
+  if (node.primitive === 'ellipse') return ellipseBorderDistance(point, node);
+  return boxBorderDistance(point, node.bounds);
+}
+
+function boxBorderDistance(point: Point, bounds: Bounds): number {
+  if (!pointInBounds(point, bounds)) return distanceToBounds(point, bounds);
+  const left = point.x - bounds.x;
+  const right = bounds.x + bounds.width - point.x;
+  const top = point.y - bounds.y;
+  const bottom = bounds.y + bounds.height - point.y;
+  return Math.min(left, right, top, bottom);
+}
+
+function ellipseBorderDistance(point: Point, node: SceneNode): number {
+  const c = center(node.bounds);
+  const rx = Math.max(1e-12, node.bounds.width / 2);
+  const ry = Math.max(1e-12, node.bounds.height / 2);
+  const normalized = Math.sqrt(((point.x - c.x) / rx) ** 2 + ((point.y - c.y) / ry) ** 2);
+  if (normalized === 0) return Math.min(rx, ry);
+  return distance(point, boundaryPoint(node, point));
 }
 
 
@@ -126,10 +230,28 @@ export function pathDistance(point: Point, points: Point[]): number {
 }
 
 export function distanceToSegment(point: Point, a: Point, b: Point): number {
+  return distance(point, nearestPointOnSegment(point, a, b));
+}
+
+function nearestPointOnPath(point: Point, points: Point[]): Point {
+  let best = points[0];
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const candidate = nearestPointOnSegment(point, points[index], points[index + 1]);
+    const candidateDistance = distance(point, candidate);
+    if (candidateDistance < bestDistance) {
+      best = candidate;
+      bestDistance = candidateDistance;
+    }
+  }
+  return best;
+}
+
+function nearestPointOnSegment(point: Point, a: Point, b: Point): Point {
   const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
-  if (lengthSq === 0) return distance(point, a);
+  if (lengthSq === 0) return a;
   const t = Math.max(0, Math.min(1, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / lengthSq));
-  return distance(point, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+  return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
 }
 
 function nearBoundsEdge(point: Point, bounds: Bounds, tolerance: number): boolean {

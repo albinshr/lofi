@@ -102,6 +102,8 @@ Arrows and meaningful lines are first-class edges, not decorative strokes.
   "label": "reads from",
   "fromId": "n7",
   "toId": "n9",
+  "fromAnchor": { "x": 1, "y": 0.5 },
+  "toAnchor": { "x": 0, "y": 0.5 },
   "direction": "forward",
   "source": "user",
   "confidence": 0.9
@@ -120,7 +122,7 @@ Required edge fields:
 - `source`
 - `confidence`
 
-Edges may be floating when the user has not connected them to objects yet. Floating endpoints store coordinates instead of object IDs.
+Edges may be floating when the user has not connected them to objects yet. Floating endpoints store coordinates instead of object IDs. Connected endpoints may store optional `fromAnchor` and `toAnchor` normalized coordinates in the endpoint object's bounds. Anchors preserve the chosen boundary attachment position when that object moves or resizes.
 
 ### Sketch intent and persistence
 

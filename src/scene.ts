@@ -103,7 +103,7 @@ export function makeEdge(
   kind: SceneEdge['kind'],
   from: Point,
   to: Point,
-  options: Partial<Pick<SceneEdge, 'role' | 'label' | 'fromId' | 'toId' | 'source' | 'status' | 'confidence' | 'intent' | 'strokeWidth'>> = {}
+  options: Partial<Pick<SceneEdge, 'role' | 'label' | 'fromId' | 'toId' | 'fromAnchor' | 'toAnchor' | 'source' | 'status' | 'confidence' | 'intent' | 'strokeWidth'>> = {}
 ): SceneEdge {
   return {
     id,
@@ -114,6 +114,8 @@ export function makeEdge(
     toId: options.toId ?? null,
     from: { x: from.x, y: from.y },
     to: { x: to.x, y: to.y },
+    fromAnchor: options.fromAnchor ? { x: options.fromAnchor.x, y: options.fromAnchor.y } : undefined,
+    toAnchor: options.toAnchor ? { x: options.toAnchor.x, y: options.toAnchor.y } : undefined,
     direction: 'forward',
     source: options.source ?? 'user',
     status: options.status ?? 'draft',
@@ -158,10 +160,12 @@ export function removeIds(artifact: Artifact, ids: string[]): Artifact {
     if (edge.fromId && ids.includes(edge.fromId)) {
       if (endpoints) edge.from = endpoints.from;
       edge.fromId = null;
+      edge.fromAnchor = undefined;
     }
     if (edge.toId && ids.includes(edge.toId)) {
       if (endpoints) edge.to = endpoints.to;
       edge.toId = null;
+      edge.toAnchor = undefined;
     }
   }
   return next;

@@ -1,8 +1,8 @@
 import type { CameraState } from './camera';
-import { nearestNodeWithin, simplifyPoints } from './geometry';
+import { anchoredBoundaryPoint, boundaryConnectionAnchor, boundaryPoint, distance, nearestNodeWithin, simplifyPoints } from './geometry';
 import { cloneArtifact } from './scene';
-import { expandScreenSelection, syncScreenParents } from './screens';
-import type { Artifact, Bounds, Point, SceneNode } from './types';
+import { containingScreenId, expandScreenSelection, isScreenNode, syncScreenParents } from './screens';
+import type { Artifact, Bounds, EdgeKind, Point, SceneNode } from './types';
 
 export type Tool = 'select' | 'draw' | 'erase' | 'text';
 export type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
@@ -148,6 +148,59 @@ export function findEdgeConnections(artifact: Artifact, from: Point, to: Point, 
   return { fromNode, toNode };
 }
 
+export function edgeKindForConnection(artifact: Artifact, kind: EdgeKind, fromNode?: SceneNode, toNode?: SceneNode): EdgeKind {
+  if (kind !== 'line' || !fromNode || !toNode) return kind;
+  const fromScreenId = connectionScreenId(artifact, fromNode);
+  const toScreenId = connectionScreenId(artifact, toNode);
+  const insideSameScreen = fromScreenId !== null && fromScreenId === toScreenId;
+  return insideSameScreen ? 'line' : 'arrow';
+}
+
+function connectionScreenId(artifact: Artifact, node: SceneNode): string | null {
+  if (isScreenNode(node)) return node.id;
+  const parent = node.parentId ? artifact.nodes.find((entry) => entry.id === node.parentId) : undefined;
+  if (parent && isScreenNode(parent)) return parent.id;
+  return containingScreenId(artifact, node.bounds);
+}
+
+export function connectionPreviewForStroke(
+  artifact: Artifact,
+  points: Point[],
+  radius: number
+): { from: Point; to: Point; fromNode?: SceneNode; toNode?: SceneNode } | null {
+  if (points.length < 2) return null;
+  const start = points[0];
+  let tipIndex = 0;
+  let farthest = 0;
+  for (let index = 0; index < points.length; index += 1) {
+    const currentDistance = distance(start, points[index]);
+    if (currentDistance > farthest) {
+      farthest = currentDistance;
+      tipIndex = index;
+    }
+  }
+  if (tipIndex === 0 || farthest < 8) return null;
+  let bodyLength = 0;
+  for (let index = 1; index <= tipIndex; index += 1) bodyLength += distance(points[index - 1], points[index]);
+  const bodyStraightness = bodyLength === 0 ? 0 : farthest / bodyLength;
+  if (bodyStraightness < 0.55) return null;
+
+  const tip = points[tipIndex];
+  const { fromNode, toNode } = findEdgeConnections(artifact, start, tip, radius);
+  if (!fromNode && !toNode) return null;
+  return {
+    fromNode,
+    toNode,
+    from: fromNode ? connectionEndpointPoint(fromNode, start, tip, radius) : start,
+    to: toNode ? connectionEndpointPoint(toNode, tip, start, radius) : tip
+  };
+}
+
+function connectionEndpointPoint(node: SceneNode, point: Point, toward: Point, radius: number): Point {
+  const anchor = boundaryConnectionAnchor(node, point, radius);
+  return anchor ? anchoredBoundaryPoint(node, anchor) : boundaryPoint(node, toward);
+}
+
 export function moveEdgeEndpoint(original: Artifact, id: string, end: EdgeEnd, point: Point, radius = 12): Artifact {
   const next = cloneArtifact(original);
   const edge = next.edges.find((entry) => entry.id === id);
@@ -157,9 +210,11 @@ export function moveEdgeEndpoint(original: Artifact, id: string, end: EdgeEnd, p
   if (end === 'from') {
     edge.from = { x: point.x, y: point.y };
     edge.fromId = hit?.id ?? null;
+    edge.fromAnchor = hit ? boundaryConnectionAnchor(hit, point, radius) : undefined;
   } else {
     edge.to = { x: point.x, y: point.y };
     edge.toId = hit?.id ?? null;
+    edge.toAnchor = hit ? boundaryConnectionAnchor(hit, point, radius) : undefined;
   }
   return next;
 }

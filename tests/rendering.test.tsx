@@ -23,6 +23,25 @@ describe('SVG rendering contract', () => {
   });
 
 
+  it('shows connector attachment dots while a line-like stroke hovers across connectable shapes', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 96 }),
+      makeNode('n2', 'box', { x: 220, y: 10, width: 96, height: 96 })
+    ];
+    const markup = renderToStaticMarkup(
+      <SceneSvg
+        artifact={artifact}
+        selectedIds={[]}
+        activeStroke={[{ x: 58, y: 58 }, { x: 140, y: 58 }, { x: 268, y: 58 }]}
+      />
+    );
+
+    expect(markup).toContain('data-connection-preview="true"');
+    expect(markup).toContain('data-connection-end="from"');
+    expect(markup).toContain('data-connection-end="to"');
+  });
+
   it('frustum-culls offscreen nodes when camera and viewport are provided', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [

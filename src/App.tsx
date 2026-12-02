@@ -15,7 +15,7 @@ import {
 import { clipboardFragmentBounds, createClipboardFragment, parseClipboardFragment, pasteClipboardFragment, serializeClipboardFragment, type SceneClipboardFragment } from './clipboard';
 import { SceneSvg } from './SceneSvg';
 import { SelectionContextBar } from './selectionContext';
-import { boundsIntersect, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
+import { boundsIntersect, boundaryConnectionAnchor, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
 import {
   containsBounds,
   adaptiveSmoothStrokePoint,
@@ -23,6 +23,7 @@ import {
   moveEdgeEndpoint,
   moveSelection,
   findEdgeConnections,
+  edgeKindForConnection,
   normalizeBounds,
   nudgeObjects,
   pointInBox,
@@ -767,11 +768,14 @@ export default function App() {
       const from = result.from ?? stroke[0];
       const to = result.to ?? stroke[stroke.length - 1];
       const { fromNode, toNode } = findEdgeConnections(next, from, to, 12 / strokeZoom);
-      next.edges.push(makeEdge(id, result.kind, from, to, {
+      const kind = edgeKindForConnection(next, result.kind, fromNode, toNode);
+      next.edges.push(makeEdge(id, kind, from, to, {
         fromId: fromNode?.id ?? null,
         toId: toNode?.id ?? null,
+        fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, from, 12 / strokeZoom) : undefined,
+        toAnchor: toNode ? boundaryConnectionAnchor(toNode, to, 12 / strokeZoom) : undefined,
         confidence: result.confidence,
-        role: result.kind === 'arrow' ? 'unknown' : 'divider',
+        role: kind === 'arrow' ? 'unknown' : 'divider',
         strokeWidth
       }));
       commitScene(next);
