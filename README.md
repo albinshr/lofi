@@ -19,7 +19,7 @@ npm run agent-space
 
 Open the printed keyed canvas URL (`/?k=...`), then configure your agent host to use the LoFi MCP server. Full agent control requires this local loopback server because the browser canvas is the scene authority; the Pages site is only the static canvas.
 
-The Pages workflow requests first-time enablement automatically. If repository policy blocks that, enable it once under **Settings → Pages → Build and deployment → Source → GitHub Actions**, then push to `main` or run the **Deploy Pages** workflow manually. After that, pushes to `main` publish the static canvas automatically.
+GitHub Pages is not enabled for this repository yet. Before the first deployment, enable it once under **Settings → Pages → Build and deployment → Source → GitHub Actions**, then push to `main` or run the **Deploy Pages** workflow manually. Until then the workflow skips deployment with a notice; after that, pushes to `main` publish the static canvas automatically.
 
 ## Who it is for
 
