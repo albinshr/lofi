@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoFi logo concepts</title>
+<style>
+:root {
+  --paper: #FFFFFF;
+  --outside: #E7E7E5;
+  --grid: #E9E9E7;
+  --ink: #181714;
+  --muted: #6F6D68;
+  --accent: #2563EB;
+  --hand: Noteworthy, Marker Felt, Segoe Print, Comic Sans MS, cursive;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 48px;
+  color: var(--ink);
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+    var(--outside);
+  background-size: 24px 24px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1120px; margin: 0 auto; }
+header { margin-bottom: 28px; }
+h1 { margin: 0; font-family: var(--hand); font-size: 42px; font-weight: 700; }
+header p { max-width: 620px; margin: 8px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.concept {
+  min-height: 270px;
+  padding: 24px;
+  border: 1px solid rgb(24 23 20 / 0.075);
+  border-radius: 24px;
+  corner-shape: squircle;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.58), 0 2px 4px rgb(31 32 38 / 0.06), 0 16px 44px rgb(31 32 38 / 0.06);
+}
+.concept-head { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; }
+h2 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: right; }
+.lockup { display: block; width: 220px; height: 80px; margin: 30px auto 22px; }
+.sizes { display: flex; align-items: end; justify-content: center; gap: 22px; padding-top: 14px; border-top: 1px solid var(--grid); }
+.sizes span { display: grid; justify-items: center; gap: 5px; color: var(--muted); }
+.sizes img { display: block; }
+.sizes small { font-size: 10px; }
+@media (max-width: 760px) { body { padding: 24px; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>LoFi logo concepts</h1>
+  <p>Six minimal directions using the product’s continuous squircles, grayscale ink, restrained blue accent, and hand-print typography.</p>
+</header>
+<div class="grid">
+
+  <section class="concept">
+    <div class="concept-head">
+      <h2>LF squircle</h2>
+      <p>Most direct. Continuous frame plus handwritten monogram.</p>
+    </div>
+    <img class="lockup" src="01-lf-squircle-lockup.svg" alt="LF squircle logo lockup">
+    <div class="sizes" aria-label="LF squircle small sizes">
+      <span><img src="01-lf-squircle-mark.svg" width="48" height="48" alt=""><small>48</small></span><span><img src="01-lf-squircle-mark.svg" width="32" height="32" alt=""><small>32</small></span><span><img src="01-lf-squircle-mark.svg" width="24" height="24" alt=""><small>24</small></span><span><img src="01-lf-squircle-mark.svg" width="16" height="16" alt=""><small>16</small></span>
+    </div>
+  </section>
+
+  <section class="concept">
+    <div class="concept-head">
+      <h2>Wireframe window</h2>
+      <p>Clearest product meaning. Tiny interface reduced to two strokes.</p>
+    </div>
+    <img class="lockup" src="02-wireframe-window-lockup.svg" alt="Wireframe window logo lockup">
+    <div class="sizes" aria-label="Wireframe window small sizes">
+      <span><img src="02-wireframe-window-mark.svg" width="48" height="48" alt=""><small>48</small></span><span><img src="02-wireframe-window-mark.svg" width="32" height="32" alt=""><small>32</small></span><span><img src="02-wireframe-window-mark.svg" width="24" height="24" alt=""><small>24</small></span><span><img src="02-wireframe-window-mark.svg" width="16" height="16" alt=""><small>16</small></span>
+    </div>
+  </section>
+
+  <section class="concept">
+    <div class="concept-head">
+      <h2>Nodeflow</h2>
+      <p>Semantic-graph identity. Two drawn nodes, one small accent connection.</p>
+    </div>
+    <img class="lockup" src="03-nodeflow-lockup.svg" alt="Nodeflow logo lockup">
+    <div class="sizes" aria-label="Nodeflow small sizes">
+      <span><img src="03-nodeflow-mark.svg" width="48" height="48" alt=""><small>48</small></span><span><img src="03-nodeflow-mark.svg" width="32" height="32" alt=""><small>32</small></span><span><img src="03-nodeflow-mark.svg" width="24" height="24" alt=""><small>24</small></span><span><img src="03-nodeflow-mark.svg" width="16" height="16" alt=""><small>16</small></span>
+    </div>
+  </section>
+
+  <section class="concept">
+    <div class="concept-head">
+      <h2>Paper frame</h2>
+      <p>Purest direction. One continuous hand-drawn frame, nothing else.</p>
+    </div>
+    <img class="lockup" src="04-paper-frame-lockup.svg" alt="Paper frame logo lockup">
+    <div class="sizes" aria-label="Paper frame small sizes">
+      <span><img src="04-paper-frame-mark.svg" width="48" height="48" alt=""><small>48</small></span><span><img src="04-paper-frame-mark.svg" width="32" height="32" alt=""><small>32</small></span><span><img src="04-paper-frame-mark.svg" width="24" height="24" alt=""><small>24</small></span><span><img src="04-paper-frame-mark.svg" width="16" height="16" alt=""><small>16</small></span>
+    </div>
+  </section>
+
+  <section class="concept">
+    <div class="concept-head">
+      <h2>Wave squircle</h2>
+      <p>Lo-fi signal reference. Abstract, quiet, and distinctive.</p>
+    </div>
+    <img class="lockup" src="05-wave-squircle-lockup.svg" alt="Wave squircle logo lockup">
+    <div class="sizes" aria-label="Wave squircle small sizes">
+      <span><img src="05-wave-squircle-mark.svg" width="48" height="48" alt=""><small>48</small></span><span><img src="05-wave-squircle-mark.svg" width="32" height="32" alt=""><small>32</small></span><span><img src="05-wave-squircle-mark.svg" width="24" height="24" alt=""><small>24</small></span><span><img src="05-wave-squircle-mark.svg" width="16" height="16" alt=""><small>16</small></span>
+    </div>
+  </section>
+
+  <section class="concept">
+    <div class="concept-head">
+      <h2>Send frame</h2>
+      <p>Draw-to-agent story. One accent arrow escapes the frame.</p>
+    </div>
+    <img class="lockup" src="06-send-frame-lockup.svg" alt="Send frame logo lockup">
+    <div class="sizes" aria-label="Send frame small sizes">
+      <span><img src="06-send-frame-mark.svg" width="48" height="48" alt=""><small>48</small></span><span><img src="06-send-frame-mark.svg" width="32" height="32" alt=""><small>32</small></span><span><img src="06-send-frame-mark.svg" width="24" height="24" alt=""><small>24</small></span><span><img src="06-send-frame-mark.svg" width="16" height="16" alt=""><small>16</small></span>
+    </div>
+  </section>
+</div>
+</main>
+</body>
+</html>
