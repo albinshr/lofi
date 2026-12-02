@@ -135,6 +135,19 @@ Creation and review tools:
 
 `stage_scene_patch` and replacement imports only stage a visible preview. The MCP server deliberately does not expose `apply_staged_patch`; application requires the canvas **Apply preview** control. If the canvas is closed, MCP tools return a clear “No LoFi canvas is connected” error rather than mutating hidden state.
 
+For MCP hosts that only support stdio commands, use the bundled adapter with the same tokenized HTTP URL:
+
+```json
+{
+  "mcpServers": {
+    "lofi": {
+      "command": "node",
+      "args": ["/absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs", "http://127.0.0.1:4174/mcp/<token>"]
+    }
+  }
+}
+```
+
 ## Host agent bridge
 
 LoFi does not embed its own agent conversation. The host agent owns prompts and feedback; the canvas owns drawing, preview, and confirmation. When the host can evaluate JavaScript in the browser surface, it uses `window.lofiHost`:

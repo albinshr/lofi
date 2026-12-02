@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium } from 'playwright';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const port = 42000 + Math.floor(Math.random() * 10000);
@@ -124,4 +125,16 @@ it('exposes MCP control with live canvas previews and a user-only apply boundary
   const diff = payload(diffResult);
   expect(diff.rev).toBe(appliedRev);
   expect(diff.upsertNodes.some((node) => node.id === labeled.id && node.label === 'Habits updated by MCP')).toBe(true);
+
+  const stdioClient = new Client({ name: 'agent-space-stdio-test', version: '0.1.0' }, { capabilities: {} });
+  await stdioClient.connect(new StdioClientTransport({
+    command: process.execPath,
+    args: ['scripts/lofi-mcp-stdio.mjs', mcpUrl],
+    cwd: root,
+    stderr: 'pipe'
+  }));
+  const stdioSummary = await stdioClient.callTool({ name: 'get_artifact_summary', arguments: {} });
+  expect(stdioSummary.isError).not.toBe(true);
+  expect(payload(stdioSummary).artifact.rev).toBe(appliedRev);
+  await stdioClient.close();
 });

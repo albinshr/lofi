@@ -40,10 +40,35 @@ const host = '127.0.0.1';
 const canvasHttpPath = '/';
 const canvasWsPath = `/canvas/${encodeURIComponent(token)}`;
 const mcpPath = `/mcp/${encodeURIComponent(token)}`;
+const invokePath = `/invoke/${encodeURIComponent(token)}`;
 const canvasUrl = `http://${host}:${port}${canvasHttpPath}`;
 const canvasWsUrl = `ws://${host}:${port}${canvasWsPath}`;
 const mcpUrl = `http://${host}:${port}${mcpPath}`;
 const standalonePath = fileURLToPath(new URL('../dist/lofi.html', import.meta.url));
+
+const REMOTE_METHODS = new Set([
+  'summary',
+  'scene',
+  'sceneWf',
+  'sceneDiff',
+  'selection',
+  'viewport',
+  'packet',
+  'generate',
+  'importWebsite',
+  'importScene',
+  'importWf',
+  'replaceWf',
+  'refine',
+  'stagePatch',
+  'cancelPreview',
+  'previousVersion',
+  'nextVersion',
+  'compare',
+  'revert',
+  'approve',
+  'implementationHandoff'
+]);
 
 let canvasSocket = null;
 const pending = new Map();
@@ -141,6 +166,40 @@ function writeJson(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
+function readRequestBody(req, maxBytes = 8 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let text = '';
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('request body too large'));
+        req.destroy();
+        return;
+      }
+      text += chunk;
+    });
+    req.on('end', () => resolve(text));
+    req.on('error', reject);
+  });
+}
+
+async function handleInvoke(req, res) {
+  try {
+    const body = JSON.parse(await readRequestBody(req));
+    const method = typeof body.method === 'string' ? body.method : '';
+    const args = Array.isArray(body.args) ? body.args : [];
+    if (!REMOTE_METHODS.has(method)) {
+      writeJson(res, 403, { ok: false, error: `method ${method || '(missing)'} is not available over the agent bridge` });
+      return;
+    }
+    const value = await invokeCanvas(method, args);
+    writeJson(res, 200, { ok: true, value });
+  } catch (error) {
+    writeJson(res, 200, { ok: false, error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 const server = createServer((req, res) => {
   void (async () => {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? `${host}:${port}`}`);
@@ -167,6 +226,15 @@ const server = createServer((req, res) => {
         return;
       }
       await handleMcp(req, res);
+      return;
+    }
+
+    if (url.pathname === invokePath) {
+      if (req.method !== 'POST') {
+        writeJson(res, 405, { error: 'method not allowed' });
+        return;
+      }
+      await handleInvoke(req, res);
       return;
     }
 
@@ -205,6 +273,7 @@ server.on('error', (error) => {
 server.listen(port, host, () => {
   console.log(`LoFi canvas: ${canvasUrl}`);
   console.log(`MCP endpoint: ${mcpUrl}`);
+  console.log(`Stdio adapter: node scripts/lofi-mcp-stdio.mjs '${mcpUrl}'`);
   if (bridgeToken.persisted && bridgeToken.path) console.log(`Bridge token: ${bridgeToken.path} (user-only, stable across restarts)`);
   console.log('Keep one canvas tab open. MCP agents can stage previews live; only the canvas Apply button applies them.');
   if (!existsSync(standalonePath)) console.log('Build missing: run npm run build and restart for the canvas UI.');

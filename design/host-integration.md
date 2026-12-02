@@ -41,6 +41,7 @@ Bridge behavior:
 - MCP exposes reads, generation/import, refinement staging, version navigation, approval, and implementation handoff. It does not expose staged-patch application because the protocol cannot prove that the user confirmed; the canvas **Apply preview** button remains the application boundary.
 - If no canvas is connected, MCP calls fail with an explicit connection error instead of mutating hidden state.
 - The canvas displays bridge connectivity and current agent activity in a small status pill.
+- Streamable HTTP is the primary transport. `scripts/lofi-mcp-stdio.mjs <tokenized-mcp-url>` adapts the same tools for hosts that only spawn stdio MCP servers; it is a forwarding client of the running agent-space daemon, not a second scene authority.
 
 ### IDE webview extension
 
