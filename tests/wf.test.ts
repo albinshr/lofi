@@ -21,7 +21,7 @@ function demoArtifact() {
       source: 'agent',
       confidence: 0.82,
       status: 'refined',
-      style: { stroke: 'accent', fill: 'none', strokeWidth: 3 },
+      style: { stroke: 'accent', fill: 'none', strokeWidth: 3, cornerRadius: 14, cornerSmoothing: 66 },
       snapped: true,
       sizeQuantum: 8,
       state: 'checked'
@@ -75,7 +75,7 @@ describe('.wf serialization', () => {
       state: 'checked'
     });
     expect(cta?.bounds).toEqual({ x: 24, y: 760, width: 160, height: 44 });
-    expect(cta?.style).toEqual({ stroke: 'accent', fill: 'none', strokeWidth: 3 });
+    expect(cta?.style).toEqual({ stroke: 'accent', fill: 'none', strokeWidth: 3, cornerRadius: 14, cornerSmoothing: 66 });
     expect(cta?.layout.snapped).toBe(true);
     expect(cta?.layout.sizeQuantum).toBe(8);
     expect(cta?.layout.constraints).toEqual(['snap-x', 'snap-y']);

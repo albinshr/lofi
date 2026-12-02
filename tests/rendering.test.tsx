@@ -206,4 +206,21 @@ describe('SVG rendering contract', () => {
     expect(markup).toContain('data-text-block="true"');
     expect(markup).toContain('data-state="checked"');
   });
+
+  it('uses continuous squircle corner metrics with role hierarchy and explicit overrides', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('button1', 'box', { x: 0, y: 0, width: 160, height: 44 }, { role: 'button', label: 'Save' }),
+      makeNode('card1', 'box', { x: 0, y: 80, width: 240, height: 160 }, { role: 'card', label: 'Card' }),
+      makeNode('screen1', 'group', { x: 300, y: 0, width: 390, height: 844 }, { role: 'screen.mobile', label: 'Mobile' }),
+      makeNode('custom1', 'box', { x: 0, y: 280, width: 120, height: 80 }, { role: 'panel', style: { cornerRadius: 18, cornerSmoothing: 90 } })
+    ];
+    const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} />);
+
+    expect(markup).toMatch(/data-node-id="button1"[^>]*data-corner-radius="12"[^>]*data-corner-smoothing="62"/);
+    expect(markup).toMatch(/data-node-id="card1"[^>]*data-corner-radius="22"[^>]*data-corner-smoothing="78"/);
+    expect(markup).toMatch(/data-node-id="screen1"[^>]*data-corner-radius="36"[^>]*data-corner-smoothing="86"/);
+    expect(markup).toMatch(/data-node-id="custom1"[^>]*data-corner-radius="18"[^>]*data-corner-smoothing="90"/);
+  });
+
 });

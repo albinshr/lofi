@@ -37,6 +37,7 @@ describe('compact scene serialization', () => {
     expect(parsed.nodes[0].id).toBe('n1');
     expect(parsed.nodes[0].bounds).toEqual({ x: 24.4, y: 48.4, width: 96.2, height: 72.4 });
     expect(parsed.nodes[0].state).toBe('checked');
+    expect(parsed.nodes[0].style.cornerRadius).toBeUndefined();
     expect(parsed.edges[0].fromId).toBe('n1');
     expect(parsed.metadata.nextNode).toBe(2);
   });
@@ -163,4 +164,16 @@ describe('compact scene serialization', () => {
     expect(JSON.stringify(packet)).not.toContain('Far question');
     expect(packet.openQuestions).toEqual([]);
   });
+
+  it('round-trips explicit squircle corner tokens without emitting defaults', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('n1', 'box', { x: 0, y: 0, width: 120, height: 80 }, { style: { cornerRadius: 18, cornerSmoothing: 84 } })];
+    const compact = toCompactArtifact(artifact);
+    expect(JSON.stringify(compact)).toContain('"cornerRadius":18');
+    expect(JSON.stringify(compact)).toContain('"cornerSmoothing":84');
+    const parsed = parseArtifact(serializeArtifact(artifact));
+    expect(parsed.nodes[0].style.cornerRadius).toBe(18);
+    expect(parsed.nodes[0].style.cornerSmoothing).toBe(84);
+  });
+
 });

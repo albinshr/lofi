@@ -82,4 +82,13 @@ describe('normalizeImportedScene', () => {
     });
     expect(artifact.edges).toHaveLength(0);
   });
+
+  it('accepts explicit corner radius and smoothing tokens', () => {
+    const artifact = normalizeImportedScene({
+      nodes: [{ id: 'card', role: 'card', x: 0, y: 0, width: 240, height: 160, cornerRadius: 24, cornerSmoothing: 82 }]
+    });
+    expect(artifact.nodes[0].style.cornerRadius).toBe(24);
+    expect(artifact.nodes[0].style.cornerSmoothing).toBe(82);
+  });
+
 });
