@@ -210,6 +210,7 @@ describe('intent notes', () => {
     expect(() => applySceneDiff(base, { ...generated, upsertIntentNotes: [] })).toThrow(/cannot be combined/);
     expect(() => applySceneDiff(base, { ...generated, deleteIntentNotes: [] })).toThrow(/cannot be combined/);
     expect(() => applySceneDiff(base, { ...generated, replaceIntentNotes: null } as unknown as Parameters<typeof applySceneDiff>[1])).toThrow(/replaceIntentNotes must be an array/);
+    expect(() => applySceneDiff(base, { ...generated, replaceIntentNotes: [null] } as unknown as Parameters<typeof applySceneDiff>[1])).toThrow(/intent note must be an object/);
     expect(() => applySceneDiff(base, { ...generated, replaceIntentNotes: [{ id: 'c2', body: 'duplicate', createdRev: 3 }, { id: 'c2', body: 'duplicate again', createdRev: 3 }] })).toThrow(/duplicate intent note ids/);
     expect(() => applySceneDiff(base, { ...generated, replaceIntentNotes: [{ id: 'c2', body: '   ', createdRev: 3 }] })).toThrow(/body must be a nonempty string/);
   });

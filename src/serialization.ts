@@ -426,10 +426,10 @@ export function applySceneDiff(base: Artifact, diff: SceneDiff): Artifact {
   if (diff.sinceRev !== base.rev) throw new Error(`stale diff: sinceRev ${diff.sinceRev}, scene rev ${base.rev}`);
   if (diff.artifact !== undefined) validateArtifactDiff(diff.artifact);
   if (diff.metadata !== undefined) validateMetadataDiff(diff.metadata);
-  if (diff.upsertIntentNotes !== undefined && !Array.isArray(diff.upsertIntentNotes)) throw new Error('diff upsertIntentNotes must be an array');
-  if (diff.deleteIntentNotes !== undefined && (!Array.isArray(diff.deleteIntentNotes) || diff.deleteIntentNotes.some((id) => typeof id !== 'string' || id === ''))) throw new Error('diff deleteIntentNotes must be an array of nonempty strings');
   if (diff.replaceIntentNotes !== undefined && !Array.isArray(diff.replaceIntentNotes)) throw new Error('diff replaceIntentNotes must be an array');
   if (diff.replaceIntentNotes !== undefined && (diff.upsertIntentNotes !== undefined || diff.deleteIntentNotes !== undefined)) throw new Error('diff replaceIntentNotes cannot be combined with upsertIntentNotes or deleteIntentNotes');
+  if (diff.upsertIntentNotes !== undefined && !Array.isArray(diff.upsertIntentNotes)) throw new Error('diff upsertIntentNotes must be an array');
+  if (diff.deleteIntentNotes !== undefined && (!Array.isArray(diff.deleteIntentNotes) || diff.deleteIntentNotes.some((id) => typeof id !== 'string' || id === ''))) throw new Error('diff deleteIntentNotes must be an array of nonempty strings');
   if (diff.upsertIntentNotes && new Set(diff.upsertIntentNotes.map((note) => note?.id)).size !== diff.upsertIntentNotes.length) throw new Error('diff upsertIntentNotes contains duplicate intent note ids');
   if (diff.replaceIntentNotes && new Set(diff.replaceIntentNotes.map((note) => note?.id)).size !== diff.replaceIntentNotes.length) throw new Error('diff replaceIntentNotes contains duplicate intent note ids');
   if (diff.nextNote !== undefined && (!Number.isInteger(diff.nextNote) || diff.nextNote < 1)) throw new Error('diff nextNote must be a positive integer');

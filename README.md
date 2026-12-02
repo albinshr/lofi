@@ -150,7 +150,7 @@ Tagged releases attach the portable `lofi.html`, the packaged `lofi-canvas.vsix`
 
 `npm run agent-space` is the portable agent transport. It serves the self-contained canvas and a Streamable HTTP MCP endpoint from the same loopback process. The browser canvas remains the scene authority; the MCP server forwards validated tool calls to that open canvas over a per-process WebSocket control channel whose bootstrap path is injected only into keyed canvas HTML or a validated IDE webview session. This keeps patch validation, revision checks, preview rendering, version history, and user confirmation in one implementation instead of cloning scene logic into the server.
 
-Because every MCP-capable agent space connects to the same endpoint, separate conversations can inspect or refine the same visible artifact. Reads and writes use the existing revision rules: agents pass `baseRev` when staging writes, stale writes are rejected, and `get_scene_diff` avoids resending unchanged objects. The canvas updates as soon as the agent call executes—there is no refresh or separate sync step.
+Because every MCP-capable agent space connects to the same endpoint, separate conversations can inspect or refine the same visible artifact. Reads and writes use the existing revision rules: agents pass `baseRev` when staging writes, stale writes are rejected, and `get_scene_diff` avoids resending unchanged visual objects while carrying authoritative `replaceIntentNotes`/`nextNote` state so note-only edits survive same-revision sync. The canvas updates as soon as the agent call executes—there is no refresh or separate sync step.
 
 Read tools:
 

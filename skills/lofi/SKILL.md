@@ -45,7 +45,7 @@ Token efficiency is part of the product. Do not pull the full scene by habit.
 
 1. Start with `get_artifact_summary`. Capture `artifact.rev`, artifact counts, active/approved version IDs, whether the working copy matches approval, active preview state, compare state, viewport, and bridge status.
 2. Use `get_viewport` when the user refers to what is visible or when viewport-scoped context is enough.
-3. Use `get_scene_diff({ sinceRev })` when you know an immutable revision to diff against. If it reports that the revision is unavailable, do not retry the same call; fall back to the smallest projection that can answer the question.
+3. Use `get_scene_diff({ sinceRev })` when you know an immutable revision to diff against. Treat `replaceIntentNotes` as the complete current note list even when it is empty or the visual revision is unchanged; never merge it with local notes or legacy upsert/delete channels. If it reports that the revision is unavailable, do not retry the same call; fall back to the smallest projection that can answer the question.
 4. Use `get_packet` with `projection: "summary"`, `"viewport"`, or `"selection"` when a standard packet is useful. Prefer projections over full-scene reads.
 5. Use `get_scene` only when you need missing structured node/edge fields, exact geometry, or IDs that smaller reads do not provide.
 6. Use `get_scene_wf` only for direct whole-scene editing with `replace_wf`.

@@ -99,11 +99,12 @@ This preserves transparency without sacrificing token efficiency.
 
 ### Revision and diff sync
 
-- Every applied mutation batch moves artifact `rev` forward to the next unused workspace revision. Within one linear branch this is usually exactly 1; branched version history may skip numbers to keep revisions monotonic.
+- Every applied visual mutation batch moves artifact `rev` forward to the next unused workspace revision. Within one linear branch this is usually exactly 1; branched version history may skip numbers to keep revisions monotonic. Intent-note-only coordination mutations do not move the visual `rev`.
 - Agents pass `baseRev` when writing.
 - The server rejects stale writes instead of silently overwriting newer user edits.
 - Responses return `rev` and changed IDs; include an inverse patch only when requested.
 - Unchanged objects are never resent in a diff response.
+- Because visual `rev` cannot order note-only changes, every generated scene diff carries authoritative coordination state: `replaceIntentNotes` is the complete current compact note array (possibly `[]`) and `nextNote` is the current safe allocation counter, even when unchanged. Consumers replace local note state with `replaceIntentNotes`; `upsertIntentNotes` and `deleteIntentNotes` are legacy input-only channels and must not be combined with `replaceIntentNotes`.
 - If the client has no local state, it may fetch `summary` first and hydrate only needed regions.
 
 Patch operations use semantic verbs:
@@ -168,7 +169,7 @@ Planned token and rendering tools remain `get_tokens`, `upsert_tokens`, `import_
 
 MCP rules:
 
-- `get_scene_diff` requires `sinceRev` when the agent has prior state.
+- `get_scene_diff` requires `sinceRev` when the agent has prior state; treat its `replaceIntentNotes` array as authoritative even when empty, unchanged, or returned for an unchanged visual revision.
 - `stage_scene_patch` requires `baseRev` and does not mutate the working scene.
 - Do not expose staged-patch application over MCP unless the transport can prove user confirmation. The current MCP server intentionally omits it; the user applies previews through the visible canvas control.
 - `discard_staged_patch` drops a rejected proposal without changing `rev`.

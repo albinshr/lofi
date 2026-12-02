@@ -87,7 +87,7 @@ Read methods:
 - `viewport()` returns camera state, screen size, and the current world-space viewport rectangle.
 - `scene()` returns the compact full scene when the agent needs exact offscreen geometry.
 - `sceneWf()` returns the full scene in the line-oriented `.wf` format when the agent will read or edit the whole scene as text.
-- `sceneDiff(sinceRev)` returns unchanged-object-free changes since a known immutable version revision, or fails when that revision is unavailable.
+- `sceneDiff(sinceRev)` returns unchanged-object-free visual changes since a known immutable version revision plus authoritative current intent-note state. `replaceIntentNotes` (possibly empty) and safe `nextNote` are present even when `sinceRev` equals the current visual revision; consumers must replace, not merge, local notes. It fails when that revision is unavailable.
 - `selection()` returns the current selected object IDs.
 - `intentNotes()` returns all structured intent notes with explicit target ids, creation revision, status, and resolution provenance. Compact payloads omit the default `status: "open"`; treat a missing status as `open`.
 - `pendingIntentNotes()` returns only `queued`, `interpreting`, `preview-ready`, and `stale` notes awaiting agent/user resolution.

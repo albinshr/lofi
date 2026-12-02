@@ -25,6 +25,7 @@ Core safety rules:
 - There is intentionally no apply_staged_patch tool. Do not try to bypass that boundary.
 - Always stage patches with the current baseRev from the smallest useful read. If staging fails as stale, reread and rebase.
 - Prefer get_artifact_summary, get_scene_diff, get_viewport, get_selection, or get_packet over get_scene for routine synchronization.
+- When consuming get_scene_diff, treat replaceIntentNotes as the complete current note list (possibly empty) and nextNote as the safe allocation counter; never merge replacement notes with local notes or combine them with legacy upsert/delete note channels.
 - Preserve user labels, naming, formatting, low-fi grayscale tokens, and explicit uncertainty.
 - When intent notes are present, read get_pending_intent_notes or the intent-notes resources. Treat targetIds as authoritative, include sourceNoteId provenance in patch operations when possible, and never mark notes resolved yourself.
 
@@ -80,7 +81,7 @@ export function createLofiMcpServer(invokeCanvas) {
   noArgs('get_intent_notes', 'Read all structured object-anchored intent notes with status, targets, creation revisions, and resolution provenance.', 'intentNotes');
   noArgs('get_pending_intent_notes', 'Read queued, interpreting, preview-ready, or stale intent notes awaiting agent/user resolution. Treat targetIds as authoritative and preserve sourceNoteId provenance.', 'pendingIntentNotes');
 
-  tool('get_scene_diff', 'Read only changes since a known immutable scene revision. Falls back with an error when that revision is unavailable.', {
+  tool('get_scene_diff', 'Read visual changes since a known immutable scene revision plus authoritative replaceIntentNotes/nextNote coordination state, including same-revision note-only updates. Falls back with an error when that revision is unavailable.', {
     sinceRev: z.number().int().nonnegative().describe('Known artifact revision to diff against')
   }, READ_ONLY, async ({ sinceRev }) => invokeJson(invokeCanvas, 'sceneDiff', [sinceRev]));
 
