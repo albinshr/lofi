@@ -208,4 +208,6 @@ This is the only semantic editing surface needed for the MVP.
 - Text contrast is at least 4.5:1.
 - Selection is indicated by outline and handles, not color alone.
 - Semantic object metadata must be inspectable without relying on pixels.
+- Keyboard users can navigate semantic objects without a pointer. The focused object receives a visible high-contrast halo and a meaningful accessible name; selection state is announced politely.
+- Toolbar and canvas chrome remain usable in narrow viewports down to 320px without overlapping critical actions.
 - Reduced-motion disables settle and fade animation.

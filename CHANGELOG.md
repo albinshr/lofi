@@ -9,11 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- MVP canvas with a minimal toolset: Select, Shape, Arrow, Erase, Text, with conservative sketch recognition that treats ambiguous strokes as annotations.
-- Semantic scene graph as the single source of truth, with nodes, edges, semantic roles, exact world-space geometry, and HTML/CSS/SVG rendering.
-- Versioned artifacts: every applied change commits a new version with backward and forward navigation, and agent mutations land through a preview-and-confirm boundary.
-- Line-oriented `.wf` representation for compact, token-efficient scene exchange, including `sceneWf`/`replaceWf` whole-scene edit round-trips with revision diffs.
-- MCP bridge (`scripts/lofi-mcp-core.mjs`, `scripts/lofi-mcp-stdio.mjs`) and agent space server (`npm run agent-space`) so host agents can import websites and scenes, stage previewed replacements, and read compact scene state.
-- VS Code extension packaging (`extension/lofi-canvas.vsix`) that embeds the standalone canvas in an editor panel.
-- Intent-note foundations: structured, object-anchored correction metadata with explicit targets, status, provenance, and resolution.
-- Design documentation under `design/` covering positioning, product, interaction model, scene graph, agent loop, token efficiency, visual system, host integration, and MVP scope.
+- MVP canvas with a minimal toolset: Select, Shape, Arrow, Erase, and Text, with conservative sketch recognition that treats ambiguous strokes as annotations.
+- Semantic scene graph as the source of truth, with nodes, edges, semantic roles, exact scene-space geometry, stable sizing across camera zoom, and HTML/CSS/SVG rendering.
+- Versioned artifacts with backward/forward navigation, compare mode, visible dirty working-copy state, recovery after deletion, and explicit canvas approval.
+- Agent correction membrane: agents can stage patches, but every mutation shows recognized input, inferred action, affected targets, uncertainty, rationale, and post-patch ghost geometry before the user applies it in the canvas.
+- Canvas-only approval and preview application. MCP and the remote bridge intentionally expose no `approve` or `applyPreview` capability, and implementation handoff is read-only.
+- Implementation handoff packets that fail closed for unapproved visual or coordination changes and embed the approved scene as compact `.wf` text.
+- Structured intent notes: object/edge-targeted `C` composer, explicit target IDs, queue/send batching, status/provenance/resolution lifecycle, compact serialization, `.wf` persistence, authoritative diff synchronization, and handoff blocking for unresolved notes.
+- Canonical correction proofs for an internal support console and intent-note batch correction, including browser regression coverage.
+- MCP server and agent-space loopback server with compact scene summaries, viewport projections, scene diffs, `.wf` reads, imports, replacement staging, patch staging, intent-note reads, version navigation, compare/revert review operations, and implementation handoff.
+- Token-scoped loopback Server-Sent Events stream for `intentNotesQueued` wake signals, with MCP polling and manual host prompts documented as fallbacks.
+- VS Code-compatible extension packaging that opens the canvas in an editor panel and discovers the current loopback bridge session.
+- Keyboard object access: previous/next semantic object navigation including offscreen objects, visible focus halo, accessible names, Enter/Space selection, Shift+Enter multi-selection, 1px/8px nudging, tool arming, live announcements, focus restoration, and trusted Playwright coverage.
+- Website, scene, image-reconstruction, and `.wf` import paths that create editable semantic artifacts rather than screenshots. Website HTML must be fetched by the host agent outside the canvas.
+- Line-oriented `.wf` interchange for token-efficient scene exchange, exact IDs, note records, provenance, and whole-scene edit round-trips.
+- Operator skill at `skills/lofi/SKILL.md` for coding agents using the canvas and MCP surface.
+- Token benchmark comparing `.wf` with equivalent compact JSON in `evaluation/token-benchmark.md`.
+- Design documentation covering positioning, product, interaction model, scene graph, agent loop, token efficiency, visual system, host integration, and MVP scope.
+
+### Security
+
+- Agent space binds to loopback, validates Host and browser Origin headers, separates the stable MCP token from the per-process canvas key, and stores local credentials in user-private files.
+- Canvas WebSocket access uses a fixed nonsecret `/canvas` path plus mutual HMAC-SHA256 challenge/response proof. Invoke traffic is refused before authentication, unauthenticated sockets expire and are capped, and one authenticated canvas is active per agent-space process.
+- Keyed canvas bootstrap injection is exact-match only; unkeyed and wrong-key pages receive no bridge configuration or credentials.
+- The stdio MCP adapter rejects tokenized argv URLs and trusts only user-private generated configuration or explicit environment configuration.
+- Website HTML fetching is outside the canvas trust boundary; the canvas does not make network requests for remote sites.
+- Standalone builds include restrictive CSP metadata for the portable single-file canvas.
+
+### Verification
+
+- 255 unit/integration tests across 36 files.
+- 22 browser regression files, including trusted keyboard accessibility, correction membrane, note safety, malformed-patch validation, website import, and canonical proof coverage.
+- TypeScript strict check, production build, standalone `dist/lofi.html` build, and token benchmark are part of the repeatable verification flow.

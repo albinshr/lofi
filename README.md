@@ -19,7 +19,7 @@ npm run agent-space
 
 Open the printed keyed canvas URL (`/?k=...`), then configure your agent host to use the LoFi MCP server. Full agent control requires this local loopback server because the browser canvas is the scene authority; the Pages site is only the static canvas.
 
-GitHub Pages is not enabled for this repository yet. Before the first deployment, enable it once under **Settings → Pages → Build and deployment → Source → GitHub Actions**, then push to `main` or run the **Deploy Pages** workflow manually. After that, pushes to `main` publish the static canvas automatically.
+The Pages workflow requests first-time enablement automatically. If repository policy blocks that, enable it once under **Settings → Pages → Build and deployment → Source → GitHub Actions**, then push to `main` or run the **Deploy Pages** workflow manually. After that, pushes to `main` publish the static canvas automatically.
 
 ## Who it is for
 
@@ -126,7 +126,7 @@ If the board already has content, `generate(prompt)` does not overwrite it. It s
 
 A compact AI R&D feedback-loop example lives at [`examples/ai-rd-feedback-loop.json`](examples/ai-rd-feedback-loop.json), with the line-oriented interchange version at [`examples/ai-rd-feedback-loop.wf`](examples/ai-rd-feedback-loop.wf). The `.wf` format is specified in [Token-efficient architecture](design/token-efficiency.md#wf-line-format). A focused website-import fixture lives at [`examples/customer-service.html`](examples/customer-service.html), with its browser regression in [`tests/browser/website-import.js`](tests/browser/website-import.js). The canonical internal-tool correction proof lives at [`examples/support-console/README.md`](examples/support-console/README.md), with its end-to-end browser regression in [`tests/browser/internal-tool-correction.js`](tests/browser/internal-tool-correction.js).
 
-On the board, press **V** for the pointer (Select), **D** for Shape, **A** for Arrow, **E** to erase, and **T** for text. Press **S** to toggle automatic shape snapping without switching tools. Press **Enter** to apply an active preview. Copy, cut, and paste selected objects with **Cmd/Ctrl+C**, **Cmd/Ctrl+X**, and **Cmd/Ctrl+V**. Export the scene as an editable `.wf` file with **Cmd/Ctrl+S**, or drag a `.wf` file onto the canvas to import it. Use **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
+On the board, press **V** for the pointer (Select), **D** for Shape, **A** for Arrow, **E** to erase, and **T** for text. Press **S** to toggle automatic shape snapping without switching tools. Use **[** and **]** to move keyboard focus through semantic objects, **Enter/Space** to select the focused object, and arrow keys to nudge selection. Press **Enter** to apply an active preview. Copy, cut, and paste selected objects with **Cmd/Ctrl+C**, **Cmd/Ctrl+X**, and **Cmd/Ctrl+V**. Export the scene as an editable `.wf` file with **Cmd/Ctrl+S**, or drag a `.wf` file onto the canvas to import it. Use **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
 
 
 ## Open in your IDE

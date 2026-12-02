@@ -47,6 +47,8 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - `Delete` or `Backspace` removes selected objects.
 - Erase removes drawn objects and edges, but never screen frames.
 - The small close control next to a screen frame's label removes the frame and contained objects; drawing an X remains ordinary ink.
+- `[` and `]` move keyboard focus to the previous or next semantic object, including objects outside the current viewport; the camera corrects enough to reveal the focused object.
+- `Enter` or `Space` selects the focused object. `Shift+Enter` toggles it in a multi-selection.
 - Arrow keys move selection by `1px`.
 - `Shift+Arrow` moves selection by `8px`.
 - `Cmd/Ctrl+C` copies the selected objects and connecting edges as a semantic scene fragment.
@@ -112,7 +114,10 @@ Tool and autosnap buttons carry a tiny corner letter showing their key, so short
 | Shape | `D` |
 | Arrow | `A` |
 | Erase | `E` |
-| Text | `T` |
+| Text | `T`, then click or press `Enter` for viewport-center insertion |
+| Focus previous/next object | `[` / `]` |
+| Select focused object | `Enter` or `Space` |
+| Toggle focused object in selection | `Shift+Enter` |
 | Create intent note for selection | `C` |
 | Toggle autosnap | `S` |
 | Apply active preview | `Enter` when not editing text |

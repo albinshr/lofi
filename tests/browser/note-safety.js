@@ -7,6 +7,13 @@
   };
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
+  const waitFor = async (predicate) => {
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      if (predicate()) return true;
+      await settle();
+    }
+    return predicate();
+  };
   const host = window.lofiHost;
   const clickControl = async (label) => {
     const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
@@ -188,9 +195,10 @@
     ops: [{ op: 'replaceArtifact', artifact: cleanReplacement, sourceNoteId: raceNote }]
   }, { inferredActions: ['replace the artifact and resolve the source note'] });
   check(cleanStage.ok, `unraced replacement with note provenance did not stage: ${cleanStage.message}`);
+  await settle();
   check(await clickControl('Apply preview'), 'unraced replacement apply control did not run');
-  check(scene().title === 'Clean replacement applied', 'unraced replacement did not apply its visual change');
-  check(noteStatus(raceNote) === 'applied' && Boolean(note(raceNote)?.resolution), 'unraced replacement did not resolve its source note');
+  check(await waitFor(() => scene().title === 'Clean replacement applied'), 'unraced replacement did not apply its visual change');
+  check(await waitFor(() => noteStatus(raceNote) === 'applied' && Boolean(note(raceNote)?.resolution)), 'unraced replacement did not resolve its source note');
 
   const movePatch = await host.stagePatch({ baseRev: scene().rev, ops: [{ op: 'move', id: 'cta', x: 120, y: 24 }] }, {});
   check(movePatch.ok, `visual move patch did not stage: ${movePatch.message}`);
