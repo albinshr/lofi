@@ -13,9 +13,9 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const port = 42000 + Math.floor(Math.random() * 10000);
+let port = 0;
 const token = 'test-token';
-const mcpUrl = `http://127.0.0.1:${port}/mcp/${token}`;
+let mcpUrl = '';
 
 let server;
 let browser;
@@ -23,6 +23,22 @@ let page;
 let client;
 let canvasKey;
 const mainServerHome = mkdtempSync(join(tmpdir(), 'lofi-agent-space-main-home-'));
+
+function getAvailablePort() {
+  return new Promise((resolve, reject) => {
+    const probe = createHttpServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      if (!address || typeof address === 'string') {
+        probe.close(() => reject(new Error('could not allocate a loopback test port')));
+        return;
+      }
+      const availablePort = address.port;
+      probe.close((error) => error ? reject(error) : resolve(availablePort));
+    });
+  });
+}
 
 function waitForServer(process) {
   return new Promise((resolve, reject) => {
@@ -214,6 +230,8 @@ async function waitForValue(check, timeoutMs = 2000) {
 }
 
 beforeAll(async () => {
+  port = await getAvailablePort();
+  mcpUrl = `http://127.0.0.1:${port}/mcp/${token}`;
   execFileSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: root, stdio: 'pipe' });
   execFileSync(process.execPath, ['scripts/build-standalone.mjs'], { cwd: root, stdio: 'pipe' });
   server = spawn(process.execPath, ['scripts/lofi-agent-space.mjs'], {
@@ -453,7 +471,7 @@ it('allows intent note methods through the invoke channel', async () => {
 });
 
 it('reaps websocket connections that never complete mutual authentication', async () => {
-  const targetPort = 44000 + Math.floor(Math.random() * 10000);
+  const targetPort = await getAvailablePort();
   const isolatedToken = 'handshake-timeout-test-token';
   const child = await startAgentSpace(targetPort, { LOFI_BRIDGE_TOKEN: isolatedToken, LOFI_CANVAS_READY_TIMEOUT_MS: '400' });
   const sockets = [];
@@ -490,7 +508,7 @@ it('reaps websocket connections that never complete mutual authentication', asyn
 }, 10000);
 
 it('caps concurrent unauthenticated canvas sockets', async () => {
-  const targetPort = 47000 + Math.floor(Math.random() * 2000);
+  const targetPort = await getAvailablePort();
   const isolatedToken = 'unready-cap-test-token';
   const child = await startAgentSpace(targetPort, {
     LOFI_BRIDGE_TOKEN: isolatedToken,
@@ -515,7 +533,7 @@ it('caps concurrent unauthenticated canvas sockets', async () => {
 }, 10000);
 
 it('does not leak the canvas key or execute invokes against a fake server before mutual proof', async () => {
-  const fakePort = 49000 + Math.floor(Math.random() * 1000);
+  const fakePort = await getAvailablePort();
   const realCanvas = await rawHttpRequest({ port, path: `/?k=${canvasKey}` });
   const fakeHtml = realCanvas.body.replace(
     `ws://127.0.0.1:${port}/canvas`,
@@ -576,7 +594,7 @@ it('does not leak the canvas key or execute invokes against a fake server before
 }, 10000);
 
 it('requires mutual canvas key proof and rejects invocations for a displaced socket', async () => {
-  const targetPort = 43000 + Math.floor(Math.random() * 10000);
+  const targetPort = await getAvailablePort();
   const isolatedToken = 'handshake-test-token';
   const child = await startAgentSpace(targetPort, { LOFI_BRIDGE_TOKEN: isolatedToken });
   const sockets = [];
@@ -651,7 +669,7 @@ it('requires mutual canvas key proof and rejects invocations for a displaced soc
 }, 10000);
 
 it('republishes authenticated intent-note events over the token-scoped event stream', async () => {
-  const targetPort = 56000 + Math.floor(Math.random() * 3000);
+  const targetPort = await getAvailablePort();
   const isolatedToken = 'event-stream-test-token';
   const child = await startAgentSpace(targetPort, { LOFI_BRIDGE_TOKEN: isolatedToken });
   const sockets = [];
@@ -715,7 +733,7 @@ it('writes a private bridge session file without the MCP token and removes only 
   const home = mkdtempSync(join(tmpdir(), 'lofi-bridge-session-home-'));
   const configDir = join(home, '.config', 'lofi');
   const sessionPath = join(configDir, 'canvas-bridge.json');
-  const targetPort = 54000 + Math.floor(Math.random() * 3000);
+  const targetPort = await getAvailablePort();
   const sessionToken = 'session-file-test-token';
   let child;
   try {
@@ -758,7 +776,7 @@ it('writes a private bridge session file without the MCP token and removes only 
     child = undefined;
     expect(existsSync(sessionPath)).toBe(false);
 
-    const replacementPort = 54000 + Math.floor(Math.random() * 3000);
+    const replacementPort = await getAvailablePort();
     child = spawn(process.execPath, ['scripts/lofi-agent-space.mjs'], {
       cwd: root,
       env: { ...process.env, HOME: home, LOFI_PORT: String(replacementPort), LOFI_BRIDGE_TOKEN: sessionToken },
@@ -780,7 +798,7 @@ it('rotates unsafe bridge token storage instead of repairing it in place on POSI
   const home = mkdtempSync(join(tmpdir(), 'lofi-agent-space-home-'));
   const configDir = join(home, '.config', 'lofi');
   const tokenPath = join(configDir, 'agent-space.json');
-  const targetPort = 43000 + Math.floor(Math.random() * 10000);
+  const targetPort = await getAvailablePort();
   let child;
   try {
     mkdirSync(configDir, { recursive: true });
@@ -815,7 +833,7 @@ it('replaces symlinked bridge token storage without trusting or mutating the tar
   const tokenPath = join(configDir, 'agent-space.json');
   const targetPath = join(home, 'foreign-target.json');
   const targetToken = 'b'.repeat(32);
-  const targetPort = 51000 + Math.floor(Math.random() * 2000);
+  const targetPort = await getAvailablePort();
   let child;
   try {
     mkdirSync(configDir, { recursive: true, mode: 0o700 });
