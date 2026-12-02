@@ -133,7 +133,7 @@ function connectCanvas(ws) {
   ws.send(JSON.stringify({ type: 'hello', format: 'lofi-agent-space/v1' }));
 }
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
 
 function injectedCanvasHtml() {
   if (!existsSync(standalonePath)) return null;
@@ -166,7 +166,7 @@ function writeJson(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
-function readRequestBody(req, maxBytes = 8 * 1024 * 1024) {
+function readRequestBody(req, maxBytes = 16 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
     let text = '';
