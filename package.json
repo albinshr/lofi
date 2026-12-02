@@ -1,12 +1,12 @@
 {
-  "name": "lofi",
+  "name": "wireframe",
   "private": true,
   "version": "0.1.1",
-  "description": "Simple semantic design workspace for technical non-designers inside agentic development tools.",
+  "description": "wireframe — an agent-native wireframe canvas for AI coding tools",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/albinshr/lofi.git"
+    "url": "git+https://github.com/albinshr/wireframe.git"
   },
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
@@ -22,7 +22,7 @@
     "lint": "tsc --noEmit",
     "bench:tokens": "node scripts/benchmark-wf-tokens.mjs",
     "preview": "npm run build && node scripts/serve-dist.mjs",
-    "agent-space": "npm run build && node scripts/lofi-agent-space.mjs",
+    "agent-space": "npm run build && node scripts/wireframe-agent-space.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "extension": "npm run build && node scripts/build-extension.mjs"

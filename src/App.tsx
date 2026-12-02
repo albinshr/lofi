@@ -51,11 +51,11 @@ import { normalizeImportedScene } from './sceneimport';
 import { createAgentPacket, diffArtifacts, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions, type SceneDiff } from './serialization';
 import { parseWf, serializeWf } from './wf';
 import { connectAgentBridge, type AgentBridgeEventSender, type AgentBridgeStatus } from './agentBridge';
-import type { LofiHostApi, LofiHostPatchExplanation, LofiHostResult, LofiHostSummary, LofiHostViewport } from './host';
+import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary, WireframeHostViewport } from './host';
 
-type LofiHostInternalApi = LofiHostApi & {
-  applyPreview: () => Promise<LofiHostResult>;
-  approve: () => Promise<LofiHostResult>;
+type WireframeHostInternalApi = WireframeHostApi & {
+  applyPreview: () => Promise<WireframeHostResult>;
+  approve: () => Promise<WireframeHostResult>;
 };
 import {
   appendVersion,
@@ -109,8 +109,8 @@ interface IntentTarget {
 }
 
 const TEXT_MAX_WIDTH = 480;
-const SCENE_CLIPBOARD_MIME = 'application/x-lofi-scene';
-const LEGACY_SCENE_CLIPBOARD_MIME = 'application/x-wireframe-scene';
+const SCENE_CLIPBOARD_MIME = 'application/x-wireframe-scene';
+const LEGACY_SCENE_CLIPBOARD_MIME = 'application/x-lofi-scene';
 const CHROME_TARGET_SELECTOR = 'button, input, textarea, select, summary, .preview-panel, .selection-context, .version-controls, .intent-batch, .intent-composer, .compare-chrome, .object-navigator, .empty-state, .agent-status, .bridge-status, .text-editor-shell';
 
 function AgentStatus({
@@ -216,7 +216,7 @@ export default function App() {
   const compareModeRef = useRef(compareMode);
   const compareSideRef = useRef<'current' | 'previous'>(compareSide);
   const agentStatusRef = useRef(agentStatus);
-  const hostActionsRef = useRef<LofiHostInternalApi | null>(null);
+  const hostActionsRef = useRef<WireframeHostInternalApi | null>(null);
   const bridgeEventRef = useRef<AgentBridgeEventSender | null>(null);
   const clipboardRef = useRef<SceneClipboardFragment | null>(null);
   const pasteCountRef = useRef(0);
@@ -284,7 +284,7 @@ export default function App() {
     setVersionHistoryState(next);
   }
 
-  function agentResult(ok: boolean, message: string): LofiHostResult {
+  function agentResult(ok: boolean, message: string): WireframeHostResult {
     setAgentStatus(message, !ok);
     return { ok, message };
   }
@@ -834,7 +834,7 @@ export default function App() {
 
   function isCanvasKeyboardContext(target: EventTarget | null): boolean {
     if (!(target instanceof Element)) return false;
-    return target === viewportRef.current || Boolean(target.closest('[data-lofi-scene], [data-object-navigator]'));
+    return target === viewportRef.current || Boolean(target.closest('[data-wireframe-scene], [data-object-navigator]'));
   }
 
 
@@ -1343,7 +1343,7 @@ export default function App() {
     restoreFocusWhenOrphaned(composerRestoreFocusRef);
   }
 
-  function sendOpenIntentNotes(): LofiHostResult {
+  function sendOpenIntentNotes(): WireframeHostResult {
     if (editingLocked()) return agentResult(false, 'Cannot send intent notes while compare mode locks editing.');
     const currentArtifact = artifactRef.current;
     const openNotes = (currentArtifact.intentNotes ?? []).filter((note) => note.status === 'open');
@@ -1362,7 +1362,7 @@ export default function App() {
       count: noteIds.length
     };
     const bridgeEventSent = bridgeEventRef.current?.('intentNotesQueued', eventPayload) ?? false;
-    window.dispatchEvent(new CustomEvent('lofi:intent-notes-queued', { detail: eventPayload }));
+    window.dispatchEvent(new CustomEvent('wireframe:intent-notes-queued', { detail: eventPayload }));
     const prompt = manualIntentNotePrompt(noteIds);
     setIntentHostPrompt(prompt);
     const transportDetail = bridgeEventSent
@@ -1426,7 +1426,7 @@ export default function App() {
         return note.status === 'queued' || note.status === 'interpreting' || note.status === 'preview-ready' || note.status === 'stale';
       });
     return {
-      format: 'lofi-intent-notes/v1' as const,
+      format: 'wireframe-intent-notes/v1' as const,
       artifactId: currentArtifact.id,
       rev: currentArtifact.rev,
       notes
@@ -1644,7 +1644,7 @@ export default function App() {
     applyCamera(fitCameraToArtifact(result.artifact, viewportSizeRef.current));
   }
 
-  function generateInitialArtifact(prompt: string): LofiHostResult | Promise<LofiHostResult> {
+  function generateInitialArtifact(prompt: string): WireframeHostResult | Promise<WireframeHostResult> {
     const trimmed = prompt.trim();
     if (!trimmed) return agentResult(false, 'A project prompt is required before generation.');
     const websiteUrl = standaloneWebsiteUrl(trimmed);
@@ -1652,7 +1652,7 @@ export default function App() {
     return commitGeneratedArtifact(generateProjectArtifact(trimmed), 'Agent-generated artifact');
   }
 
-  async function importWebsiteArtifact(url: string, suppliedHtml?: string): Promise<LofiHostResult> {
+  async function importWebsiteArtifact(url: string, suppliedHtml?: string): Promise<WireframeHostResult> {
     let normalizedUrl: string;
     try {
       normalizedUrl = normalizeWebsiteUrl(url, window.location.href);
@@ -1674,7 +1674,7 @@ export default function App() {
     }
   }
 
-  function importSceneArtifact(scene: Parameters<typeof normalizeImportedScene>[0]): LofiHostResult {
+  function importSceneArtifact(scene: Parameters<typeof normalizeImportedScene>[0]): WireframeHostResult {
     try {
       const generated = normalizeImportedScene(scene);
       return commitGeneratedArtifact(generated, `Agent-imported scene: ${generated.title}`);
@@ -1683,7 +1683,7 @@ export default function App() {
     }
   }
 
-  function importWfArtifact(text: string): LofiHostResult {
+  function importWfArtifact(text: string): WireframeHostResult {
     try {
       const generated = parseWf(text);
       generated.metadata.importedVia = 'wf-file';
@@ -1693,7 +1693,7 @@ export default function App() {
     }
   }
 
-  function replaceWfArtifact(text: string): LofiHostResult {
+  function replaceWfArtifact(text: string): WireframeHostResult {
     try {
       const replacement = parseWf(text);
       const affectedTargets = [...artifactRef.current.nodes.map((node) => node.id), ...artifactRef.current.edges.map((edge) => edge.id)].sort();
@@ -1723,7 +1723,7 @@ export default function App() {
     importWfFile(file);
   }
 
-  function commitGeneratedArtifact(generated: Artifact, note: string): LofiHostResult {
+  function commitGeneratedArtifact(generated: Artifact, note: string): WireframeHostResult {
     if (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0) {
       const reservedIds = new Set<string>();
       for (const version of versionHistoryRef.current?.versions ?? []) {
@@ -1770,7 +1770,7 @@ export default function App() {
     return agentResult(true, `Generated ${artifactLabel} as ${versionId}.`);
   }
 
-  function currentViewportState(): LofiHostViewport {
+  function currentViewportState(): WireframeHostViewport {
     const cameraState = { ...cameraRef.current };
     const size = { ...viewportSizeRef.current };
     const worldBounds = viewportWorldBounds(cameraState, size);
@@ -1807,7 +1807,7 @@ export default function App() {
     return packet;
   }
 
-  function requestRefinement(feedbackText = feedbackRef.current): LofiHostResult {
+  function requestRefinement(feedbackText = feedbackRef.current): WireframeHostResult {
     if (artifactRef.current.nodes.length === 0 && artifactRef.current.edges.length === 0) {
       return agentResult(false, 'Generate or draw an artifact before requesting refinement.');
     }
@@ -1891,7 +1891,7 @@ export default function App() {
     }
   }
 
-  function stagePatch(patch: ScenePatch, explanation: LofiHostPatchExplanation = {}): LofiHostResult {
+  function stagePatch(patch: ScenePatch, explanation: WireframeHostPatchExplanation = {}): WireframeHostResult {
     if (!patch || !Array.isArray(patch.ops)) return agentResult(false, 'A staged patch must include an ops array.');
     const baseArtifact = artifactRef.current;
     if (hasBlankSourceNoteReference(patch, explanation)) {
@@ -1933,7 +1933,7 @@ export default function App() {
     return agentResult(true, 'Patch preview ready. Apply it only if the interpretation is correct.');
   }
 
-  function applyActivePreview(): LofiHostResult {
+  function applyActivePreview(): WireframeHostResult {
     const currentPreview = previewRef.current;
     if (!currentPreview) return agentResult(false, 'No preview is active.');
     const sourceNoteIds = currentPreview.sourceNoteIds ?? [];
@@ -1979,13 +1979,13 @@ export default function App() {
     }
   }
 
-  function cancelActivePreview(): LofiHostResult {
+  function cancelActivePreview(): WireframeHostResult {
     if (!previewRef.current) return agentResult(false, 'No preview is active.');
     setPreview(null);
     return agentResult(true, 'Preview canceled without changing the artifact.');
   }
 
-  function navigateVersions(direction: 'previous' | 'next'): LofiHostResult {
+  function navigateVersions(direction: 'previous' | 'next'): WireframeHostResult {
     const existing = versionHistoryRef.current;
     if (!existing) return agentResult(false, 'No version history is available.');
     const checkpointed = checkpointWorkingCopy(existing, artifactRef.current).history;
@@ -2002,7 +2002,7 @@ export default function App() {
     return agentResult(true, `Viewing ${version.id} from ${version.baseVersionId ? `base ${version.baseVersionId}` : 'the initial artifact'}.`);
   }
 
-  function cycleCompare(): LofiHostResult {
+  function cycleCompare(): WireframeHostResult {
     const base = compareBaseVersion(versionHistoryRef.current);
     if (!base) return agentResult(false, 'No previous version is available to compare.');
     setPreview(null);
@@ -2020,7 +2020,7 @@ export default function App() {
     return agentResult(true, 'Compare mode closed.');
   }
 
-  function revertToCompareBase(): LofiHostResult {
+  function revertToCompareBase(): WireframeHostResult {
     const base = compareBaseVersion(versionHistoryRef.current);
     const existing = versionHistoryRef.current;
     if (!compareModeRef.current) return agentResult(false, 'Open compare mode before reverting; reverting is destructive-adjacent and requires visible review context.');
@@ -2036,7 +2036,7 @@ export default function App() {
     return agentResult(true, `Reverted the working copy to ${base.id}. Newer versions remain available.`);
   }
 
-  function approveCurrentVersion(): LofiHostResult {
+  function approveCurrentVersion(): WireframeHostResult {
     if (compareModeRef.current && compareSideRef.current === 'previous') {
       return agentResult(false, 'Exit the previous-version compare view before approving the current artifact.');
     }
@@ -2052,7 +2052,7 @@ export default function App() {
     return agentResult(true, `Approved ${active.id} for implementation.`);
   }
 
-  function implementationHandoff(): LofiHostResult & { markdown?: string } {
+  function implementationHandoff(): WireframeHostResult & { markdown?: string } {
     const history = versionHistoryRef.current;
     if (!history) return agentResult(false, 'No version history is available.');
     const blockingWorkingNotes = unresolvedInstructionNotes(artifactRef.current);
@@ -2084,14 +2084,14 @@ export default function App() {
     return diffArtifacts(base.artifact, current);
   }
 
-  function hostSummary(): LofiHostSummary {
+  function hostSummary(): WireframeHostSummary {
     const currentArtifact = artifactRef.current;
     const history = versionHistoryRef.current;
     const activeIndex = history ? versionIndex(history) : -1;
     const approved = history?.approvedVersionId ? getVersion(history, history.approvedVersionId) : null;
     const workingCopyMatchesApproved = Boolean(approved && artifactContentEquivalent(approved.artifact, currentArtifact));
     return {
-      format: 'lofi-host-summary/v1',
+      format: 'wireframe-host-summary/v1',
       artifact: {
         id: currentArtifact.id,
         title: currentArtifact.title,
@@ -2140,12 +2140,12 @@ export default function App() {
     };
   }
 
-  function requireHostActions(): LofiHostInternalApi {
-    if (!hostActionsRef.current) throw new Error('LoFi host bridge is not ready.');
+  function requireHostActions(): WireframeHostInternalApi {
+    if (!hostActionsRef.current) throw new Error('wireframe host bridge is not ready.');
     return hostActionsRef.current;
   }
 
-  function hostAction<T extends LofiHostResult>(action: () => T | Promise<T>): Promise<T> {
+  function hostAction<T extends WireframeHostResult>(action: () => T | Promise<T>): Promise<T> {
     return new Promise((resolve, reject) => {
       let result: T | Promise<T>;
       try {
@@ -2165,7 +2165,7 @@ export default function App() {
 
   useEffect(() => {
     hostActionsRef.current = {
-      format: 'lofi-host-api/v1',
+      format: 'wireframe-host-api/v1',
       summary: hostSummary,
       scene: () => toCompactArtifact(artifactRef.current),
       sceneWf: () => serializeWf(artifactRef.current),
@@ -2195,8 +2195,8 @@ export default function App() {
   });
 
   useEffect(() => {
-    const api: LofiHostApi = {
-      format: 'lofi-host-api/v1',
+    const api: WireframeHostApi = {
+      format: 'wireframe-host-api/v1',
       summary: () => requireHostActions().summary(),
       scene: () => requireHostActions().scene(),
       sceneWf: () => requireHostActions().sceneWf(),
@@ -2221,11 +2221,11 @@ export default function App() {
       revert: () => requireHostActions().revert(),
       implementationHandoff: () => requireHostActions().implementationHandoff()
     };
-    window.lofiHost = api;
     window.wireframeHost = api;
+    window.lofiHost = api;
     return () => {
-      if (window.lofiHost === api) delete window.lofiHost;
       if (window.wireframeHost === api) delete window.wireframeHost;
+      if (window.lofiHost === api) delete window.lofiHost;
     };
   }, []);
 
@@ -2759,7 +2759,7 @@ export default function App() {
           <section className="empty-state" aria-label="Start a wireframe" onPointerDown={(event) => event.stopPropagation()}>
             <div className="empty-brand">
               <BrandMark size={36} decorative />
-              <span>LoFi</span>
+              <span>wireframe</span>
             </div>
             <h1>{agentCanvasAvailable ? 'Sketch the idea. Let the agent structure it.' : 'Sketch the idea. Keep the structure editable.'}</h1>
             <ol className="empty-steps">
@@ -2931,7 +2931,7 @@ function isBlankString(value: unknown): boolean {
   return typeof value === 'string' && value.trim() === '';
 }
 
-function hasBlankSourceNoteReference(patch: ScenePatch, explanation: LofiHostPatchExplanation): boolean {
+function hasBlankSourceNoteReference(patch: ScenePatch, explanation: WireframeHostPatchExplanation): boolean {
   if (patch.ops.some((op) => op && isBlankString(op.sourceNoteId))) return true;
   if (isBlankString(explanation.sourceNoteId)) return true;
   if ((explanation.sourceNoteIds ?? []).some(isBlankString)) return true;
@@ -3013,7 +3013,7 @@ function formatNoteChangeIds(ids: string[]): string {
   return ids.length > 0 ? ids.join(', ') : 'none';
 }
 
-function collectSourceNoteIds(patch: ScenePatch, explanation: LofiHostPatchExplanation): string[] {
+function collectSourceNoteIds(patch: ScenePatch, explanation: WireframeHostPatchExplanation): string[] {
   const ids: string[] = [];
   const add = (value: unknown): void => {
     if (typeof value !== 'string') return;
@@ -3032,7 +3032,7 @@ function collectSourceNoteIds(patch: ScenePatch, explanation: LofiHostPatchExpla
   return ids;
 }
 
-function explanationNoteEntries(explanation: LofiHostPatchExplanation): NonNullable<LofiHostPatchExplanation['notes']> {
+function explanationNoteEntries(explanation: WireframeHostPatchExplanation): NonNullable<WireframeHostPatchExplanation['notes']> {
   if (Array.isArray(explanation.notes)) return explanation.notes;
   if (Array.isArray(explanation.noteGroups)) return explanation.noteGroups;
   if (Array.isArray(explanation.noteExplanations)) return explanation.noteExplanations;
@@ -3042,11 +3042,11 @@ function explanationNoteEntries(explanation: LofiHostPatchExplanation): NonNulla
 function buildIntentNoteGroups(
   artifact: Artifact,
   patch: ScenePatch,
-  explanation: LofiHostPatchExplanation,
+  explanation: WireframeHostPatchExplanation,
   sourceNoteIds: string[]
 ): IntentNotePreviewGroup[] {
   if (sourceNoteIds.length === 0) return [];
-  const entries = new Map<string, NonNullable<LofiHostPatchExplanation['notes']>[number]>();
+  const entries = new Map<string, NonNullable<WireframeHostPatchExplanation['notes']>[number]>();
   for (const entry of explanationNoteEntries(explanation)) {
     const id = firstNonemptyString(entry.noteId, entry.sourceNoteId, entry.id);
     if (id && !entries.has(id)) entries.set(id, entry);
@@ -3104,7 +3104,7 @@ function describePatchOp(op: PatchOp): string {
 }
 
 function manualIntentNotePrompt(noteIds: string[]): string {
-  return `Process the queued LoFi intent notes (${noteIds.join(', ')}). Read the current packet, interpret each note against its explicit targetIds, stage one preview patch with sourceNoteId provenance, and do not mutate the scene directly.`;
+  return `Process the queued wireframe intent notes (${noteIds.join(', ')}). Read the current packet, interpret each note against its explicit targetIds, stage one preview patch with sourceNoteId provenance, and do not mutate the scene directly.`;
 }
 
 async function copyTextToClipboard(text: string): Promise<boolean> {

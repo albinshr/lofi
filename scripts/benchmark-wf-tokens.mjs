@@ -17,7 +17,7 @@ const fixtures = [
 // parallel benchmark-only conversion. TypeScript is already a dev dependency;
 // transpilation here is local, deterministic, and type stripping only.
 function transpileSceneModules() {
-  const tempDir = mkdtempSync(join(tmpdir(), 'lofi-token-benchmark-'));
+  const tempDir = mkdtempSync(join(tmpdir(), 'wireframe-token-benchmark-'));
   const emitted = new Set();
 
   function emitModule(name) {

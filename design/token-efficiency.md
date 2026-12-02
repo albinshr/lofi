@@ -86,7 +86,7 @@ Transport payloads should omit insignificant JSON whitespace. Pretty printing is
 
 ### Staged interpretation budget
 
-Research favors feedforward, but continuous full-scene AI interpretation is too expensive. LoFi uses staged interpretation:
+Research favors feedforward, but continuous full-scene AI interpretation is too expensive. wireframe uses staged interpretation:
 
 1. Local geometric recognition runs immediately without an LLM.
 2. Agent interpretation happens only after explicit Send/Refine or a host-approved incremental trigger.
@@ -122,18 +122,18 @@ Patch operations use semantic verbs:
 
 ### Direct MCP sync
 
-LoFi exposes an MCP server so agents can pull and push canvas changes directly. MCP is the preferred transport when the host supports it. `npm run agent-space` serves the canvas plus a tokenized Streamable HTTP endpoint on loopback; the open browser canvas remains the scene authority and executes each mutation through the normal preview boundary.
+wireframe exposes an MCP server so agents can pull and push canvas changes directly. MCP is the preferred transport when the host supports it. `npm run agent-space` serves the canvas plus a tokenized Streamable HTTP endpoint on loopback; the open browser canvas remains the scene authority and executes each mutation through the normal preview boundary.
 
 Current resources use the connected artifact:
 
-- `lofi://artifacts`
-- `lofi://artifact/current/summary`
-- `lofi://artifact/current/scene`
-- `lofi://artifact/current/scene.wf`
-- `lofi://artifact/current/viewport`
-- `lofi://artifact/current/selection`
+- `wireframe://artifacts`
+- `wireframe://artifact/current/summary`
+- `wireframe://artifact/current/scene`
+- `wireframe://artifact/current/scene.wf`
+- `wireframe://artifact/current/viewport`
+- `wireframe://artifact/current/selection`
 
-Current intent-note resources are `lofi://artifact/current/intent-notes` and `lofi://artifact/current/pending-intent-notes`. Planned token resources remain `lofi://artifact/{id}/tokens`. There is no `render.svg` resource: SVG is the most token-expensive scene representation, while `.wf` covers structure and editing and `render_snapshot` covers visual verification.
+Current intent-note resources are `wireframe://artifact/current/intent-notes` and `wireframe://artifact/current/pending-intent-notes`. Planned token resources remain `wireframe://artifact/{id}/tokens`. There is no `render.svg` resource: SVG is the most token-expensive scene representation, while `.wf` covers structure and editing and `render_snapshot` covers visual verification.
 
 Core read tools:
 
@@ -187,4 +187,4 @@ Import sources may include:
 - Existing utility-class conventions.
 - Component-level constants when explicitly provided.
 
-The importer maps source tokens into LoFi token names, records the source mapping, and preserves original names as aliases. This makes later code generation more direct and reduces translation tokens.
+The importer maps source tokens into wireframe token names, records the source mapping, and preserves original names as aliases. This makes later code generation more direct and reduces translation tokens.

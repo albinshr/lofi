@@ -1,19 +1,20 @@
 ---
-name: lofi
-description: Operate a LoFi canvas through its MCP server or trusted window.lofiHost companion-browser bridge. Use when creating, importing, refining, versioning, reviewing approval state, or implementing from LoFi wireframes and semantic diagrams.
+name: wireframe
+description: Operate a wireframe canvas through its MCP server or trusted window.wireframeHost companion-browser bridge. Use when creating, importing, refining, versioning, reviewing approval state, or implementing from wireframes and semantic diagrams.
 ---
 
-# LoFi agent operator
+# wireframe agent operator
 
-LoFi is the pre-implementation correction surface. Create or import an editable artifact first, iterate through visible previews, and implement only from an explicitly approved implementation handoff.
+wireframe is the pre-implementation correction surface. Create or import an editable artifact first, iterate through visible previews, and implement only from an explicitly approved implementation handoff.
 
-The browser canvas is the scene authority. Prefer the LoFi MCP server when connected. Use `window.lofiHost` only as the trusted companion-browser fallback described below.
+The browser canvas is the scene authority. Prefer the wireframe MCP server when connected. Use `window.wireframeHost` only as the trusted companion-browser fallback described below.
 
 ## Connection and local credentials
 
-- Open the exact keyed agent-space canvas URL (`/?k=...`). An unkeyed or wrong-key page receives only the static canvas; it does not receive the per-process bridge config or credentials. The fixed `/canvas` WebSocket path is nonsecret; client and server prove key possession with mutual HMAC challenge responses before invocation. The key gates bootstrap injection and proof only; it is not access control for static canvas use or `window.lofiHost` inside that page, and it is not a sandbox.
-- The stable MCP bearer token is user-private configuration and remains stable across restarts by default; it is not material for prompts, logs, shell arguments, or shared files. Prefer the stdio adapter with no tokenized argument (`node /absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs`), which reads `~/.config/lofi/mcp-config.generated.json`, or copy that generated `mcpServers.lofi` entry into a private MCP host config.
-- The adapter rejects tokenized URLs in argv. Resolution order is `LOFI_MCP_URL`, then the trusted user-private generated config. Prefer the generated config; environment variables may be visible to same-user inspection or crash tooling.
+- Open the exact keyed agent-space canvas URL (`/?k=...`). An unkeyed or wrong-key page receives only the static canvas; it does not receive the per-process bridge config or credentials. The fixed `/canvas` WebSocket path is nonsecret; client and server prove key possession with mutual HMAC challenge responses before invocation. The key gates bootstrap injection and proof only; it is not access control for static canvas use or `window.wireframeHost` inside that page, and it is not a sandbox.
+- The stable MCP bearer token is user-private configuration and remains stable across restarts by default; it is not material for prompts, logs, shell arguments, or shared files. Prefer the stdio adapter with no tokenized argument (`node /absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs`), which reads `~/.config/wireframe/mcp-config.generated.json`, or copy that generated `mcpServers.wireframe` entry into a private MCP host config.
+- The adapter rejects tokenized URLs in argv. Resolution order is `WIREFRAME_MCP_URL`, then the trusted user-private generated config. Prefer the generated config; environment variables may be visible to same-user inspection or crash tooling.
+- Legacy `LOFI_*` environment variables and user-private files under `~/.config/lofi/` remain read-only fallbacks; new configuration is written under `wireframe` names.
 - The canvas key expires with the agent-space process, but while live it is still a canvas-control capability. It does not prove user identity and does not protect against software already running as the same OS user.
 
 ## Non-negotiable workflow
@@ -106,7 +107,7 @@ For broad but deliberate edits, use the `.wf` round-trip:
 
 Use `get_artifact_summary` to inspect version metadata without changing the canvas. Navigation tools change what the user is viewing, so use them when the user asks for review or when the feedback explicitly targets another version.
 
-- `previous_version` / `next_version`: navigate immutable versions. LoFi checkpoints unsaved working-copy changes before navigation.
+- `previous_version` / `next_version`: navigate immutable versions. wireframe checkpoints unsaved working-copy changes before navigation.
 - `compare`: cycle the compare view through previous, current, and closed states.
 - `revert`: restore the compare base as the working copy without deleting newer immutable versions. Treat this as destructive-adjacent, use it only when the user clearly asks to revert, and open visible compare mode first.
 - New feedback applies to the currently viewed or explicitly selected version. Always use the current `artifact.rev` as the patch `baseRev`.
@@ -130,7 +131,7 @@ If `implementation_handoff` fails because the working copy has unapproved change
 
 ## Intent-note protocol
 
-Current LoFi MCP servers expose `get_intent_notes` and `get_pending_intent_notes`, plus the `lofi://artifact/current/intent-notes` and `lofi://artifact/current/pending-intent-notes` resources. The host bridge exposes `intentNotes()` and `pendingIntentNotes()`. Treat object-anchored notes as structured correction input, not chat decoration.
+Current wireframe MCP servers expose `get_intent_notes` and `get_pending_intent_notes`, plus the `wireframe://artifact/current/intent-notes` and `wireframe://artifact/current/pending-intent-notes` resources. The host bridge exposes `intentNotes()` and `pendingIntentNotes()`. Treat object-anchored notes as structured correction input, not chat decoration.
 
 - Treat `targetIds` as authoritative. Do not retarget a note to a nearer or more convenient object unless the user explicitly corrects it.
 - Read `body`, `targetIds`, `createdRev`, `status`, and `resolution` before acting. Compact payloads omit the default `status: "open"`, so treat a missing status as `open`. Prefer `get_pending_intent_notes` over reimplementing status filtering. Pending reads include `queued`, `interpreting`, `preview-ready`, and `stale` notes. Skip `applied` or `dismissed` notes unless the user asks to review them.
@@ -231,13 +232,13 @@ implementation_handoff
 
 Build from the returned handoff, not from memory or an earlier scene read.
 
-## Trusted `window.lofiHost` fallback
+## Trusted `window.wireframeHost` fallback
 
-Use `window.lofiHost` only when the host itself controls a trusted companion-browser surface and can evaluate JavaScript in the open LoFi canvas. It is not an equivalent security boundary to MCP: it is an in-page API, and any script running in that page context could call it. Prefer the MCP loopback server whenever available.
+Use `window.wireframeHost` only when the host itself controls a trusted companion-browser surface and can evaluate JavaScript in the open wireframe canvas. It is not an equivalent security boundary to MCP: it is an in-page API, and any script running in that page context could call it. Prefer the MCP loopback server whenever available.
 
 Method mapping is direct and camel-case:
 
-| MCP | `window.lofiHost` |
+| MCP | `window.wireframeHost` |
 |---|---|
 | `get_artifact_summary` | `summary()` |
 | `get_viewport` | `viewport()` |
@@ -255,8 +256,8 @@ Other bridge methods use the same camel-case pattern: `generate`, `importWebsite
 Mutation methods return promises; await them before reading dependent state. The fallback does not expose `applyPreview()` or `approve()`. Those decisions belong to the visible canvas controls; do not try to synthesize clicks or otherwise bypass the user membrane.
 
 ```js
-const summary = window.lofiHost.summary();
-await window.lofiHost.stagePatch({
+const summary = window.wireframeHost.summary();
+await window.wireframeHost.stagePatch({
   baseRev: summary.artifact.rev,
   ops: [{ op: 'set', id: 'n4', field: 'label', value: 'Metrics' }]
 }, {
@@ -285,11 +286,11 @@ await window.lofiHost.stagePatch({
 | Mark an intent note resolved because a patch was staged. | Say only that the preview is staged; the canvas marks the note `applied` only if the user applies that preview. |
 | Try to approve because the design looks complete or the user approved in chat. | Wait for the user to click **Approve** in the canvas, then read `implementation_handoff`. |
 | Implement when `implementation_handoff` reports unapproved changes. | Stop and ask the user to approve the current version in the canvas or restore the approved version. |
-| Treat `window.lofiHost` as a portable trust boundary. | Use it only in a trusted companion browser; prefer MCP. |
+| Treat `window.wireframeHost` as a portable trust boundary. | Use it only in a trusted companion browser; prefer MCP. |
 
 ## Honest limits
 
-- LoFi does not embed agent chat. The host conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
+- wireframe does not embed agent chat. The host conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
 - MCP cannot apply a staged preview or approve an artifact. If the canvas is closed, MCP calls fail rather than mutating hidden state.
 - Website import parses HTML into editable semantic structure. It does not execute page JavaScript, bypass authentication or paywalls, copy brand styling, capture screenshots, or promise pixel-perfect fidelity.
 - Recognition is conservative. Ambiguous drawn intent remains annotation-like; do not upgrade it to implementation requirements without user confirmation.

@@ -18,7 +18,7 @@ async function invokeJson(invokeCanvas, method, args = []) {
   return result(await invokeCanvas(method, compactArgs));
 }
 
-const SERVER_INSTRUCTIONS = `LoFi is a semantic correction canvas. Treat the canvas artifact as source of truth and keep the user in control.
+const SERVER_INSTRUCTIONS = `wireframe is a semantic correction canvas. Treat the canvas artifact as source of truth and keep the user in control.
 
 Core safety rules:
 - Never claim a scene mutation is applied merely because a tool staged it. Staging opens a canvas preview; only the user can apply or cancel it in the canvas.
@@ -40,9 +40,9 @@ Approval and implementation:
 - implementation_handoff is read-only and fails while the working copy diverges from the approved immutable version. Ask the user to approve in the canvas; never claim approval yourself.
 `;
 
-export function createLofiMcpServer(invokeCanvas) {
+export function createWireframeMcpServer(invokeCanvas) {
   const server = new McpServer({
-    name: 'lofi-agent-space',
+    name: 'wireframe-agent-space',
     version: '0.1.0'
   }, {
     instructions: SERVER_INSTRUCTIONS
@@ -60,10 +60,10 @@ export function createLofiMcpServer(invokeCanvas) {
     tool(name, description, null, READ_ONLY, async () => invokeJson(invokeCanvas, method));
   };
 
-  tool('list_artifacts', 'List artifacts visible to the connected LoFi canvas, with revision, version, preview, and viewport metadata.', null, READ_ONLY, async () => {
+  tool('list_artifacts', 'List artifacts visible to the connected wireframe canvas, with revision, version, preview, and viewport metadata.', null, READ_ONLY, async () => {
     const summary = await invokeCanvas('summary');
     return result({
-      format: 'lofi-artifact-list/v1',
+      format: 'wireframe-artifact-list/v1',
       activeArtifactId: summary.artifact.id,
       artifacts: [summary.artifact],
       versions: summary.versions,
@@ -85,7 +85,7 @@ export function createLofiMcpServer(invokeCanvas) {
     sinceRev: z.number().int().nonnegative().describe('Known artifact revision to diff against')
   }, READ_ONLY, async ({ sinceRev }) => invokeJson(invokeCanvas, 'sceneDiff', [sinceRev]));
 
-  tool('get_packet', 'Build the standard lofi-agent-packet/v1 payload with the smallest useful projection.', {
+  tool('get_packet', 'Build the standard wireframe-agent-packet/v1 payload with the smallest useful projection.', {
     intent: z.enum(['interpret', 'refine', 'implement', 'review']).optional(),
     projection: z.enum(['summary', 'diff', 'selection', 'viewport', 'full']).optional(),
     options: z.record(z.string(), z.unknown()).optional()
@@ -140,24 +140,24 @@ export function createLofiMcpServer(invokeCanvas) {
     }));
   };
 
-  server.registerResource('artifacts', 'lofi://artifacts', { description: 'LoFi artifact list', mimeType: 'application/json' }, async () => {
+  server.registerResource('artifacts', 'wireframe://artifacts', { description: 'wireframe artifact list', mimeType: 'application/json' }, async () => {
     const summary = await invokeCanvas('summary');
     return {
       contents: [{
-        uri: 'lofi://artifacts',
+        uri: 'wireframe://artifacts',
         mimeType: 'application/json',
-        text: JSON.stringify({ format: 'lofi-artifact-list/v1', activeArtifactId: summary.artifact.id, artifacts: [summary.artifact] })
+        text: JSON.stringify({ format: 'wireframe-artifact-list/v1', activeArtifactId: summary.artifact.id, artifacts: [summary.artifact] })
       }]
     };
   });
-  jsonResource('artifact-summary', 'lofi://artifact/current/summary', 'Compact artifact summary and host state', 'summary');
-  jsonResource('artifact-scene', 'lofi://artifact/current/scene', 'Compact full scene', 'scene');
-  jsonResource('artifact-viewport', 'lofi://artifact/current/viewport', 'Live viewport state', 'viewport');
-  jsonResource('artifact-selection', 'lofi://artifact/current/selection', 'Current selection IDs', 'selection');
-  jsonResource('artifact-intent-notes', 'lofi://artifact/current/intent-notes', 'All structured intent notes', 'intentNotes');
-  jsonResource('artifact-pending-intent-notes', 'lofi://artifact/current/pending-intent-notes', 'Pending structured intent notes', 'pendingIntentNotes');
-  server.registerResource('artifact-scene-wf', 'lofi://artifact/current/scene.wf', { description: 'Line-oriented .wf scene', mimeType: 'text/plain' }, async () => ({
-    contents: [{ uri: 'lofi://artifact/current/scene.wf', mimeType: 'text/plain', text: await invokeCanvas('sceneWf') }]
+  jsonResource('artifact-summary', 'wireframe://artifact/current/summary', 'Compact artifact summary and host state', 'summary');
+  jsonResource('artifact-scene', 'wireframe://artifact/current/scene', 'Compact full scene', 'scene');
+  jsonResource('artifact-viewport', 'wireframe://artifact/current/viewport', 'Live viewport state', 'viewport');
+  jsonResource('artifact-selection', 'wireframe://artifact/current/selection', 'Current selection IDs', 'selection');
+  jsonResource('artifact-intent-notes', 'wireframe://artifact/current/intent-notes', 'All structured intent notes', 'intentNotes');
+  jsonResource('artifact-pending-intent-notes', 'wireframe://artifact/current/pending-intent-notes', 'Pending structured intent notes', 'pendingIntentNotes');
+  server.registerResource('artifact-scene-wf', 'wireframe://artifact/current/scene.wf', { description: 'Line-oriented .wf scene', mimeType: 'text/plain' }, async () => ({
+    contents: [{ uri: 'wireframe://artifact/current/scene.wf', mimeType: 'text/plain', text: await invokeCanvas('sceneWf') }]
   }));
 
   return server;

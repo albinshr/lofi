@@ -7,11 +7,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { WebSocketServer } from 'ws';
-import { createLofiMcpServer } from './lofi-mcp-core.mjs';
+import { createWireframeMcpServer } from './wireframe-mcp-core.mjs';
 
-const port = Number(process.env.LOFI_PORT || process.env.PORT || 4174);
+const port = Number(process.env.WIREFRAME_PORT || process.env.LOFI_PORT || process.env.PORT || 4174);
 if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-  console.error(`invalid LOFI_PORT: ${process.env.LOFI_PORT || process.env.PORT}`);
+  console.error(`invalid WIREFRAME_PORT: ${process.env.WIREFRAME_PORT || process.env.LOFI_PORT || process.env.PORT}`);
   process.exit(1);
 }
 
@@ -102,46 +102,57 @@ function rotateUntrustedBridgeTokenFile(path) {
   if (inspected.trusted && directory.trusted) return;
   try {
     const replacement = randomBytes(24).toString('base64url');
-    writePrivateJsonFile(path, { format: 'lofi-agent-space/v1', token: replacement });
+    writePrivateJsonFile(path, { format: 'wireframe-agent-space/v1', token: replacement });
     const reason = inspected.trusted
       ? `containing directory ${directory.reason ?? 'untrusted'}`
       : (inspected.reason ?? 'untrusted file');
-    console.error(`Warning: rotated the persisted LoFi bridge token because its previous storage was unsafe (${reason})`);
+    console.error(`Warning: rotated the persisted wireframe bridge token because its previous storage was unsafe (${reason})`);
   } catch (error) {
-    console.error(`Warning: could not rotate unsafe LoFi bridge token storage: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`Warning: could not rotate unsafe wireframe bridge token storage: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
 function loadBridgeToken() {
-  const path = join(homedir(), '.config', 'lofi', 'agent-space.json');
-  if (process.env.LOFI_BRIDGE_TOKEN) {
+  const path = join(homedir(), '.config', 'wireframe', 'agent-space.json');
+  const bridgeTokenOverride = process.env.WIREFRAME_BRIDGE_TOKEN ?? process.env.LOFI_BRIDGE_TOKEN;
+  if (bridgeTokenOverride) {
     // An environment override does not make unsafe persisted token storage
     // harmless. Rotate unsafe storage rather than reusing or repairing it in place.
     rotateUntrustedBridgeTokenFile(path);
-    return { value: process.env.LOFI_BRIDGE_TOKEN, persisted: false };
+    return { value: bridgeTokenOverride, persisted: false };
   }
   try {
     const directory = inspectPrivateDirectory(dirname(path));
     const fileInspection = inspectPrivateFile(path);
     const stored = directory.trusted
-      ? readTrustedPrivateJson(path, 'LoFi bridge token')
+      ? readTrustedPrivateJson(path, 'wireframe bridge token')
       : {
           missing: !fileInspection.exists,
           untrusted: fileInspection.exists,
           value: null
         };
     if (!directory.trusted && fileInspection.exists) {
-      console.error(`Warning: not trusting LoFi bridge token at ${path}: containing directory is ${directory.reason ?? 'untrusted'}`);
+      console.error(`Warning: not trusting wireframe bridge token at ${path}: containing directory is ${directory.reason ?? 'untrusted'}`);
     }
     if (!stored.missing && !stored.untrusted && typeof stored.value?.token === 'string' && stored.value.token.length >= 24) {
       return { value: stored.value.token, persisted: true, path };
     }
+    if (stored.missing) {
+      const legacyPath = join(homedir(), '.config', 'lofi', 'agent-space.json');
+      const legacyDirectory = inspectPrivateDirectory(dirname(legacyPath));
+      const legacyStored = legacyDirectory.trusted
+        ? readTrustedPrivateJson(legacyPath, 'legacy lofi bridge token')
+        : { missing: true, untrusted: false, value: null };
+      if (!legacyStored.missing && !legacyStored.untrusted && typeof legacyStored.value?.token === 'string' && legacyStored.value.token.length >= 24) {
+        return { value: legacyStored.value.token, persisted: true, path: legacyPath };
+      }
+    }
     const value = randomBytes(24).toString('base64url');
-    writePrivateJsonFile(path, { format: 'lofi-agent-space/v1', token: value });
-    if (!stored.missing) console.error('Warning: rotated the persisted LoFi bridge token because the existing file was unsafe or malformed');
+    writePrivateJsonFile(path, { format: 'wireframe-agent-space/v1', token: value });
+    if (!stored.missing) console.error('Warning: rotated the persisted wireframe bridge token because the existing file was unsafe or malformed');
     return { value, persisted: true, path };
   } catch (error) {
-    console.error(`Could not persist the LoFi bridge token at ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`Could not persist the wireframe bridge token at ${path}: ${error instanceof Error ? error.message : String(error)}`);
     return { value: randomBytes(24).toString('base64url'), persisted: false };
   }
 }
@@ -163,7 +174,7 @@ const canvasWsUrl = `ws://${host}:${port}${canvasWsPath}`;
 const mcpUrl = `http://${host}:${port}${mcpPath}`;
 const allowedHostHeaders = new Set([`${host}:${port}`, `localhost:${port}`]);
 const allowedBrowserOrigins = new Set([`http://${host}:${port}`, `http://localhost:${port}`]);
-const standalonePath = fileURLToPath(new URL('../dist/lofi.html', import.meta.url));
+const standalonePath = fileURLToPath(new URL('../dist/wireframe.html', import.meta.url));
 
 function isAllowedHostHeader(value) {
   return typeof value === 'string' && allowedHostHeaders.has(value.toLowerCase());
@@ -192,11 +203,11 @@ function requestUrl(req) {
 }
 
 function writeMcpConfigSnippet() {
-  const path = join(homedir(), '.config', 'lofi', 'mcp-config.generated.json');
+  const path = join(homedir(), '.config', 'wireframe', 'mcp-config.generated.json');
   try {
     writePrivateJsonFile(path, {
       mcpServers: {
-        lofi: {
+        wireframe: {
           url: mcpUrl,
           transport: 'http'
         }
@@ -204,13 +215,13 @@ function writeMcpConfigSnippet() {
     });
     return path;
   } catch (error) {
-    console.error(`Could not write the LoFi MCP config snippet at ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`Could not write the wireframe MCP config snippet at ${path}: ${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
 }
 
-const bridgeSessionPath = join(homedir(), '.config', 'lofi', 'canvas-bridge.json');
-const bridgeSessionFormat = 'lofi-canvas-bridge-session/v2';
+const bridgeSessionPath = join(homedir(), '.config', 'wireframe', 'canvas-bridge.json');
+const bridgeSessionFormat = 'wireframe-canvas-bridge-session/v2';
 
 function bridgeSession() {
   return {
@@ -229,7 +240,7 @@ function writeBridgeSessionFile() {
     writePrivateJsonFile(bridgeSessionPath, bridgeSession());
     return bridgeSessionPath;
   } catch (error) {
-    console.error(`Could not write the LoFi canvas bridge session at ${bridgeSessionPath}: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`Could not write the wireframe canvas bridge session at ${bridgeSessionPath}: ${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
 }
@@ -282,7 +293,7 @@ let canvasSocket = null;
 const canvasEventSubscribers = new Set();
 const connectingCanvasSockets = new Set();
 const pending = new Map();
-const configuredMaxUnreadyCanvasSockets = Number(process.env.LOFI_MAX_UNREADY_CANVAS_SOCKETS || 16);
+const configuredMaxUnreadyCanvasSockets = Number(process.env.WIREFRAME_MAX_UNREADY_CANVAS_SOCKETS || process.env.LOFI_MAX_UNREADY_CANVAS_SOCKETS || 16);
 const maxUnreadyCanvasSockets = Number.isInteger(configuredMaxUnreadyCanvasSockets) && configuredMaxUnreadyCanvasSockets > 0
   ? configuredMaxUnreadyCanvasSockets
   : 16;
@@ -291,7 +302,7 @@ function publishCanvasEvent(event, payload) {
   if (typeof event !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]{0,79}$/.test(event)) return;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
   const body = JSON.stringify({
-    format: 'lofi-canvas-event/v1',
+    format: 'wireframe-canvas-event/v1',
     event,
     payload,
     at: new Date().toISOString()
@@ -304,9 +315,9 @@ function publishCanvasEvent(event, payload) {
 
 function noCanvasError() {
   if (connectingCanvasSockets.size > 0) {
-    return new Error('A LoFi canvas socket is connected but has not completed mutual lofi-canvas-bridge/v2 authentication; invocation refused');
+    return new Error('A wireframe canvas socket is connected but has not completed mutual wireframe-canvas-bridge/v2 authentication; invocation refused');
   }
-  return new Error('No authenticated LoFi canvas is connected. Open the canvas URL printed in the agent-space startup output or the user-private bridge session, keep it visible, then retry.');
+  return new Error('No authenticated wireframe canvas is connected. Open the canvas URL printed in the agent-space startup output or the user-private bridge session, keep it visible, then retry.');
 }
 
 function invokeCanvas(method, args = [], timeoutMs = 45000) {
@@ -364,8 +375,8 @@ function activateCanvas(ws) {
   const displaced = canvasSocket;
   if (displaced && displaced !== ws) {
     canvasSocket = null;
-    rejectPendingForSocket(displaced, new Error('LoFi canvas disconnected: another canvas connected'));
-    displaced.close(4009, 'another LoFi canvas is already connected');
+    rejectPendingForSocket(displaced, new Error('wireframe canvas disconnected: another canvas connected'));
+    displaced.close(4009, 'another wireframe canvas is already connected');
   }
   canvasSocket = ws;
 }
@@ -384,16 +395,16 @@ function validNonce(value) {
 }
 
 function serverProof(clientNonce, serverNonce) {
-  return hmacSha256Hex(canvasAccessKey, `lofi-canvas-server/v2\n${clientNonce}\n${serverNonce}`);
+  return hmacSha256Hex(canvasAccessKey, `wireframe-canvas-server/v2\n${clientNonce}\n${serverNonce}`);
 }
 
 function clientProof(serverNonce, clientNonce) {
-  return hmacSha256Hex(canvasAccessKey, `lofi-canvas-client/v2\n${serverNonce}\n${clientNonce}`);
+  return hmacSha256Hex(canvasAccessKey, `wireframe-canvas-client/v2\n${serverNonce}\n${clientNonce}`);
 }
 
 // A socket that never completes mutual authentication is reaped so a stalled
 // or hostile loopback client cannot hold the connecting slots open forever.
-const configuredCanvasReadyTimeoutMs = Number(process.env.LOFI_CANVAS_READY_TIMEOUT_MS || 7500);
+const configuredCanvasReadyTimeoutMs = Number(process.env.WIREFRAME_CANVAS_READY_TIMEOUT_MS || process.env.LOFI_CANVAS_READY_TIMEOUT_MS || 7500);
 const canvasReadyTimeoutMs = Number.isFinite(configuredCanvasReadyTimeoutMs) && configuredCanvasReadyTimeoutMs > 0
   ? configuredCanvasReadyTimeoutMs
   : 7500;
@@ -413,7 +424,7 @@ function closeAndTerminateUnready(ws, code, reason) {
 function connectCanvas(ws) {
   ws.on('error', () => {});
   if (connectingCanvasSockets.size >= maxUnreadyCanvasSockets) {
-    closeAndTerminateUnready(ws, 4013, 'too many unauthenticated LoFi canvas sockets');
+    closeAndTerminateUnready(ws, 4013, 'too many unauthenticated wireframe canvas sockets');
     return;
   }
 
@@ -428,7 +439,7 @@ function connectCanvas(ws) {
   };
   const readyTimer = setTimeout(() => {
     if (!authorized) {
-      closeAndTerminateUnready(ws, 4001, 'lofi-canvas-bridge/v2 mutual authentication timed out');
+      closeAndTerminateUnready(ws, 4001, 'wireframe-canvas-bridge/v2 mutual authentication timed out');
     }
   }, canvasReadyTimeoutMs);
 
@@ -441,32 +452,32 @@ function connectCanvas(ws) {
     try {
       message = JSON.parse(String(data));
     } catch {
-      failHandshake(4001, 'expected lofi-canvas-bridge/v2 mutual authentication');
+      failHandshake(4001, 'expected wireframe-canvas-bridge/v2 mutual authentication');
       return;
     }
 
     if (!clientNonce) {
       if (message?.type !== 'client-hello'
-        || message?.format !== 'lofi-canvas-bridge/v2'
-        || message?.api !== 'lofi-host-api/v1'
+        || message?.format !== 'wireframe-canvas-bridge/v2'
+        || message?.api !== 'wireframe-host-api/v1'
         || !validNonce(message?.nonce)) {
-        failHandshake(4001, 'expected lofi-canvas-bridge/v2 client hello');
+        failHandshake(4001, 'expected wireframe-canvas-bridge/v2 client hello');
         return;
       }
       clientNonce = message.nonce;
       ws.send(JSON.stringify({
         type: 'server-auth',
-        format: 'lofi-canvas-bridge/v2',
+        format: 'wireframe-canvas-bridge/v2',
         proof: serverProof(clientNonce, serverNonce)
       }));
       return;
     }
 
     if (message?.type !== 'ready'
-      || message?.format !== 'lofi-canvas-bridge/v2'
-      || message?.api !== 'lofi-host-api/v1'
+      || message?.format !== 'wireframe-canvas-bridge/v2'
+      || message?.api !== 'wireframe-host-api/v1'
       || !equalHex(message?.proof, clientProof(serverNonce, clientNonce))) {
-      failHandshake(4003, 'invalid lofi-canvas-bridge/v2 key proof');
+      failHandshake(4003, 'invalid wireframe-canvas-bridge/v2 key proof');
       return;
     }
 
@@ -474,16 +485,16 @@ function connectCanvas(ws) {
     clearTimeout(readyTimer);
     connectingCanvasSockets.delete(ws);
     activateCanvas(ws);
-    ws.send(JSON.stringify({ type: 'authenticated', format: 'lofi-canvas-bridge/v2' }));
+    ws.send(JSON.stringify({ type: 'authenticated', format: 'wireframe-canvas-bridge/v2' }));
   });
   ws.on('close', () => {
     clearTimeout(readyTimer);
     connectingCanvasSockets.delete(ws);
     if (canvasSocket !== ws) return;
     canvasSocket = null;
-    rejectPendingForSocket(ws, new Error('LoFi canvas disconnected'));
+    rejectPendingForSocket(ws, new Error('wireframe canvas disconnected'));
   });
-  ws.send(JSON.stringify({ type: 'hello', format: 'lofi-agent-space/v2', nonce: serverNonce }));
+  ws.send(JSON.stringify({ type: 'hello', format: 'wireframe-agent-space/v2', nonce: serverNonce }));
 }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
@@ -494,14 +505,14 @@ function staticCanvasHtml() {
 }
 
 function injectCanvasHtml(html) {
-  const config = `<script>window.lofiAgentBridgeConfig=${JSON.stringify({ url: canvasWsUrl, key: canvasAccessKey })};</script>`;
+  const config = `<script>window.wireframeAgentBridgeConfig=${JSON.stringify({ url: canvasWsUrl, key: canvasAccessKey })};</script>`;
   const moduleIndex = html.indexOf('<script type="module">');
   if (moduleIndex >= 0) return `${html.slice(0, moduleIndex)}${config}\n${html.slice(moduleIndex)}`;
   return html.replace('</head>', `${config}\n</head>`);
 }
 
 async function handleMcp(req, res) {
-  const mcpServer = createLofiMcpServer(invokeCanvas);
+  const mcpServer = createWireframeMcpServer(invokeCanvas);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -563,11 +574,11 @@ const server = createServer((req, res) => {
       return;
     }
     const url = requestUrl(req);
-    if (url.pathname === '/' || url.pathname === '/lofi.html') {
+    if (url.pathname === '/' || url.pathname === '/wireframe.html') {
       const staticHtml = staticCanvasHtml();
       if (!staticHtml) {
         res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' });
-        res.end('dist/lofi.html is missing. Run npm run build, then start the agent space again.');
+        res.end('dist/wireframe.html is missing. Run npm run build, then start the agent space again.');
         return;
       }
       // Only an exact key match receives the bridge-injected HTML. Unkeyed or
@@ -608,7 +619,7 @@ const server = createServer((req, res) => {
         connection: 'keep-alive',
         'x-accel-buffering': 'no'
       });
-      res.write(': lofi canvas event stream\n\n');
+      res.write(': wireframe canvas event stream\n\n');
       canvasEventSubscribers.add(res);
       req.on('close', () => canvasEventSubscribers.delete(res));
       return;
@@ -652,7 +663,7 @@ server.on('upgrade', (req, socket, head) => {
   }
   const url = requestUrl(req);
   if (url.pathname !== canvasWsPath || url.search || url.hash) {
-    rejectUpgrade(socket, 'invalid LoFi canvas websocket path', '404 Not Found');
+    rejectUpgrade(socket, 'invalid wireframe canvas websocket path', '404 Not Found');
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws) => {
@@ -669,7 +680,7 @@ heartbeat.unref();
 server.on('error', (error) => {
   if (error && typeof error === 'object' && error.code === 'EADDRINUSE') {
     const alternatePort = port === 4174 ? 4175 : 4174;
-    console.error(`Port ${port} is already in use on ${host}. Another LoFi agent space may already be running; open the canvas URL printed by that process or stop it. To start a separate instance: LOFI_PORT=${alternatePort} npm run agent-space`);
+    console.error(`Port ${port} is already in use on ${host}. Another wireframe agent space may already be running; open the canvas URL printed by that process or stop it. To start a separate instance: WIREFRAME_PORT=${alternatePort} npm run agent-space`);
   } else {
     console.error(error instanceof Error ? error.message : String(error));
   }
@@ -679,11 +690,11 @@ server.on('error', (error) => {
 server.listen(port, host, () => {
   const mcpConfigPath = writeMcpConfigSnippet();
   const sessionPath = writeBridgeSessionFile();
-  console.log(`LoFi canvas: ${canvasUrl}`);
+  console.log(`wireframe canvas: ${canvasUrl}`);
   console.log('MCP endpoint: ready (tokenized URL is in the user-private generated config, not printed here)');
   console.log('Canvas events: ready (derive /events/<token> from the private configured /mcp/<token> URL)');
-  console.log('Devin CLI: devin mcp add -s user lofi -- node "/absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs"');
-  console.log('Stdio adapter: node scripts/lofi-mcp-stdio.mjs (reads the generated user-private MCP config or LOFI_MCP_URL; tokenized argv URLs are rejected)');
+  console.log('Devin CLI: devin mcp add -s user wireframe -- node "/absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs"');
+  console.log('Stdio adapter: node scripts/wireframe-mcp-stdio.mjs (reads the generated user-private MCP config or WIREFRAME_MCP_URL; tokenized argv URLs are rejected)');
   if (mcpConfigPath) console.log(`MCP config snippet: ${mcpConfigPath}`);
   if (sessionPath) console.log(`Canvas bridge session: ${sessionPath}`);
   if (bridgeToken.persisted && bridgeToken.path) console.log(`Bridge token: ${bridgeToken.path} (user-only, stable across restarts)`);

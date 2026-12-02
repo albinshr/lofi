@@ -2,13 +2,13 @@ export default async function accessibilityRegression(page) {
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const scene = async () => page.evaluate(() => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find((entry) => entry.id === activePageId).artifact;
   });
-  const selection = async () => page.evaluate(() => window.lofiHost.selection());
+  const selection = async () => page.evaluate(() => window.wireframeHost.selection());
   const settle = async () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
-  const imported = await page.evaluate(() => window.lofiHost.importScene({
+  const imported = await page.evaluate(() => window.wireframeHost.importScene({
     title: 'Keyboard accessibility',
     nodes: [
       { id: 'first', role: 'button', label: 'First action', x: 0, y: 0, width: 120, height: 48 },
@@ -32,10 +32,10 @@ export default async function accessibilityRegression(page) {
   const liveText = await page.locator('[data-live-announcements="true"]').textContent();
   check(Boolean(liveText?.includes('object 1 of 3') && liveText.includes('First action')), `live region did not announce the focused object: ${liveText}`);
   const focusedMetrics = await page.evaluate(() => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     const artifact = pages.find((entry) => entry.id === activePageId).artifact;
     const node = artifact.nodes.find((entry) => entry.id === 'first');
-    const viewport = window.lofiHost.viewport();
+    const viewport = window.wireframeHost.viewport();
     return {
       y: (node.bounds.y + node.bounds.height / 2 - viewport.camera.y) * viewport.camera.zoom + viewport.size.height / 2,
       height: viewport.size.height
@@ -132,7 +132,7 @@ export default async function accessibilityRegression(page) {
   await page.evaluate(() => document.querySelector('#trusted-summary-fixture')?.remove());
 
   const baseRev = (await scene()).rev;
-  const staged = await page.evaluate(({ baseRev }) => window.lofiHost.stagePatch({
+  const staged = await page.evaluate(({ baseRev }) => window.wireframeHost.stagePatch({
     baseRev,
     ops: [{ op: 'set', id: 'first', field: 'label', value: 'Updated action' }]
   }, { inferredActions: ['rename first action'], confidence: 0.9 }), { baseRev });

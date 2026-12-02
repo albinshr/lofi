@@ -1,4 +1,4 @@
-import type { LofiHostApi } from './host';
+import type { WireframeHostApi } from './host';
 
 export type AgentBridgeState = 'off' | 'connecting' | 'connected' | 'disconnected' | 'busy' | 'unauthorized';
 
@@ -14,8 +14,8 @@ export interface AgentBridgeConfig {
 
 declare global {
   interface Window {
-    lofiAgentBridgeConfig?: AgentBridgeConfig;
     wireframeAgentBridgeConfig?: AgentBridgeConfig;
+    lofiAgentBridgeConfig?: AgentBridgeConfig;
   }
 }
 
@@ -72,7 +72,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
 export type AgentBridgeEventSender = (event: string, payload: Record<string, unknown>) => boolean;
 
 interface ConnectAgentBridgeOptions {
-  getApi: () => LofiHostApi;
+  getApi: () => WireframeHostApi;
   onStatus: (status: AgentBridgeStatus) => void;
   onActivity: (activity: string) => void;
   onEventChannel?: (sender: AgentBridgeEventSender | null) => void;
@@ -104,11 +104,11 @@ async function hmacSha256Hex(secret: string, message: string): Promise<string> {
 }
 
 function serverProofInput(clientNonce: string, serverNonce: string): string {
-  return `lofi-canvas-server/v2\n${clientNonce}\n${serverNonce}`;
+  return `wireframe-canvas-server/v2\n${clientNonce}\n${serverNonce}`;
 }
 
 function clientProofInput(serverNonce: string, clientNonce: string): string {
-  return `lofi-canvas-client/v2\n${serverNonce}\n${clientNonce}`;
+  return `wireframe-canvas-client/v2\n${serverNonce}\n${clientNonce}`;
 }
 
 function validNonce(value: unknown): value is string {
@@ -116,7 +116,7 @@ function validNonce(value: unknown): value is string {
 }
 
 export function connectAgentBridge({ getApi, onStatus, onActivity, onEventChannel }: ConnectAgentBridgeOptions): () => void {
-  const config = window.lofiAgentBridgeConfig ?? window.wireframeAgentBridgeConfig;
+  const config = window.wireframeAgentBridgeConfig ?? window.lofiAgentBridgeConfig;
   const bridgeUrl = config?.url;
   const accessKey = config?.key;
   if (!bridgeUrl) {
@@ -205,8 +205,8 @@ export function connectAgentBridge({ getApi, onStatus, onActivity, onEventChanne
         window.clearTimeout(authenticationTimer);
         current.send(JSON.stringify({
           type: 'ready',
-          format: 'lofi-canvas-bridge/v2',
-          api: 'lofi-host-api/v1',
+          format: 'wireframe-canvas-bridge/v2',
+          api: 'wireframe-host-api/v1',
           proof: proofOfKey
         }));
         onStatus({ state: 'connected', message: 'Agent bridge connected' });
@@ -234,18 +234,18 @@ export function connectAgentBridge({ getApi, onStatus, onActivity, onEventChanne
       }
 
       if (!authenticated) {
-        if (message.type === 'hello' && message.format === 'lofi-agent-space/v2' && validNonce(message.nonce) && !serverNonce) {
+        if (message.type === 'hello' && message.format === 'wireframe-agent-space/v2' && validNonce(message.nonce) && !serverNonce) {
           serverNonce = message.nonce;
           clientNonce = randomNonce();
           current.send(JSON.stringify({
             type: 'client-hello',
-            format: 'lofi-canvas-bridge/v2',
-            api: 'lofi-host-api/v1',
+            format: 'wireframe-canvas-bridge/v2',
+            api: 'wireframe-host-api/v1',
             nonce: clientNonce
           }));
           return;
         }
-        if (message.type === 'server-auth' && message.format === 'lofi-canvas-bridge/v2' && serverNonce) {
+        if (message.type === 'server-auth' && message.format === 'wireframe-canvas-bridge/v2' && serverNonce) {
           void finishAuthentication(message.proof);
           return;
         }

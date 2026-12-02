@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Renamed the project, package, IDE extension, public MCP surface, generated artifacts, documentation, and operator skill from LoFi to wireframe. The canonical positioning line is “wireframe — an agent-native wireframe canvas for AI coding tools.”
+- Canonical integration names now use `wireframe`: `wireframe.openCanvas`, `window.wireframeHost`, `wireframe-agent-packet/v1`, `wireframe-implementation-handoff/v1`, `wireframe://` MCP resources, `WIREFRAME_*` environment variables, and user-private configuration under `~/.config/wireframe/`.
+- Internal CSS custom properties now use the canonical `--wf-*` prefix; they are implementation hooks rather than a stable host-integration API.
+- Legacy LoFi extension commands, host aliases, clipboard payload types, storage keys, environment variables, and stable-token/generated-MCP config locations remain compatibility inputs; new integrations and configuration should use wireframe names.
+
 ## [0.1.1] - 2026-12-02
 
 ### Added

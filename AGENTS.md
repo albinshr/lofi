@@ -36,8 +36,8 @@ Start with the row matching the task. Do not read every design file by default.
 11. Preserve user labels, naming conventions, formatting conventions, and intent. Agent changes must be visible and reversible.
 12. Do not add command brushes or special intent tools. Use ordinary shape drawing, arrows, selection, erase, and edge semantics.
 13. Agent mutations require preview before application: recognized input, inferred action, and affected targets.
-14. Preview application and artifact approval are canvas-only user actions. Do not expose them through MCP, the remote bridge, or the public `window.lofiHost` API.
-15. Do not embed agent conversation in LoFi. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
+14. Preview application and artifact approval are canvas-only user actions. Do not expose them through MCP, the remote bridge, or the public `window.wireframeHost` API.
+15. Do not embed agent conversation in wireframe. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
 16. Intent notes are structured object-anchored correction metadata with explicit targets, status, provenance, and resolution. They are not chat comments, threaded conversations, or a new drawing tool.
 
 ## Local implementation preferences
@@ -56,7 +56,7 @@ Start with the row matching the task. Do not read every design file by default.
 
 ## Project creation loop
 
-When a user asks to create a project with LoFi:
+When a user asks to create a project with wireframe:
 
 1. Infer the project type and desired outcome from the prompt. Ask only blocking questions.
 2. Generate a simple editable wireframe or system diagram first. Do not start with application implementation.
@@ -72,12 +72,12 @@ For AI research or model-development projects, prefer a simple AI R&D system dia
 
 Create time should stay under a few seconds. Use the input-specific fast path; do not re-read the scene merely to confirm a successful import. Read it only when a follow-on mutation needs current generated IDs or geometry.
 
-When the LoFi MCP server is connected, prefer its tools (`import_website`, `import_scene`, `replace_wf`, `stage_scene_patch`) over JavaScript evaluation. The `window.lofiHost` examples below are the equivalent companion-browser fallback.
+When the wireframe MCP server is connected, prefer its tools (`import_website`, `import_scene`, `replace_wf`, `stage_scene_patch`) over JavaScript evaluation. The `window.wireframeHost` examples below are the equivalent companion-browser fallback.
 
 **Website URL input.** Fetch the HTML outside the browser (`curl`, `webfetch`, or the harness's fetch tool — typically a few hundred milliseconds) and pass it in one call:
 
 ```js
-await window.lofiHost.importWebsite('https://example.com', html);
+await window.wireframeHost.importWebsite('https://example.com', html);
 ```
 
 The canvas never makes network requests. Host-side fetching is required for website import. `generate(prompt)` still recognizes a standalone URL, but it returns the same host-fetch instruction unless HTML is supplied through `importWebsite(url, html)`. Import runs in milliseconds; the total budget is dominated by the host fetch.
@@ -85,7 +85,7 @@ The canvas never makes network requests. Host-side fetching is required for webs
 **Image input (screenshot, photo of a sketch, mockup).** The agent is the vision layer — the canvas never interprets pixels. Read the image directly, author the compact scene in one pass, and import it in one call:
 
 ```js
-await window.lofiHost.importScene({
+await window.wireframeHost.importScene({
   title: 'Habit tracker home',
   template: 'mobile',
   nodes: [
@@ -106,9 +106,9 @@ On an empty board both imports commit immediately as v1. With content present th
 For direct whole-scene editing, prefer the line-oriented `.wf` representation:
 
 ```js
-const wf = window.lofiHost.sceneWf();
+const wf = window.wireframeHost.sceneWf();
 // Edit only the needed lines, preserving the artifact rev and object ids.
-await window.lofiHost.replaceWf(editedWf);
+await window.wireframeHost.replaceWf(editedWf);
 ```
 
 `replaceWf` uses the embedded `rev` as `baseRev`, stages the normal preview, preserves IDs, and rejects stale or no-effect edits. Do not use `importWf` for this round-trip; it is for separate `.wf` files or initial scenes and rebases colliding IDs like other imports. The `.wf` grammar and measurements live in `design/token-efficiency.md`.

@@ -28,7 +28,7 @@ function loadExtension() {
 
 function validSession(overrides = {}) {
   return {
-    format: 'lofi-canvas-bridge-session/v2',
+    format: 'wireframe-canvas-bridge-session/v2',
     pid: 1234,
     port: 4174,
     createdAt: new Date().toISOString(),
@@ -44,12 +44,12 @@ it('validates the exact bridge session format and loopback URLs', () => {
   const session = validSession();
   expect(extension.validateBridgeSession(session)).toEqual(session);
   expect(extension.validateBridgeSession(validSession({
-    canvasUrl: 'http://localhost:4174/lofi.html?k=canvas-key_12345',
+    canvasUrl: 'http://localhost:4174/wireframe.html?k=canvas-key_12345',
     canvasWsUrl: 'ws://localhost:4174/canvas'
   }))).toBeTruthy();
 
   const invalid = [
-    validSession({ format: 'lofi-canvas-bridge-session/v1' }),
+    validSession({ format: 'wireframe-canvas-bridge-session/v1' }),
     validSession({ port: 0 }),
     validSession({ port: 65536 }),
     validSession({ pid: '1234' }),
@@ -74,7 +74,7 @@ it('injects only the canvas websocket config before the module script', () => {
   const session = validSession();
   const html = '<html><head></head><body><script type="module">start()</script></body></html>';
   const injected = extension.injectBridgeConfig(html, session.canvasWsUrl, session.canvasAccessKey);
-  const config = `<script>window.lofiAgentBridgeConfig={"url":"${session.canvasWsUrl}","key":"${session.canvasAccessKey}"};</script>`;
+  const config = `<script>window.wireframeAgentBridgeConfig={"url":"${session.canvasWsUrl}","key":"${session.canvasAccessKey}"};</script>`;
   expect(injected).toContain(config);
   expect(injected.indexOf(config)).toBeLessThan(injected.indexOf('<script type="module">'));
   expect(injected).not.toContain('stable-mcp-token');
@@ -82,7 +82,7 @@ it('injects only the canvas websocket config before the module script', () => {
 
 it('reads valid session files and treats missing or malformed files as local-only', () => {
   const extension = loadExtension();
-  const dir = mkdtempSync(join(tmpdir(), 'lofi-extension-session-'));
+  const dir = mkdtempSync(join(tmpdir(), 'wireframe-extension-session-'));
   const sessionPath = join(dir, 'canvas-bridge.json');
   try {
     expect(extension.readBridgeSession(sessionPath)).toBeNull();
@@ -99,7 +99,7 @@ it('reads valid session files and treats missing or malformed files as local-onl
 it('rejects session files that are not user-private on POSIX systems', () => {
   if (process.platform === 'win32') return;
   const extension = loadExtension();
-  const dir = mkdtempSync(join(tmpdir(), 'lofi-extension-session-mode-'));
+  const dir = mkdtempSync(join(tmpdir(), 'wireframe-extension-session-mode-'));
   const sessionPath = join(dir, 'canvas-bridge.json');
   try {
     writeFileSync(sessionPath, JSON.stringify(validSession()), { mode: 0o644 });
@@ -116,7 +116,7 @@ it('rejects session files that are not user-private on POSIX systems', () => {
 it('rejects symlinked session files on POSIX systems', () => {
   if (process.platform === 'win32') return;
   const extension = loadExtension();
-  const dir = mkdtempSync(join(tmpdir(), 'lofi-extension-session-link-'));
+  const dir = mkdtempSync(join(tmpdir(), 'wireframe-extension-session-link-'));
   const sessionPath = join(dir, 'canvas-bridge.json');
   const targetPath = join(dir, 'target.json');
   try {

@@ -1,6 +1,6 @@
 # Research learnings
 
-External research that informs LoFi, translated into product decisions. These are inspirations and evidence inputs, not designs to copy.
+External research that informs wireframe, translated into product decisions. These are inspirations and evidence inputs, not designs to copy.
 
 [Design index](README.md) · [Previous: Product and templates](product.md) · [Next: Sketch recognition and snapping](sketch-recognition.md)
 
@@ -28,7 +28,7 @@ The paper studies programmers iteratively editing code with free-form sketch ann
 
 ### Adopted product decisions
 
-| Research learning | LoFi decision |
+| Research learning | wireframe decision |
 |---|---|
 | Ambiguity is unavoidable | Conservative recognition; ambiguous strokes stay annotations |
 | Interpretation must be transparent | Agent preview must show recognized objects, inferred action, and affected objects before mutation |
@@ -45,7 +45,7 @@ The paper studies programmers iteratively editing code with free-form sketch ann
 
 ### Explicitly not copied
 
-LoFi does not copy the paper’s implementation, prompts, gestures, brush set, prototype interface, or study design. In particular:
+wireframe does not copy the paper’s implementation, prompts, gestures, brush set, prototype interface, or study design. In particular:
 
 - No command brushes.
 - No checkmark/cross accept-reject gestures.
@@ -54,7 +54,7 @@ LoFi does not copy the paper’s implementation, prompts, gestures, brush set, p
 
 ### Open design tension
 
-The paper shows value in always-on AI interpretation. LoFi also requires strict token efficiency. The resolution is staged interpretation:
+The paper shows value in always-on AI interpretation. wireframe also requires strict token efficiency. The resolution is staged interpretation:
 
 1. Local geometric recognition is immediate and cheap.
 2. Agent interpretation is explicit or revision-scoped, not continuous full-scene prompting.
@@ -83,9 +83,9 @@ Diagram Design is an agent skill that produces branded editorial diagrams as sel
 12. **Diagnostics and reporting reduce friction.** Doctor commands, issue drafting, privacy documentation, and security boundaries treat operations as part of the product.
 13. **Breadth follows a stable kernel.** Many diagram types share one design system, validation model, output contract, and packaging surface.
 
-### Translation into LoFi
+### Translation into wireframe
 
-| Diagram Design lesson | LoFi response |
+| Diagram Design lesson | wireframe response |
 |---|---|
 | Meet users inside agent hosts | Keep MCP, IDE panel, portable HTML, and host-agent ownership of conversation; add doctor-style diagnostics when the packaging surface stabilizes |
 | Lead with outcome and examples | Show the full prompt → correction → preview → approval → implementation handoff loop, not only the canvas |
@@ -103,10 +103,10 @@ Diagram Design is an agent skill that produces branded editorial diagrams as sel
 
 - Do not copy its editorial visual identity, diagram catalog, layout algorithms, examples, commands, prompts, verifier implementation, or documentation structure verbatim.
 - Do not expand into a general diagram-type library before the correction loop wins.
-- Do not make polished publishing output the goal; LoFi's artifact is an approved semantic interface or system contract.
-- Do not copy the static-output model. Diagram Design itself acknowledges that generated HTML is not an editable canvas or diff-friendly source format. LoFi's `.wf`, live canvas, version history, and correction provenance are the differentiating answer to that gap.
-- Do not make brand onboarding the first-run gate. LoFi's first-run gate should be successful correction, with project tokens and conventions optional.
+- Do not make polished publishing output the goal; wireframe's artifact is an approved semantic interface or system contract.
+- Do not copy the static-output model. Diagram Design itself acknowledges that generated HTML is not an editable canvas or diff-friendly source format. wireframe's `.wf`, live canvas, version history, and correction provenance are the differentiating answer to that gap.
+- Do not make brand onboarding the first-run gate. wireframe's first-run gate should be successful correction, with project tokens and conventions optional.
 
 ### Strategic conclusion
 
-Diagram Design validates demand for agent-native visual artifacts when output quality, packaging, examples, and verification are treated as one product. It does not weaken LoFi's position. Its center of gravity is final presentation; LoFi's center of gravity is live correction, transparent interpretation, approval, and implementation fidelity. The durable lesson is operational: encode the correctness standard in tests and user-visible ledgers, then distribute the loop everywhere agents already work.
+Diagram Design validates demand for agent-native visual artifacts when output quality, packaging, examples, and verification are treated as one product. It does not weaken wireframe's position. Its center of gravity is final presentation; wireframe's center of gravity is live correction, transparent interpretation, approval, and implementation fidelity. The durable lesson is operational: encode the correctness standard in tests and user-visible ledgers, then distribute the loop everywhere agents already work.

@@ -2,13 +2,13 @@
 (async () => {
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
-  const history = () => JSON.parse(localStorage.getItem('lofi.version-history.v1'));
+  const history = () => JSON.parse(localStorage.getItem('wireframe.version-history.v1'));
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  const host = window.lofiHost;
+  const host = window.wireframeHost;
   const buttonByText = label => [...document.querySelectorAll('button')].find(entry => entry.textContent === label);
   const buttonByAria = label => document.querySelector(`[aria-label="${label}"]`);
 

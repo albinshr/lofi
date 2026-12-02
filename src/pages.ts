@@ -1,18 +1,18 @@
 import { allocateEdgeId, allocateNodeId, cloneArtifact, createArtifact } from './scene';
 import type { Artifact, Bounds, Point } from './types';
 
-export interface LofiPage {
+export interface WireframePage {
   id: string;
   artifact: Artifact;
 }
 
 export interface PagesState {
-  pages: LofiPage[];
+  pages: WireframePage[];
   activePageId: string;
   nextPage: number;
 }
 
-export function createPage(pageNumber: number): LofiPage {
+export function createPage(pageNumber: number): WireframePage {
   const artifact = createArtifact('design', `Page ${pageNumber}`, false);
   artifact.id = `a${pageNumber}`;
   artifact.title = `Page ${pageNumber}`;
@@ -24,7 +24,7 @@ export function createPagesState(): PagesState {
   return { pages: [first], activePageId: first.id, nextPage: 2 };
 }
 
-export function activePage(state: PagesState): LofiPage {
+export function activePage(state: PagesState): WireframePage {
   return state.pages.find((page) => page.id === state.activePageId) ?? state.pages[0];
 }
 

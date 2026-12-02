@@ -4,13 +4,13 @@
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  const host = window.lofiHost;
+  const host = window.wireframeHost;
   const controls = () => document.querySelector('.version-controls:not(.first-version)') || document.querySelector('.version-controls');
   const button = (label) => document.querySelector(`[aria-label="${label}"]`);
   const compareButton = () => [...document.querySelectorAll('.version-controls .version-action')].find((entry) => entry.textContent.startsWith('Compare'));
   const approveButton = () => [...document.querySelectorAll('.version-controls:not(.first-version) .version-action')].find((entry) => entry.textContent.includes('Approve'));
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find((page) => page.id === activePageId).artifact;
   };
 

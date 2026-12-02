@@ -2,7 +2,7 @@
 (async () => {
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
   const failures = [];
@@ -14,7 +14,7 @@
     }
     return predicate();
   };
-  const host = window.lofiHost;
+  const host = window.wireframeHost;
   const clickControl = async (label) => {
     const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
     check(Boolean(target), `${label} control missing`);

@@ -69,7 +69,7 @@ describe('minimal app shell', () => {
   });
 
   it('does not render the empty-state overlay after its first dismissal is stored', () => {
-    stubStorage({ 'lofi.empty-state-dismissed': 'yes' });
+    stubStorage({ 'wireframe.empty-state-dismissed': 'yes' });
     const markup = renderToStaticMarkup(<App />);
 
     expect(markup).not.toContain('class="empty-state"');
@@ -85,7 +85,7 @@ describe('minimal app shell', () => {
       makeIntentNote('c2', 'already done', 0, { targetIds: ['n1'], status: 'applied', resolution: { rev: 1 } }),
       makeIntentNote('c3', 'hidden', 0, { targetIds: ['n1'], status: 'dismissed' })
     ];
-    stubStorage({ 'lofi.pages.v1': serializePagesState(pages) });
+    stubStorage({ 'wireframe.pages.v1': serializePagesState(pages) });
 
     const markup = renderToStaticMarkup(<App />);
 
@@ -106,8 +106,8 @@ describe('minimal app shell', () => {
     const refined = { ...artifact, rev: artifact.rev + 1 };
     history = appendVersion(history, refined, { origin: 'refinement', note: 'Refinement' }).history;
     stubStorage({
-      'lofi.pages.v1': serializePagesState(pages),
-      'lofi.version-history.v1': serializeVersionHistory(history)
+      'wireframe.pages.v1': serializePagesState(pages),
+      'wireframe.version-history.v1': serializeVersionHistory(history)
     });
     const markup = renderToStaticMarkup(<App />);
 
@@ -128,8 +128,8 @@ describe('minimal app shell', () => {
     const history = createVersionHistory(artifact, 'generated', 'Initial artifact');
     artifact.nodes = [];
     stubStorage({
-      'lofi.pages.v1': serializePagesState(pages),
-      'lofi.version-history.v1': serializeVersionHistory(history)
+      'wireframe.pages.v1': serializePagesState(pages),
+      'wireframe.version-history.v1': serializeVersionHistory(history)
     });
 
     const markup = renderToStaticMarkup(<App />);
@@ -143,7 +143,7 @@ describe('minimal app shell', () => {
     const pages = createPagesState();
     const artifact = pages.pages[0].artifact;
     artifact.nodes = [makeNode('n1', 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'Manual' })];
-    stubStorage({ 'lofi.pages.v1': serializePagesState(pages) });
+    stubStorage({ 'wireframe.pages.v1': serializePagesState(pages) });
 
     const markup = renderToStaticMarkup(<App />);
 

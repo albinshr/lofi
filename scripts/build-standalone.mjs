@@ -25,6 +25,6 @@ if (!/<script type="module">/.test(html)) throw new Error('standalone build miss
 if (!/<style>/.test(html)) throw new Error('standalone build missing inline CSS');
 if (/(?:src|href)="\/assets\//.test(html)) throw new Error('standalone build still references external build assets');
 
-writeFileSync(join(dist, 'lofi.html'), html);
+writeFileSync(join(dist, 'wireframe.html'), html);
 writeFileSync(join(dist, 'index.html'), html);
-console.log(`standalone build: dist/lofi.html (${Math.round(html.length / 1024)} kB)`);
+console.log(`standalone build: dist/wireframe.html (${Math.round(html.length / 1024)} kB)`);

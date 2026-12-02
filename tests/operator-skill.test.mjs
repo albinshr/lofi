@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const skill = readFileSync('skills/lofi/SKILL.md', 'utf8');
+const skill = readFileSync('skills/wireframe/SKILL.md', 'utf8');
 
-describe('LoFi operator skill contract', () => {
+describe('wireframe operator skill contract', () => {
   it('teaches the required agent safety boundary and core operations', () => {
     for (const required of [
       'stage_scene_patch',
@@ -30,7 +30,7 @@ describe('LoFi operator skill contract', () => {
   });
 
   it('documents the trusted host fallback as a boundary rather than a hidden shortcut', () => {
-    expect(skill).toContain('window.lofiHost');
+    expect(skill).toContain('window.wireframeHost');
     expect(skill).toMatch(/trusted|boundary|never/i);
   });
 });

@@ -15,15 +15,15 @@ export default definePreview({
     },
   },
   beforeEach() {
-    localStorage.setItem('lofi.pages.v1', serializePagesState(createPagesState()));
-    localStorage.setItem('lofi.autosnap', 'on');
-    localStorage.removeItem('lofi.artifact.v1');
-    localStorage.removeItem('lofi.raw-strokes.v1');
-    localStorage.removeItem('lofi.version-history.v1');
-    localStorage.removeItem('wireframe.pages.v1');
-    localStorage.removeItem('wireframe.autosnap');
+    localStorage.setItem('wireframe.pages.v1', serializePagesState(createPagesState()));
+    localStorage.setItem('wireframe.autosnap', 'on');
     localStorage.removeItem('wireframe.artifact.v1');
     localStorage.removeItem('wireframe.raw-strokes.v1');
     localStorage.removeItem('wireframe.version-history.v1');
+    localStorage.removeItem('lofi.pages.v1');
+    localStorage.removeItem('lofi.autosnap');
+    localStorage.removeItem('lofi.artifact.v1');
+    localStorage.removeItem('lofi.raw-strokes.v1');
+    localStorage.removeItem('lofi.version-history.v1');
   },
 });

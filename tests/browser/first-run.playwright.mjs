@@ -3,11 +3,11 @@ export default async function firstRunRegression(page) {
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const settle = async () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const scene = async () => page.evaluate(() => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find((entry) => entry.id === activePageId).artifact;
   });
   const screenPoint = async (world) => page.evaluate((point) => {
-    const view = window.lofiHost.viewport();
+    const view = window.wireframeHost.viewport();
     const rect = document.querySelector('.canvas-viewport').getBoundingClientRect();
     return {
       x: rect.left + (point.x - view.camera.x) * view.camera.zoom + view.size.width / 2,

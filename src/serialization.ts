@@ -707,10 +707,10 @@ export function createAgentPacket(
   const openQuestions = questionNodes.filter((node) => node.role === 'doc.question' && node.label).map((node) => ({ id: node.id, question: node.label }));
   const intentNotes = packetIntentNotes(artifact);
   return {
-    format: 'lofi-agent-packet/v1',
+    format: 'wireframe-agent-packet/v1',
     intent,
     artifact: { id: artifact.id, rev: artifact.rev, kind: artifact.kind },
-    scene: `lofi://artifact/${artifact.id}/scene`,
+    scene: `wireframe://artifact/${artifact.id}/scene`,
     summaryMarkdown: diff
       ? `rev ${artifact.rev}: upsert ${diff.upsertNodes.length} nodes, ${diff.upsertEdges.length} edges; delete ${diff.deleteNodes.length} nodes, ${diff.deleteEdges.length} edges`
       : projectionMode === 'summary'

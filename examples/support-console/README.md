@@ -30,7 +30,7 @@ The browser runner creates a fresh Vite server and browser context, clears local
 
 ## What the proof exercises
 
-1. **Generated draft.** The agent authors a compact desktop scene and imports it through `window.lofiHost.importScene`. On an empty board this commits immediately as immutable v1, rev 0. The draft is realistic but incomplete: assignment and escalation arrows exist as unconnected draft arrows rather than semantic flows.
+1. **Generated draft.** The agent authors a compact desktop scene and imports it through `window.wireframeHost.importScene`. On an empty board this commits immediately as immutable v1, rev 0. The draft is realistic but incomplete: assignment and escalation arrows exist as unconnected draft arrows rather than semantic flows.
 2. **User-style correction.** The test clicks the **Escalate** button with the Select tool and uses the visible selection context bar to rename it to **Escalate to Tier 2**. This is a direct user edit, not an agent patch. The working copy advances to rev 1 with user provenance.
 3. **Agent staged patch.** The agent stages six small operations with `stagePatch`: connect `assignFlow` from `assignBtn` to `ownerSelect`, connect `escalateFlow` from `escalateBtn` to `tier2Target`, and label both edges with conservative `ui.assigns`/`ui.escalates` semantics.
 4. **Visible preview without mutation.** Before apply, the test asserts that the Agent preview panel is visible, shows recognized input/inferred action/affected targets/uncertainty, and that the scene is still rev 1 with `escalateFlow` still unconnected. Staging is not application.

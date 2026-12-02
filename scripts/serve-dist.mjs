@@ -13,7 +13,7 @@ const types = new Map([
 
 createServer((request, response) => {
   const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
-  const relative = normalize(pathname === '/' ? '/lofi.html' : pathname).replace(/^([/\\])+/, '');
+  const relative = normalize(pathname === '/' ? '/wireframe.html' : pathname).replace(/^([/\\])+/, '');
   const file = join(root, relative);
   if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
     response.writeHead(404);
@@ -23,5 +23,5 @@ createServer((request, response) => {
   response.writeHead(200, { 'content-type': types.get(extname(file)) ?? 'application/octet-stream' });
   createReadStream(file).pipe(response);
 }).listen(port, '127.0.0.1', () => {
-  console.log(`LoFi preview: http://127.0.0.1:${port}/lofi.html`);
+  console.log(`wireframe preview: http://127.0.0.1:${port}/wireframe.html`);
 });

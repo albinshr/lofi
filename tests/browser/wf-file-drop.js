@@ -10,7 +10,7 @@
     return true;
   };
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
   const failures = [];
@@ -32,7 +32,7 @@
   check(artifact.title === 'Dropped Scene', `drop title mismatch: ${artifact.title}`);
   check(artifact.nodes.length === 1, `drop node count ${artifact.nodes.length}, expected 1`);
   check(artifact.nodes[0]?.label === 'Drop import', `drop label mismatch: ${artifact.nodes[0]?.label}`);
-  check(window.lofiHost.sceneWf().includes('n|cta|box|24|760|160|44|button|Drop import||'), 'dropped scene did not round-trip through sceneWf');
+  check(window.wireframeHost.sceneWf().includes('n|cta|box|24|760|160|44|button|Drop import||'), 'dropped scene did not round-trip through sceneWf');
 
   const invalidTransfer = new DataTransfer();
   invalidTransfer.items.add(new File(['not a valid wf'], 'broken.wf', { type: 'text/plain' }));

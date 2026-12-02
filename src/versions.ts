@@ -3,8 +3,8 @@ import { diffArtifacts, parseArtifact, summaryMarkdown, toCompactArtifact, type 
 import { serializeWf } from './wf';
 import type { Artifact } from './types';
 
-const VERSION_HISTORY_FORMAT = 'lofi-version-history/v1';
-const LEGACY_VERSION_HISTORY_FORMAT = 'wireframe-version-history/v1';
+const VERSION_HISTORY_FORMAT = 'wireframe-version-history/v1';
+const LEGACY_VERSION_HISTORY_FORMAT = 'lofi-version-history/v1';
 
 export type VersionOrigin = 'generated' | 'refinement' | 'checkpoint' | 'revert';
 
@@ -26,7 +26,7 @@ export interface VersionHistory {
 }
 
 export interface ImplementationHandoff {
-  format: 'lofi-implementation-handoff/v1';
+  format: 'wireframe-implementation-handoff/v1';
   approvedVersion: {
     id: string;
     rev: number;
@@ -268,7 +268,7 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
     '```'
   ].join('\n');
   return {
-    format: 'lofi-implementation-handoff/v1',
+    format: 'wireframe-implementation-handoff/v1',
     approvedVersion: {
       id: version.id,
       rev: version.rev,

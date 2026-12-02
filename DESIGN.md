@@ -1,4 +1,4 @@
-# LoFi design system
+# wireframe design system
 
 The design system lives in [`design/`](design/README.md), split by work area for token-efficient agent reading.
 

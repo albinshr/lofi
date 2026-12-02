@@ -1,9 +1,9 @@
-// Run in a disposable browser on LoFi, e.g. agent-browser --session ID eval --stdin < tests/browser/keyboard.js
+// Run in a disposable browser on wireframe, e.g. agent-browser --session ID eval --stdin < tests/browser/keyboard.js
 // Exercises the mounted app, not the shortcut or screen helpers in isolation.
 (async () => {
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
   const press = async (key, modifiers = {}) => {
@@ -49,7 +49,7 @@
   const wasOn = snap.ariaPressed === 'true';
   await press('s');
   check(snap.ariaPressed === String(!wasOn), 'S should toggle autosnap');
-  check(localStorage.getItem('lofi.autosnap') === (wasOn ? 'off' : 'on'), 'snap preference should persist');
+  check(localStorage.getItem('wireframe.autosnap') === (wasOn ? 'off' : 'on'), 'snap preference should persist');
   await press('s', { repeat: true });
   await press('s', { ctrlKey: true });
   check(snap.ariaPressed === String(!wasOn), 'repeat and Ctrl+S must not toggle autosnap');
@@ -61,7 +61,7 @@
   const baseCount = clipboardBase.nodes.length;
   const copied = await dispatchClipboard('copy');
   const copiedText = copied.transfer.getData('text/plain');
-  check(copied.event.defaultPrevented && copiedText.includes('lofi-clipboard/v1'), 'copy should write a scene fragment');
+  check(copied.event.defaultPrevented && copiedText.includes('wireframe-clipboard/v1'), 'copy should write a scene fragment');
   const copiedCount = JSON.parse(copiedText).nodes.length;
   await dispatchClipboard('paste', copiedText);
   check(scene().nodes.length === baseCount + copiedCount, `paste: ${scene().nodes.length} nodes, expected ${baseCount + copiedCount}`);

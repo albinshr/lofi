@@ -144,7 +144,7 @@ Position and size snapping run in template/world coordinates, never in stroke-lo
 
 ### Standard size snapping
 
-LoFi uses a `24px` scene/template-unit size quantum for regular shapes.
+wireframe uses a `24px` scene/template-unit size quantum for regular shapes.
 
 - Square-like input has a width/height ratio between `0.75` and `1.33`.
 - Square-like input becomes an exact square.

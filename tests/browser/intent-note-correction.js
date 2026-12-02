@@ -10,13 +10,13 @@
     return true;
   };
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
-  const history = () => JSON.parse(localStorage.getItem('lofi.version-history.v1'));
+  const history = () => JSON.parse(localStorage.getItem('wireframe.version-history.v1'));
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  const host = window.lofiHost;
+  const host = window.wireframeHost;
   const buttonByText = label => [...document.querySelectorAll('button')].find(entry => entry.textContent === label);
   const buttonByAria = label => document.querySelector(`[aria-label="${label}"]`);
   const note = id => (scene().intentNotes ?? []).find(entry => entry.id === id);
@@ -124,7 +124,7 @@
   const packetNotes = host.packet('interpret', 'summary').intentNotes ?? [];
   check(packetNotes.some(entry => entry.id === 'c1' && entry.body === 'Connect this action to the owner selector.' && entry.createdRev === baseRev && entry.targetIds?.includes('assignBtn') && entry.targetContext?.length), 'agent packet missing c1 body, createdRev, or target context');
   check(packetNotes.some(entry => entry.id === 'c2' && entry.body === 'Connect this action to Tier 2 support.' && entry.createdRev === baseRev && entry.targetIds?.includes('escalateBtn') && entry.targetContext?.length), 'agent packet missing c2 body, createdRev, or target context');
-  check(document.querySelector('.intent-batch-prompt')?.textContent.includes('Process the queued LoFi intent notes'), 'manual host prompt missing after Send batch');
+  check(document.querySelector('.intent-batch-prompt')?.textContent.includes('Process the queued wireframe intent notes'), 'manual host prompt missing after Send batch');
   check(document.querySelector('.intent-batch')?.textContent.includes('No agent was triggered'), 'batch chrome must not claim automatic agent invocation');
 
   const stageCorrection = async () => {

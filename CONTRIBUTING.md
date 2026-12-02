@@ -1,6 +1,6 @@
 # Contributing
 
-LoFi welcomes scoped bug fixes, regression tests, examples, documentation improvements, and design discussion. Open an issue before large feature work so the scope stays aligned with the project direction.
+wireframe welcomes scoped bug fixes, regression tests, examples, documentation improvements, and design discussion. Open an issue before large feature work so the scope stays aligned with the project direction.
 
 ## Development setup
 
@@ -16,7 +16,7 @@ The development server prints the local URL for the canvas.
 ## Repository map
 
 - `src/` — the canvas application. Key modules: `scene.ts` (semantic scene graph), `recognition.ts` and `controlComposition.ts` (stroke recognition and composition), `interaction.ts` and `camera.ts` (editing, pan/zoom), `selectionContext.tsx` (selection state), `serialization.ts` and `wf.ts` (scene serialization and the `.wf` line format), `versions.ts` and `persistence.ts` (version history and storage), `agent.ts` and `agentBridge.ts` (agent mutation preview boundary), `website.ts` and `sceneimport.ts` (URL/scene import), `feedback.ts` (intent notes), `SceneSvg.tsx` and `App.tsx` (rendering and shell).
-- `scripts/` — Node helpers: `lofi-mcp-core.mjs` and `lofi-mcp-stdio.mjs` implement the MCP bridge, `lofi-agent-space.mjs` serves the agent-connected canvas (`npm run agent-space`), and the `build-*.mjs` scripts produce the standalone bundle and extension package.
+- `scripts/` — Node helpers: `wireframe-mcp-core.mjs` and `wireframe-mcp-stdio.mjs` implement the MCP bridge, `wireframe-agent-space.mjs` serves the agent-connected canvas (`npm run agent-space`), and the `build-*.mjs` scripts produce the standalone bundle and extension package.
 - `tests/` — Vitest unit tests beside scene, recognition, serialization, and agent-loop logic; `tests/browser/` holds Playwright browser regressions.
 - `design/` — the design documents that own product, interaction, scene-graph, agent-loop, token-efficiency, and visual-system rules. `AGENTS.md` routes each task type to the file it must read.
 - `extension/` — the VS Code extension wrapper around the standalone canvas bundle.
@@ -52,7 +52,7 @@ Keep pull requests focused:
 - Add a `CHANGELOG.md` entry under the unreleased or current version section for user-facing changes; purely internal refactors, test-only changes, and documentation fixes do not need one.
 - Preserve user labels, naming, formatting, and intent in fixtures and examples.
 - Do not add credentials, private data, production data, or personalized browsing data to tests or examples.
-- Do not commit generated outputs such as `dist/`, `storybook-static/`, `extension/lofi.html`, or `extension/lofi-canvas.vsix`.
+- Do not commit generated outputs such as `dist/`, `storybook-static/`, `extension/wireframe.html`, or `extension/wireframe-canvas.vsix`.
 
 ## Pull requests
 
@@ -71,7 +71,7 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-The release workflow runs verification, builds `dist/lofi.html` and `extension/lofi-canvas.vsix`, creates checksums, and attaches them to the GitHub release.
+The release workflow runs verification, builds `dist/wireframe.html` and `extension/wireframe-canvas.vsix`, creates checksums, and attaches them to the GitHub release.
 
 ## License
 

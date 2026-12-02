@@ -12,13 +12,13 @@ The artifact should look like a premium hand-drawn low-fidelity software sketch:
 
 ## Brand mark
 
-The LoFi mark is the letterform LF wave inside a continuous hand-drawn squircle. It uses the same ink, paper, curvature, and restrained irregularity as canvas artifacts. Production assets live in `public/`:
+The wireframe mark is a hand-drawn wireframe window inside a continuous squircle: a frame, one horizontal divider, and one nested content box. It uses the same ink, paper, curvature, and restrained irregularity as canvas artifacts. Production assets live in `public/`:
 
-- `lofi-mark.svg`: primary square mark.
-- `lofi-lockup.svg`: vector mark plus wordmark.
-- `lofi-lockup.png`: stable raster lockup for README and external documentation.
-- `lofi-icon-32.png`, `lofi-icon-180.png`, `lofi-icon-192.png`, and `lofi-icon-512.png`: raster icon sizes.
-- `lofi-social.png`: social preview image.
+- `wireframe-mark.svg`: primary square mark.
+- `wireframe-lockup.svg`: vector mark plus wordmark.
+- `wireframe-lockup.png`: stable raster lockup for README and external documentation.
+- `wireframe-icon-32.png`, `wireframe-icon-180.png`, `wireframe-icon-192.png`, and `wireframe-icon-512.png`: raster icon sizes.
+- `wireframe-social.png`: social preview image.
 
 Usage rules:
 
@@ -27,7 +27,7 @@ Usage rules:
 - Keep clear space around the mark at least half the mark width.
 - Use the black-on-paper version by default. Do not recolor the mark with the functional blue accent.
 - Do not add shadows, gradients, extra strokes, or decorative effects to the mark.
-- Do not redraw or randomize the letterforms per surface; the same deterministic geometry is the brand.
+- Do not redraw or randomize the window geometry per surface; the same deterministic geometry is the brand.
 - Use the raster lockup where font availability cannot be controlled.
 
 ### Document palette
@@ -55,7 +55,7 @@ Chrome should use host theme variables when available. Fallbacks:
 | `color.chrome.text` | `#181714` | `#F2F2F2` |
 | `color.chrome.textMuted` | `#6F6F6F` | `#A8A8AD` |
 
-Chrome adapts to the system `prefers-color-scheme`; there is no in-app theme toggle. Dark chrome is layered graphite, never flat pure black: surfaces derive from a chrome surface base token (`--lf-color-chrome-surface-base`), never from the artifact paper token, so shell chrome can darken while artifact paper, ink, grid, and placeholders stay exactly as drawn — white paper with dark ink even in dark chrome. Nested inset materials (keycaps, inputs, nested cards) use `--lf-chrome-inset`/`--lf-chrome-inset-deep`, and muted chrome text uses `--lf-color-chrome-text-muted` rather than the artifact muted-ink token.
+Chrome adapts to the system `prefers-color-scheme`; there is no in-app theme toggle. Dark chrome is layered graphite, never flat pure black: surfaces derive from a chrome surface base token (`--wf-color-chrome-surface-base`), never from the artifact paper token, so shell chrome can darken while artifact paper, ink, grid, and placeholders stay exactly as drawn — white paper with dark ink even in dark chrome. Nested inset materials (keycaps, inputs, nested cards) use `--wf-chrome-inset`/`--wf-chrome-inset-deep`, and muted chrome text uses `--wf-color-chrome-text-muted` rather than the artifact muted-ink token.
 
 ### CSS variable and Tailwind alignment
 
@@ -72,7 +72,7 @@ Document tokens are emitted as CSS custom properties:
 | `color.accent` | `--wf-color-accent` |
 | `color.danger` | `--wf-color-danger` |
 
-`--lf-*` variables are the primary LoFi token aliases. `--wf-*` variables remain supported compatibility aliases for existing hosts.
+`--wf-*` variables are the canonical design tokens. They are implementation hooks for the canvas shell, not a stable host-integration API.
 
 Token rules:
 
@@ -116,7 +116,7 @@ Squircle outlines use translated superellipse corners. Straight sides remain str
 
 Chrome surfaces use continuous corners where the rendering engine supports them. Chrome corners form a concentric squircle family: the floating toolbar uses about `22px` outer radius with `6px` padding and `16px` inner controls; panels and popovers use `20–24px` outer radius with `12–16px` inner controls; small standalone controls use `8–10px`. Nested chrome follows `child radius = parent radius - inset` so curvature stays concentric.
 
-Elevated chrome uses a hairline low-opacity boundary, a `1px` inner top highlight, and tonal elevation: one tight contact shadow plus one soft ambient shadow. Do not stack many diffuse shadow layers. Artifact rectangles, controls, and labels do not cast shadows. These values are exposed as tokens: `--lf-radius-*` for the radius scale, `--lf-chrome-hairline`, `--lf-chrome-inner-highlight`, `--lf-chrome-surface`, and `--lf-chrome-shadow-low`/`--lf-chrome-shadow-high`.
+Elevated chrome uses a hairline low-opacity boundary, a `1px` inner top highlight, and tonal elevation: one tight contact shadow plus one soft ambient shadow. Do not stack many diffuse shadow layers. Artifact rectangles, controls, and labels do not cast shadows. These values are exposed as tokens: `--wf-radius-*` for the radius scale, `--wf-chrome-hairline`, `--wf-chrome-inner-highlight`, `--wf-chrome-surface`, and `--wf-chrome-shadow-low`/`--wf-chrome-shadow-high`.
 
 ### Color rules
 
@@ -131,7 +131,7 @@ Elevated chrome uses a hairline low-opacity boundary, a `1px` inner top highligh
 
 ## Typography
 
-LoFi uses two font stacks with a strict split. Artifact and canvas object text — recognized labels, free text, document titles, exports — always uses the legible hand-print stack so the artifact reads as ink on paper. Chrome text — toolbar, menus, popovers, panels, status chrome — uses the system UI stack (`-apple-system`/`SF Pro Text` and fallbacks, exposed as `--lf-font-chrome`) for Apple-grade legibility at small sizes. The hand-drawn character belongs to the artifact, not the shell. Snapped geometry stays exact in the scene graph; only rendered artifact strokes and lettering carry the hand-drawn character. The exact hand-print fallback font file can still vary by platform because LoFi does not bundle a font yet.
+wireframe uses two font stacks with a strict split. Artifact and canvas object text — recognized labels, free text, document titles, exports — always uses the legible hand-print stack so the artifact reads as ink on paper. Chrome text — toolbar, menus, popovers, panels, status chrome — uses the system UI stack (`-apple-system`/`SF Pro Text` and fallbacks, exposed as `--wf-font-chrome`) for Apple-grade legibility at small sizes. The hand-drawn character belongs to the artifact, not the shell. Snapped geometry stays exact in the scene graph; only rendered artifact strokes and lettering carry the hand-drawn character. The exact hand-print fallback font file can still vary by platform because wireframe does not bundle a font yet.
 
 Use one shared semantic ink width for screen frames, recognized shapes, paths, lines, and arrows. Camera zoom scales those strokes together so their relative thickness stays consistent. Interface overlays such as selection handles and grid lines may use zoom-compensated widths because they are chrome, not artifact ink.
 
@@ -204,7 +204,7 @@ This is the only semantic editing surface needed for the MVP.
 - Snapping happens immediately on pointer-up.
 - A short 120ms settle animation may show the difference between rough stroke and snapped shape.
 - Tool activation feedback is immediate.
-- Chrome motion is short and tactile: fast control feedback around `120ms`, general UI transitions around `180ms`, and panel presentation up to `260ms`, using the spring-like `cubic-bezier(0.32, 1.2, 0.4, 1)` token (`--lf-motion-spring`) for small-scale movement and a calm ease (`--lf-motion-ease`) for color and opacity changes. Durations are exposed as `--lf-motion-fast`, `--lf-motion-ui`, and `--lf-motion-panel`.
+- Chrome motion is short and tactile: fast control feedback around `120ms`, general UI transitions around `180ms`, and panel presentation up to `260ms`, using the spring-like `cubic-bezier(0.32, 1.2, 0.4, 1)` token (`--wf-motion-spring`) for small-scale movement and a calm ease (`--wf-motion-ease`) for color and opacity changes. Durations are exposed as `--wf-motion-fast`, `--wf-motion-ui`, and `--wf-motion-panel`.
 - Compare toggles without animation in reduced-motion mode.
 - Reduced-motion disables settle, fade, and spring animation; chrome state changes become instant.
 - No ambient animation.

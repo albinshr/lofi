@@ -1,4 +1,4 @@
-# LoFi design system
+# wireframe design system
 
 Design documentation is split by work area so agents can read only the context they need.
 

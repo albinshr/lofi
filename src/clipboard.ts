@@ -4,8 +4,8 @@ import { parseArtifact } from './serialization';
 import { expandScreenSelection, syncScreenParents } from './screens';
 import type { Artifact, Bounds, Point, SceneEdge, SceneNode } from './types';
 
-const CLIPBOARD_FORMAT = 'lofi-clipboard/v1';
-const LEGACY_CLIPBOARD_FORMAT = 'wireframe-clipboard/v1';
+const CLIPBOARD_FORMAT = 'wireframe-clipboard/v1';
+const LEGACY_CLIPBOARD_FORMAT = 'lofi-clipboard/v1';
 
 export interface SceneClipboardFragment {
   format: typeof CLIPBOARD_FORMAT;

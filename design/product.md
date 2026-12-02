@@ -8,20 +8,20 @@ Product frame, design principles, user experience, artifact types, and starter t
 
 ## Product frame
 
-LoFi is the **pre-implementation correction canvas for coding-agent-built internal tools**. It turns rough drawing, direct visual edits, and pointed instructions into an approved semantic interface contract that coding agents can implement with less prompt ambiguity and less rework.
+wireframe is an **agent-native wireframe canvas for AI coding tools**. Its first wedge is the **pre-implementation correction canvas for coding-agent-built internal tools**. It turns rough drawing, direct visual edits, and pointed instructions into an approved semantic interface contract that coding agents can implement with less prompt ambiguity and less rework.
 
-For the user, LoFi should feel like a simple design workspace for technical non-designers. They correct structure and intent by moving objects, drawing boxes and arrows, editing labels, and reviewing previews. They should not need design-tool vocabulary or visual craft.
+For the user, wireframe should feel like a simple design workspace for technical non-designers. They correct structure and intent by moving objects, drawing boxes and arrows, editing labels, and reviewing previews. They should not need design-tool vocabulary or visual craft.
 
 The detailed market position, first niche, moat strategy, validation metrics, and expansion path live in [Positioning and moat](positioning.md). This file owns artifact types, templates, and product behavior.
 
-LoFi still supports UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and rough implementation ideas in one semantic scene graph. That breadth is the technical foundation. The market-facing proof loop is narrower: help developers correct what a coding agent is about to build before implementation.
+wireframe still supports UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and rough implementation ideas in one semantic scene graph. That breadth is the technical foundation. The market-facing proof loop is narrower: help developers correct what a coding agent is about to build before implementation.
 
 The canvas is code-native: agents can inspect the same HTML/CSS/SVG structure and tokens that render the artifact.
 
 ### Primary loop
 
 ```text
-user prompts agent with the LoFi skill
+user prompts agent with the wireframe skill
   -> agent generates or reconstructs a simple editable interface structure
   -> user views it, moves or edits objects, draws missing intent, and adds pointed instructions
   -> agent interprets the correction and previews recognized input, action, targets, and uncertainty
@@ -64,7 +64,7 @@ Secondary and expansion audiences:
 
 ### Basic flow
 
-1. User prompts the agent with the LoFi skill and describes the project, sends a website URL, or provides a reference image to use as a starting point.
+1. User prompts the agent with the wireframe skill and describes the project, sends a website URL, or provides a reference image to use as a starting point.
 2. Agent creates or opens a wireframe artifact and generates a simple first version. Website and image starts are semantic, editable low-fidelity structure rather than screenshots or pixel-perfect copies.
 3. User views the wireframe, moves or edits objects, changes text, draws extra intent, and adds object-anchored instructions where pointing is clearer than prose.
 4. User sends corrections through the host agent flow rather than an embedded canvas chat.

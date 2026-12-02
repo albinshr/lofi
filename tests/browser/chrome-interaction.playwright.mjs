@@ -3,7 +3,7 @@ export default async function chromeInteractionRegression(page) {
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const settle = async () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const screenPoint = async (world) => page.evaluate((point) => {
-    const view = window.lofiHost.viewport();
+    const view = window.wireframeHost.viewport();
     const rect = document.querySelector('.canvas-viewport').getBoundingClientRect();
     return {
       x: rect.left + (point.x - view.camera.x) * view.camera.zoom + view.size.width / 2,
@@ -16,8 +16,8 @@ export default async function chromeInteractionRegression(page) {
     await settle();
   };
   const stageMovePatch = async () => page.evaluate(() => {
-    const baseRev = window.lofiHost.scene().rev;
-    return window.lofiHost.stagePatch({
+    const baseRev = window.wireframeHost.scene().rev;
+    return window.wireframeHost.stagePatch({
       baseRev,
       ops: [{ op: 'move', id: 'box', x: 80, y: 90 }]
     }, { inferredActions: ['move the card'] });
@@ -60,7 +60,7 @@ export default async function chromeInteractionRegression(page) {
     check(!report.selectionOverlapsVersion, `${widthLabel}: selection context intersects version controls ${JSON.stringify(report)}`);
   };
 
-  const imported = await page.evaluate(() => window.lofiHost.importScene({
+  const imported = await page.evaluate(() => window.wireframeHost.importScene({
     title: 'Chrome interaction',
     nodes: [{ id: 'box', role: 'card', label: 'Card', x: 0, y: 0, width: 120, height: 80 }],
     edges: []
@@ -71,7 +71,7 @@ export default async function chromeInteractionRegression(page) {
 
   await page.locator('[aria-label="Select (V)"]').click();
   await clickWorld({ x: 60, y: 40 });
-  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['box']), 'box was not selected before opening the intent composer');
+  check(JSON.stringify(await page.evaluate(() => window.wireframeHost.selection())) === JSON.stringify(['box']), 'box was not selected before opening the intent composer');
   await page.locator('[aria-label="Text (T)"]').click();
   await page.keyboard.press('c');
   await page.locator('.intent-composer textarea').waitFor();

@@ -12,7 +12,7 @@ The product supports two agent operations.
 
 ### 1. Send
 
-**Send** packages the current artifact for an agent. It is a host-conversation action, not an embedded LoFi chat panel.
+**Send** packages the current artifact for an agent. It is a host-conversation action, not an embedded wireframe chat panel.
 
 The send packet contains:
 
@@ -27,10 +27,10 @@ Packet format:
 
 ```json
 {
-  "format": "lofi-agent-packet/v1",
+  "format": "wireframe-agent-packet/v1",
   "intent": "interpret",
   "artifact": { "id": "a1", "rev": 12, "kind": "architecture" },
-  "scene": "lofi://artifact/a1/scene",
+  "scene": "wireframe://artifact/a1/scene",
   "summaryMarkdown": "",
   "context": {
     "projectPrompt": "Train a small model with evaluation feedback",
@@ -55,7 +55,7 @@ Send transport is host-specific:
 
 - MCP-capable host: send the artifact URI, revision, summary, and intent; the agent pulls detailed projections only as needed.
 - Embedded host without MCP: insert the compact packet into the active agent conversation or workspace context.
-- Companion window: use the `window.lofiHost` bridge when JavaScript evaluation is available; otherwise copy the packet to clipboard or write it to a workspace file.
+- Companion window: use the `window.wireframeHost` bridge when JavaScript evaluation is available; otherwise copy the packet to clipboard or write it to a workspace file.
 - Manual fallback: include the full scene graph only when no direct sync mechanism exists.
 
 ### 2. Refine
@@ -93,7 +93,7 @@ Workflow:
 
 1. User selects an object or edge, writes an intent note, and optionally queues more notes.
 2. Sending locks the included notes and packages their ids, bodies, explicit `targetIds`, creation revisions, and the smallest useful target context.
-3. The host agent receives the batch through the best available transport. LoFi emits a compact `intentNotesQueued` event to the loopback SSE stream when the authenticated canvas bridge is connected. Hosts that cannot subscribe still use MCP polling or the copied host-conversation prompt. LoFi must not claim the agent was triggered when the transport cannot trigger it.
+3. The host agent receives the batch through the best available transport. wireframe emits a compact `intentNotesQueued` event to the loopback SSE stream when the authenticated canvas bridge is connected. Hosts that cannot subscribe still use MCP polling or the copied host-conversation prompt. wireframe must not claim the agent was triggered when the transport cannot trigger it.
 4. Agent treats `targetIds` as authoritative. It does not infer a different target unless a target id is missing.
 5. Agent interprets each note as a proposed mutation, parameter, question, or context. Ambiguous notes produce uncertainty or questions, not guessed mutations.
 6. Agent stages one patch against the current visual `baseRev`. Patch operations should carry optional `sourceNoteId` provenance when the implementation supports it.
@@ -104,7 +104,7 @@ Workflow:
 Runtime agent protocol:
 
 ```text
-When the user asks you to process LoFi intent notes, or when LoFi reports queued intent notes:
+When the user asks you to process wireframe intent notes, or when wireframe reports queued intent notes:
 
 1. Read the smallest useful packet or projection.
 2. Treat each note's targetIds as authoritative. Do not infer a different target unless the target is missing.
@@ -154,7 +154,7 @@ Send is an action available in any state, not a lifecycle state by itself. Cance
 
 ### Project creation versions
 
-Project creation starts when the user prompts the agent with the LoFi skill. The agent creates a simple editable wireframe before implementation. The user can view the artifact, move or edit objects, draw additional intent, add targeted intent notes, and respond with feedback in the normal conversation.
+Project creation starts when the user prompts the agent with the wireframe skill. The agent creates a simple editable wireframe before implementation. The user can view the artifact, move or edit objects, draw additional intent, add targeted intent notes, and respond with feedback in the normal conversation.
 
 Every applied agent update creates an immutable version snapshot. Version navigation must let the user move backward and forward through snapshots without losing the working artifact. Feedback applies to the currently viewed or explicitly selected version. If the user gives feedback while viewing an older version, the agent must treat that version as the base and say so before applying changes.
 
@@ -164,7 +164,7 @@ Implementation handoff packet:
 
 ```json
 {
-  "format": "lofi-implementation-handoff/v1",
+  "format": "wireframe-implementation-handoff/v1",
   "approvedVersion": {
     "id": "v3",
     "rev": 8,
@@ -209,7 +209,7 @@ Open, queued, interpreting, preview-ready, or stale instruction notes are unappr
 
 ### Repair behavior
 
-Research shows users prefer repairing interpretation by improving the sketch, not by switching into special modes. LoFi therefore prioritizes these repair paths:
+Research shows users prefer repairing interpretation by improving the sketch, not by switching into special modes. wireframe therefore prioritizes these repair paths:
 
 - Redraw or edit the misunderstood object.
 - Add or edit a short text label.

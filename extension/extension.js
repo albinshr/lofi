@@ -3,13 +3,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const BRIDGE_SESSION_FORMAT = 'lofi-canvas-bridge-session/v2';
+const BRIDGE_SESSION_FORMAT = 'wireframe-canvas-bridge-session/v2';
 const BRIDGE_SESSION_KEYS = ['format', 'pid', 'port', 'createdAt', 'canvasUrl', 'canvasWsUrl', 'canvasAccessKey'];
 
 let panel;
 
 function bridgeSessionPath(home = os.homedir()) {
-  return path.join(home, '.config', 'lofi', 'canvas-bridge.json');
+  return path.join(home, '.config', 'wireframe', 'canvas-bridge.json');
 }
 
 function isLoopbackHostname(hostname) {
@@ -45,7 +45,7 @@ function validateBridgeSession(value) {
   const canvas = parseLoopbackUrl(value.canvasUrl, 'http:');
   const canvasWs = parseLoopbackUrl(value.canvasWsUrl, 'ws:');
   if (!canvas || !canvasWs || canvas.port !== value.port || canvasWs.port !== value.port) return null;
-  if ((canvas.url.pathname !== '/' && canvas.url.pathname !== '/lofi.html') || canvas.url.hash) return null;
+  if ((canvas.url.pathname !== '/' && canvas.url.pathname !== '/wireframe.html') || canvas.url.hash) return null;
   // The canvas URL carries exactly one query parameter: the per-process access
   // key written by the agent space. The websocket path is fixed and nonsecret.
   if (!/^\?k=[A-Za-z0-9_-]+$/.test(canvas.url.search)) return null;
@@ -95,14 +95,14 @@ function readBridgeSession(sessionPath = bridgeSessionPath()) {
 }
 
 function injectBridgeConfig(html, canvasWsUrl, canvasAccessKey) {
-  const config = `<script>window.lofiAgentBridgeConfig=${JSON.stringify({ url: canvasWsUrl, key: canvasAccessKey })};</script>`;
+  const config = `<script>window.wireframeAgentBridgeConfig=${JSON.stringify({ url: canvasWsUrl, key: canvasAccessKey })};</script>`;
   const moduleIndex = html.indexOf('<script type="module">');
   if (moduleIndex >= 0) return `${html.slice(0, moduleIndex)}${config}\n${html.slice(moduleIndex)}`;
   return html.replace('</head>', `${config}\n</head>`);
 }
 
 function activate(context) {
-  const htmlPath = path.join(context.extensionPath, 'lofi.html');
+  const htmlPath = path.join(context.extensionPath, 'wireframe.html');
   const loadCanvasHtml = () => {
     // Read and validate the session on every explicit Open Canvas command. This
     // re-injects fresh mutual-auth credentials after an agent-space restart even
@@ -118,8 +118,8 @@ function activate(context) {
       return;
     }
     panel = vscode.window.createWebviewPanel(
-      'lofi.canvas',
-      'LoFi',
+      'wireframe.canvas',
+      'wireframe',
       vscode.ViewColumn.Beside,
       {
         enableScripts: true,
@@ -127,15 +127,15 @@ function activate(context) {
         localResourceRoots: []
       }
     );
-    panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'lofi-icon.png');
+    panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'wireframe-icon.png');
     panel.onDidDispose(() => {
       panel = undefined;
     });
     panel.webview.html = loadCanvasHtml();
   };
   context.subscriptions.push(
-    vscode.commands.registerCommand('lofi.openCanvas', openCanvas),
-    vscode.commands.registerCommand('wireframe.openCanvas', openCanvas)
+    vscode.commands.registerCommand('wireframe.openCanvas', openCanvas),
+    vscode.commands.registerCommand('lofi.openCanvas', openCanvas)
   );
 }
 

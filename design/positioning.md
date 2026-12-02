@@ -8,7 +8,7 @@ Market position, first niche, competitive boundaries, defensibility, validation 
 
 ## Position
 
-LoFi is the **pre-implementation correction canvas for coding-agent-built internal tools**.
+wireframe is an **agent-native wireframe canvas for AI coding tools**. Its first wedge is the **pre-implementation correction canvas for coding-agent-built internal tools**.
 
 It turns rough visual edits, freehand intent, direct object manipulation, and pointed instructions into an approved semantic interface contract. Coding agents use that contract to implement the right interface with fewer prompt loops, fewer wrong targets, and less implementation rework.
 
@@ -16,14 +16,15 @@ Low fidelity is the input advantage, not the market. The market is precise human
 
 Longer-term position:
 
-> LoFi is the intent layer for dynamic software interfaces.
+> wireframe is the intent layer for dynamic software interfaces.
 
 The first product must not try to own that whole vision. It must first become the best tool for one repeated correction loop.
 
 Use different language at two levels:
 
-- Market category: the pre-implementation correction canvas for coding-agent-built internal tools.
-- Product experience: a simple design workspace for technical people with little design experience.
+- Market category: an agent-native wireframe canvas for AI coding tools.
+- First wedge: the pre-implementation correction canvas for coding-agent-built internal tools.
+- Product experience: a simple wireframe workspace for technical people with little design experience.
 
 ## Beachhead niche
 
@@ -89,11 +90,11 @@ General AI wireframing is crowded by Balsamiq, Uizard, Visily, WireMagic, Wireki
 
 Pointing at a running application and sending feedback to a coding agent is already occupied by tools such as Tencil, UI Bridge, SourcePin, Redline, and Visual Intent Layer. That workflow validates the pain but should not be the first positioning claim.
 
-LoFi may later connect live-app feedback to the approved intent contract. The initial wedge remains earlier in the workflow: correction before implementation.
+wireframe may later connect live-app feedback to the approved intent contract. The initial wedge remains earlier in the workflow: correction before implementation.
 
 ### Do not lead with high-fidelity generation
 
-Claude Design, v0, Lovable, Overlay, Antidraw, Figma, and component-first tools are stronger positions for polished visual output. LoFi stays low-fidelity so users can correct structure and workflow before debating pixels.
+Claude Design, v0, Lovable, Overlay, Antidraw, Figma, and component-first tools are stronger positions for polished visual output. wireframe stays low-fidelity so users can correct structure and workflow before debating pixels.
 
 ### Own the middle
 
@@ -174,7 +175,7 @@ The user should be able to export everything. Leaving should still mean losing a
 
 Secondary moat.
 
-LoFi is neutral, low-fidelity, host-agnostic infrastructure. Vertically integrated design and generation tools benefit from owning the full design/runtime surface and often monetize generation or seats. Copying a neutral, local-first, agent-agnostic correction layer can weaken their platform control.
+wireframe is neutral, low-fidelity, host-agnostic infrastructure. Vertically integrated design and generation tools benefit from owning the full design/runtime surface and often monetize generation or seats. Copying a neutral, local-first, agent-agnostic correction layer can weaken their platform control.
 
 This is not sufficient alone because MCP-compatible competitors exist. Treat it as reinforcement, not the core moat.
 
@@ -226,7 +227,7 @@ User-facing positioning:
 
 Technical positioning:
 
-> LoFi is the pre-implementation correction canvas for coding-agent-built internal tools. It turns visual edits and pointed instructions into approved semantic interface contracts, so agents implement the right interface with fewer prompt loops and less rework.
+> wireframe is the pre-implementation correction canvas for coding-agent-built internal tools. It turns visual edits and pointed instructions into approved semantic interface contracts, so agents implement the right interface with fewer prompt loops and less rework.
 
 Short positioning:
 
@@ -234,15 +235,15 @@ Short positioning:
 
 Pain-led positioning:
 
-> Prompts are bad at spatial correction. LoFi lets you show the agent exactly what you mean.
+> Prompts are bad at spatial correction. wireframe lets you show the agent exactly what you mean.
 
 Dynamic-software positioning:
 
-> Dynamic software needs a source of truth for user intent. LoFi is that intent layer.
+> Dynamic software needs a source of truth for user intent. wireframe is that intent layer.
 
 Investor-facing positioning:
 
-> AI can generate interfaces, but users still lack a precise way to correct and approve what gets built. LoFi is building the control layer for agent-built software: visual intent capture, semantic contracts, transparent patches, and versioned approval before implementation.
+> AI can generate interfaces, but users still lack a precise way to correct and approve what gets built. wireframe is building the control layer for agent-built software: visual intent capture, semantic contracts, transparent patches, and versioned approval before implementation.
 
 ## Validation metrics
 
@@ -291,7 +292,7 @@ Serve agencies and forward-deployed engineers with shareable approval baselines,
 
 ### 7. Dynamic interface control plane
 
-Let approved intent drive runtime adaptation while LoFi remains the audit, correction, and rollback layer.
+Let approved intent drive runtime adaptation while wireframe remains the audit, correction, and rollback layer.
 
 ### 8. Adjacent semantic systems
 

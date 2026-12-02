@@ -3,11 +3,11 @@ export default async function interactionAffordancesRegression(page) {
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const settle = async () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const scene = async () => page.evaluate(() => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find((entry) => entry.id === activePageId).artifact;
   });
   const screenPoint = async (world) => page.evaluate((point) => {
-    const view = window.lofiHost.viewport();
+    const view = window.wireframeHost.viewport();
     const rect = document.querySelector('.canvas-viewport').getBoundingClientRect();
     return {
       x: rect.left + (point.x - view.camera.x) * view.camera.zoom + view.size.width / 2,
@@ -34,7 +34,7 @@ export default async function interactionAffordancesRegression(page) {
     await settle();
   };
 
-  const imported = await page.evaluate(() => window.lofiHost.importScene({
+  const imported = await page.evaluate(() => window.wireframeHost.importScene({
     title: 'Interaction affordances',
     nodes: [
       { id: 'box', role: 'card', label: 'Card', x: 0, y: 0, width: 120, height: 80 },
@@ -47,14 +47,14 @@ export default async function interactionAffordancesRegression(page) {
   check(imported.ok, `fixture import failed: ${imported.message}`);
   await settle();
 
-  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'crosshair', 'Shape tool does not use a crosshair cursor');
+  check(await page.locator('[data-wireframe-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'crosshair', 'Shape tool does not use a crosshair cursor');
   await page.locator('[aria-label="Text (T)"]').click();
-  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'text', 'Text tool does not use a text cursor');
+  check(await page.locator('[data-wireframe-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'text', 'Text tool does not use a text cursor');
   await page.locator('[aria-label="Erase (E)"]').click();
-  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'cell', 'Erase tool does not use a distinct erase cursor');
+  check(await page.locator('[data-wireframe-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'cell', 'Erase tool does not use a distinct erase cursor');
   await page.locator('[aria-label="Select (V)"]').click();
   await settle();
-  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'default', 'Select tool does not use the default canvas cursor');
+  check(await page.locator('[data-wireframe-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'default', 'Select tool does not use the default canvas cursor');
 
   const boxCenter = { x: 60, y: 40 };
   const boxScreen = await screenPoint(boxCenter);
@@ -81,7 +81,7 @@ export default async function interactionAffordancesRegression(page) {
   check(hoverDrawnArrow?.toAnchor?.x === 0.5 && hoverDrawnArrow.toAnchor?.y === 0, `midpoint drag toAnchor ${JSON.stringify(hoverDrawnArrow?.toAnchor)}, expected top cardinal anchor`);
 
   await clickWorld(boxCenter);
-  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['box']), 'box was not selected before resize hit test');
+  check(JSON.stringify(await page.evaluate(() => window.wireframeHost.selection())) === JSON.stringify(['box']), 'box was not selected before resize hit test');
   const corner = await screenPoint({ x: 120, y: 80 });
   const resizePoint = { x: corner.x + 6, y: corner.y + 6 };
   await page.mouse.move(resizePoint.x, resizePoint.y);
@@ -104,12 +104,12 @@ export default async function interactionAffordancesRegression(page) {
   check(edgeTarget?.edgeHit === 'edge' && edgeTarget.cursor === 'move', `edge hover hit ${JSON.stringify(edgeTarget)}, expected move cursor on enlarged edge hit`);
   const hitMetrics = await page.evaluate(() => {
     const hit = document.querySelector('[data-edge-hit="edge"]');
-    return { width: Number(hit?.getAttribute('data-hit-width')), zoom: window.lofiHost.viewport().camera.zoom };
+    return { width: Number(hit?.getAttribute('data-hit-width')), zoom: window.wireframeHost.viewport().camera.zoom };
   });
   check(hitMetrics.width * hitMetrics.zoom >= 11.9, `edge hit width is not zoom-compensated: ${JSON.stringify(hitMetrics)}`);
 
   await clickWorld(edgeMidpoint);
-  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['edge']), 'edge was not selected before endpoint hit test');
+  check(JSON.stringify(await page.evaluate(() => window.wireframeHost.selection())) === JSON.stringify(['edge']), 'edge was not selected before endpoint hit test');
   const endpoint = await screenPoint({ x: 320, y: 40 });
   const endpointPoint = { x: endpoint.x + 6, y: endpoint.y + 6 };
   await page.mouse.move(endpointPoint.x, endpointPoint.y);
@@ -125,7 +125,7 @@ export default async function interactionAffordancesRegression(page) {
   check(afterEndpoint > beforeEndpoint, `enlarged endpoint target did not move endpoint: ${beforeEndpoint} → ${afterEndpoint}`);
 
   await clickWorld({ x: 404, y: 4 });
-  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['tiny']), 'tiny control was not selected before corner hit test');
+  check(JSON.stringify(await page.evaluate(() => window.wireframeHost.selection())) === JSON.stringify(['tiny']), 'tiny control was not selected before corner hit test');
   for (const [corner, point] of [
     ['nw', { x: 402, y: 2 }],
     ['ne', { x: 406, y: 2 }],
@@ -142,11 +142,11 @@ export default async function interactionAffordancesRegression(page) {
     await page.keyboard.press('Control+-');
     await settle();
   }
-  const zoomedOut = await page.evaluate(() => window.lofiHost.viewport().camera.zoom);
+  const zoomedOut = await page.evaluate(() => window.wireframeHost.viewport().camera.zoom);
   check(zoomedOut <= 0.5, `test could not zoom out enough for screen-close hit test: ${zoomedOut}`);
   const currentEdge = (await scene()).edges.find((edge) => edge.id === 'edge');
   await clickWorld({ x: (currentEdge.from.x + currentEdge.to.x) / 2, y: (currentEdge.from.y + currentEdge.to.y) / 2 });
-  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['edge']), 'edge was not reselected after zooming out');
+  check(JSON.stringify(await page.evaluate(() => window.wireframeHost.selection())) === JSON.stringify(['edge']), 'edge was not reselected after zooming out');
   const currentEndpoint = (await scene()).edges.find((edge) => edge.id === 'edge').to;
   const endpointGrab = await screenPoint(currentEndpoint);
   const nearBoxRight = { x: 172, y: 40 };
@@ -170,7 +170,7 @@ export default async function interactionAffordancesRegression(page) {
 
   await page.keyboard.down(' ');
   await settle();
-  check(await page.locator('[data-lofi-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'grab', 'Space pan does not use a grab cursor');
+  check(await page.locator('[data-wireframe-scene="true"]').evaluate((element) => getComputedStyle(element).cursor) === 'grab', 'Space pan does not use a grab cursor');
   await page.keyboard.up(' ');
   await settle();
 

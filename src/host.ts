@@ -4,18 +4,18 @@ import type { CompactArtifact, ProjectionMode, ProjectionOptions, SceneDiff } fr
 import type { ImportedSceneInput } from './sceneimport';
 import type { Bounds } from './types';
 
-export interface LofiHostResult {
+export interface WireframeHostResult {
   ok: boolean;
   message: string;
 }
 
-export type LofiHostIntentNoteExplanation = Partial<Omit<IntentNotePreviewGroup, 'noteId'>> & {
+export type WireframeHostIntentNoteExplanation = Partial<Omit<IntentNotePreviewGroup, 'noteId'>> & {
   id?: string;
   noteId?: string;
   sourceNoteId?: string;
 };
 
-export interface LofiHostPatchExplanation {
+export interface WireframeHostPatchExplanation {
   recognizedInput?: string[];
   inferredActions?: string[];
   affectedTargets?: string[];
@@ -26,25 +26,25 @@ export interface LofiHostPatchExplanation {
   sourceNoteId?: string;
   sourceNoteIds?: string[];
   noteIds?: string[];
-  notes?: LofiHostIntentNoteExplanation[];
-  noteGroups?: LofiHostIntentNoteExplanation[];
-  noteExplanations?: LofiHostIntentNoteExplanation[];
+  notes?: WireframeHostIntentNoteExplanation[];
+  noteGroups?: WireframeHostIntentNoteExplanation[];
+  noteExplanations?: WireframeHostIntentNoteExplanation[];
 }
 
-export interface LofiHostIntentNoteList {
-  format: 'lofi-intent-notes/v1';
+export interface WireframeHostIntentNoteList {
+  format: 'wireframe-intent-notes/v1';
   artifactId: string;
   rev: number;
   notes: Array<Record<string, unknown>>;
 }
 
-export interface LofiHostViewport {
+export interface WireframeHostViewport {
   camera: CameraState;
   size: ViewportSize;
   world: Bounds;
 }
 
-export interface LofiHostVersionSummary {
+export interface WireframeHostVersionSummary {
   id: string;
   rev: number;
   origin: string;
@@ -52,8 +52,8 @@ export interface LofiHostVersionSummary {
   note: string;
 }
 
-export interface LofiHostSummary {
-  format: 'lofi-host-summary/v1';
+export interface WireframeHostSummary {
+  format: 'wireframe-host-summary/v1';
   artifact: {
     id: string;
     title: string;
@@ -71,7 +71,7 @@ export interface LofiHostSummary {
     approvedVersionId: string | null;
     workingCopyMatchesApproved: boolean;
     viewingOlderVersion: boolean;
-    items: LofiHostVersionSummary[];
+    items: WireframeHostVersionSummary[];
   };
   preview: {
     id: string;
@@ -89,7 +89,7 @@ export interface LofiHostSummary {
     mode: boolean;
     side: 'current' | 'previous';
   };
-  viewport: LofiHostViewport;
+  viewport: WireframeHostViewport;
   intentNotes: {
     total: number;
     open: number;
@@ -98,43 +98,43 @@ export interface LofiHostSummary {
   status: string;
 }
 
-export interface LofiHostApi {
-  format: 'lofi-host-api/v1';
-  summary: () => LofiHostSummary;
+export interface WireframeHostApi {
+  format: 'wireframe-host-api/v1';
+  summary: () => WireframeHostSummary;
   scene: () => CompactArtifact;
   sceneWf: () => string;
   sceneDiff: (sinceRev: number) => SceneDiff;
   selection: () => string[];
-  viewport: () => LofiHostViewport;
-  intentNotes: () => LofiHostIntentNoteList;
-  pendingIntentNotes: () => LofiHostIntentNoteList;
-  sendIntentNotes: () => Promise<LofiHostResult>;
+  viewport: () => WireframeHostViewport;
+  intentNotes: () => WireframeHostIntentNoteList;
+  pendingIntentNotes: () => WireframeHostIntentNoteList;
+  sendIntentNotes: () => Promise<WireframeHostResult>;
   packet: (intent?: 'interpret' | 'refine' | 'implement' | 'review', projection?: ProjectionMode, options?: ProjectionOptions) => Record<string, unknown>;
-  generate: (prompt: string) => Promise<LofiHostResult>;
-  importWebsite: (url: string, html?: string) => Promise<LofiHostResult>;
-  importScene: (scene: ImportedSceneInput) => Promise<LofiHostResult>;
-  importWf: (text: string) => Promise<LofiHostResult>;
-  replaceWf: (text: string) => Promise<LofiHostResult>;
-  refine: (feedback: string) => Promise<LofiHostResult>;
-  stagePatch: (patch: ScenePatch, explanation?: LofiHostPatchExplanation) => Promise<LofiHostResult>;
-  cancelPreview: () => Promise<LofiHostResult>;
-  previousVersion: () => Promise<LofiHostResult>;
-  nextVersion: () => Promise<LofiHostResult>;
-  compare: () => Promise<LofiHostResult>;
-  revert: () => Promise<LofiHostResult>;
-  implementationHandoff: () => Promise<LofiHostResult & { markdown?: string }>;
+  generate: (prompt: string) => Promise<WireframeHostResult>;
+  importWebsite: (url: string, html?: string) => Promise<WireframeHostResult>;
+  importScene: (scene: ImportedSceneInput) => Promise<WireframeHostResult>;
+  importWf: (text: string) => Promise<WireframeHostResult>;
+  replaceWf: (text: string) => Promise<WireframeHostResult>;
+  refine: (feedback: string) => Promise<WireframeHostResult>;
+  stagePatch: (patch: ScenePatch, explanation?: WireframeHostPatchExplanation) => Promise<WireframeHostResult>;
+  cancelPreview: () => Promise<WireframeHostResult>;
+  previousVersion: () => Promise<WireframeHostResult>;
+  nextVersion: () => Promise<WireframeHostResult>;
+  compare: () => Promise<WireframeHostResult>;
+  revert: () => Promise<WireframeHostResult>;
+  implementationHandoff: () => Promise<WireframeHostResult & { markdown?: string }>;
 }
 
-export type WireframeHostResult = LofiHostResult;
-export type WireframeHostPatchExplanation = LofiHostPatchExplanation;
-export type WireframeHostViewport = LofiHostViewport;
-export type WireframeHostVersionSummary = LofiHostVersionSummary;
-export type WireframeHostSummary = LofiHostSummary;
-export type WireframeHostApi = LofiHostApi;
+export type LofiHostResult = WireframeHostResult;
+export type LofiHostPatchExplanation = WireframeHostPatchExplanation;
+export type LofiHostViewport = WireframeHostViewport;
+export type LofiHostVersionSummary = WireframeHostVersionSummary;
+export type LofiHostSummary = WireframeHostSummary;
+export type LofiHostApi = WireframeHostApi;
 
 declare global {
   interface Window {
-    lofiHost?: LofiHostApi;
     wireframeHost?: WireframeHostApi;
+    lofiHost?: LofiHostApi;
   }
 }

@@ -1,36 +1,36 @@
 {
-  "name": "lofi-canvas",
-  "displayName": "LoFi Canvas",
-  "description": "Open LoFi, a simple design workspace for technical non-designers, beside your agent chat.",
+  "name": "wireframe-canvas",
+  "displayName": "wireframe",
+  "description": "wireframe — an agent-native wireframe canvas for AI coding tools",
   "version": "0.1.1",
-  "publisher": "lofi",
+  "publisher": "wireframe",
   "license": "MIT",
-  "icon": "lofi-icon.png",
+  "icon": "wireframe-icon.png",
   "engines": {
     "vscode": "^1.80.0"
   },
   "main": "extension.js",
   "activationEvents": [
-    "onCommand:lofi.openCanvas",
-    "onCommand:wireframe.openCanvas"
+    "onCommand:wireframe.openCanvas",
+    "onCommand:lofi.openCanvas"
   ],
   "contributes": {
     "commands": [
       {
-        "command": "lofi.openCanvas",
+        "command": "wireframe.openCanvas",
         "title": "Open Canvas",
-        "category": "LoFi"
+        "category": "wireframe"
       }
     ]
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/albinshr/lofi"
+    "url": "https://github.com/albinshr/wireframe"
   },
   "files": [
     "extension.js",
-    "lofi.html",
-    "lofi-icon.png",
+    "wireframe.html",
+    "wireframe-icon.png",
     "LICENSE"
   ]
 }

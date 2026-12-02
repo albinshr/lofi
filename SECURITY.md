@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-LoFi is pre-1.0 software. Security fixes are applied to `main` and included in the newest release. Older releases do not receive backports.
+wireframe is pre-1.0 software. Security fixes are applied to `main` and included in the newest release. Older releases do not receive backports.
 
 ## Reporting a vulnerability
 
 Report vulnerabilities privately through GitHub:
 
-https://github.com/albinshr/lofi/security/advisories/new
+https://github.com/albinshr/wireframe/security/advisories/new
 
 Do not open a public issue, pull request, or discussion for a suspected vulnerability.
 

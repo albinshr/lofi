@@ -1,14 +1,16 @@
-# LoFi
+# wireframe
 
-<img src="public/lofi-lockup.png" alt="LoFi logo" width="258">
+<img src="public/wireframe-lockup.png" alt="wireframe logo" width="258">
 
-[![CI](https://github.com/albinshr/lofi/actions/workflows/ci.yml/badge.svg)](https://github.com/albinshr/lofi/actions/workflows/ci.yml)
+[![CI](https://github.com/albinshr/wireframe/actions/workflows/ci.yml/badge.svg)](https://github.com/albinshr/wireframe/actions/workflows/ci.yml)
 
-LoFi is a simple design workspace for technical people who do not work as designers. Its first use is pre-implementation correction of internal tools built with coding agents. Users draw and edit low-fidelity interface structure, workflows, diagrams, and implementation ideas. Then they hand agents approved semantic artifacts to build from.
+wireframe — an agent-native wireframe canvas for AI coding tools.
+
+Its first use is pre-implementation correction of internal tools built with coding agents. Users draw and edit low-fidelity interface structure, workflows, diagrams, and implementation ideas. Then they hand agents approved semantic artifacts to build from.
 
 ## Try it now
 
-![LoFi canvas showing a semantic support-console wireframe with versions and approval controls](docs/lofi-support-console-screenshot.png)
+![wireframe canvas showing a semantic support-console wireframe with versions and approval controls](docs/wireframe-support-console-screenshot.png)
 
 ### Choose the right canvas
 
@@ -18,13 +20,13 @@ LoFi is a simple design workspace for technical people who do not work as design
 | Draw and edit wireframes, use templates, navigate versions, and import/export `.wf` files. | Includes the static canvas plus MCP tools for generation, imports, refinement previews, version review, and implementation handoff. |
 | Does not provide the supported MCP control channel or live agent-space connection. | Requires `npm run agent-space`, the printed keyed URL, and MCP host configuration. |
 
-**Static canvas:** open [https://albinshr.github.io/lofi/](https://albinshr.github.io/lofi/). The GitHub Pages deployment is live.
+**Static canvas:** open [https://albinshr.github.io/wireframe/](https://albinshr.github.io/wireframe/). The GitHub Pages deployment is live.
 
 **Full agent-controlled local quickstart:** use Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, then run:
 
 ```bash
-git clone https://github.com/albinshr/lofi.git
-cd lofi
+git clone https://github.com/albinshr/wireframe.git
+cd wireframe
 npm ci
 npm run agent-space
 ```
@@ -32,14 +34,14 @@ npm run agent-space
 Open the printed keyed canvas URL (`/?k=...`). For Devin CLI, connect the MCP adapter once with your absolute repository path:
 
 ```bash
-devin mcp add -s user lofi -- node "/absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs"
+devin mcp add -s user wireframe -- node "/absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs"
 ```
 
 Other MCP hosts can use the generated configuration described in the detailed workflow below. There is no published npm package or one-command server installer yet; that distribution path is future work, and cloning this repository is the supported full-canvas setup path.
 
 ## Who it is for
 
-LoFi is for technical founders, indie hackers, forward-deployed engineers, developers, and small teams building custom internal tools with Claude Code, Cursor, Codex, Devin, or similar agents. Most users will have little formal design experience. It favors rough intent, semantic structure, versioning, and agent review over visual polish. It is not a high-fidelity design suite for brand exploration, pixel-perfect comps, production visual assets, or general-purpose whiteboarding.
+wireframe is for technical founders, indie hackers, forward-deployed engineers, developers, and small teams building custom internal tools with Claude Code, Cursor, Codex, Devin, or similar agents. Most users will have little formal design experience. It favors rough intent, semantic structure, versioning, and agent review over visual polish. It is not a high-fidelity design suite for brand exploration, pixel-perfect comps, production visual assets, or general-purpose whiteboarding.
 
 The beachhead niche, moat strategy, validation metrics, and expansion path are documented in [Positioning and moat](design/positioning.md).
 
@@ -61,7 +63,7 @@ The beachhead niche, moat strategy, validation metrics, and expansion path are d
 
 ## Project creation flow
 
-1. User prompts the agent with the LoFi skill and describes the project, sends a website URL, or provides a reference image.
+1. User prompts the agent with the wireframe skill and describes the project, sends a website URL, or provides a reference image.
 2. Agent generates a simple editable wireframe or AI R&D system diagram before implementation.
 3. User views the artifact, moves or edits objects, and gives feedback.
 4. Agent previews the recognized input, inferred action, affected targets, and uncertainty before any mutation.
@@ -71,7 +73,7 @@ The beachhead niche, moat strategy, validation metrics, and expansion path are d
 
 ## Adoption standard
 
-LoFi is a tool for other people, not only a demo. Documentation and implementation should protect this adoption loop:
+wireframe is a tool for other people, not only a demo. Documentation and implementation should protect this adoption loop:
 
 1. Promise: state the outcome in one sentence and show the artifact early.
 2. Install: put the fastest install or run path before advanced architecture.
@@ -99,7 +101,7 @@ LoFi is a tool for other people, not only a demo. Documentation and implementati
 - [Host integration](design/host-integration.md)
 - [MVP boundaries and acceptance criteria](design/mvp.md)
 - [Agent working instructions](AGENTS.md)
-- [LoFi agent operator skill](skills/lofi/SKILL.md)
+- [wireframe agent operator skill](skills/wireframe/SKILL.md)
 
 Reference sketches live in [`references/`](references/).
 
@@ -127,16 +129,16 @@ npm run build-storybook            # produce the static workbench
 Detailed agent workflow:
 
 1. Run `npm run agent-space`. The command builds the self-contained canvas and starts a loopback agent-space server. Open the printed keyed canvas URL, usually `http://127.0.0.1:4174/?k=<canvas-key>`, in a browser or IDE preview surface. An unkeyed or wrong-key URL receives only the static canvas, without the bridge bootstrap needed for MCP control.
-2. Configure each agent space that should use the canvas. For Devin CLI, prefer the stdio adapter without a tokenized argument: `devin mcp add -s user lofi -- node "/absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs"`. User scope makes the server available across spaces; use `-s project` for one repository. The adapter reads `~/.config/lofi/mcp-config.generated.json`, written user-only by the running agent space. Generic MCP hosts that support Streamable HTTP can copy the `mcpServers.lofi` entry from that generated file into their own private configuration.
+2. Configure each agent space that should use the canvas. For Devin CLI, prefer the stdio adapter without a tokenized argument: `devin mcp add -s user wireframe -- node "/absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs"`. User scope makes the server available across spaces; use `-s project` for one repository. The adapter reads `~/.config/wireframe/mcp-config.generated.json`, written user-only by the running agent space. Generic MCP hosts that support Streamable HTTP can copy the `mcpServers.wireframe` entry from that generated file into their own private configuration.
 3. In the host agent conversation, describe the app or AI research system, send only a website URL, or provide a reference image. The agent uses `generate`, `import_website`, or `import_scene`; the first wireframe appears on the open canvas immediately.
 4. Move blocks, edit text, draw shapes, or connect arrows. Agents read the current revision with `get_artifact_summary`, `get_viewport`, `get_scene_diff`, `get_scene`, or `get_scene_wf`.
 5. Give feedback in the same agent conversation. The agent uses `refine` or `stage_scene_patch`. The preview appears live on the canvas; review it, then choose **Apply preview** only if the interpretation is correct. MCP intentionally has no apply tool, so an agent cannot silently apply its own staged patch.
 6. Ask the agent to move backward or forward through versions, compare versions, or revert. The canvas renders the selected review state while the conversation stays in the host agent.
 7. When the final wireframe is correct, click **Approve** in the canvas. The agent cannot approve it remotely. `implementation_handoff` then returns a no-reprompt implementation brief with the approved scene embedded as token-efficient `.wf` text. Open, queued, interpreting, preview-ready, or stale intent notes block handoff; the current runtime marks notes `applied` only when the user applies a note-aware preview, and there is no agent note-resolution tool.
 
-The agent-space server binds only to `127.0.0.1` and rejects unexpected Host headers. It uses separate local secrets. By default the stable MCP bearer token is generated and stored in `~/.config/lofi/agent-space.json` and embedded in the generated MCP config, with user-only file permissions where the platform supports them. The stored default remains stable across restarts; set `LOFI_BRIDGE_TOKEN` to replace it for a process, or `LOFI_PORT` to change the default port `4174`. The tokenized MCP URL is a local control capability: its holder can read the canvas, generate or import content, stage or discard previews, navigate versions, revert from compare mode, and request implementation handoff. It cannot apply a staged scene patch or approve an artifact; those remain canvas-only user actions. Keep the URL out of shell arguments, shared configuration, logs, and prompts. The stable MCP token is not embedded in canvas HTML or the canvas WebSocket bootstrap.
+The agent-space server binds only to `127.0.0.1` and rejects unexpected Host headers. It uses separate local secrets. By default the stable MCP bearer token is generated and stored in `~/.config/wireframe/agent-space.json` and embedded in the generated MCP config, with user-only file permissions where the platform supports them. The stored default remains stable across restarts; set `WIREFRAME_BRIDGE_TOKEN` to replace it for a process, or `WIREFRAME_PORT` to change the default port `4174`. The tokenized MCP URL is a local control capability: its holder can read the canvas, generate or import content, stage or discard previews, navigate versions, revert from compare mode, and request implementation handoff. It cannot apply a staged scene patch or approve an artifact; those remain canvas-only user actions. Keep the URL out of shell arguments, shared configuration, logs, and prompts. The stable MCP token is not embedded in canvas HTML or the canvas WebSocket bootstrap.
 
-The canvas key is separate, random per agent-space process, and shorter-lived. Only an exact key match on the served canvas route receives HTML containing the fixed `/canvas` WebSocket URL and key in its bridge config; unkeyed and wrong-key requests receive the same static canvas without that config or any credential. The key is not sent as a WebSocket bearer token: canvas and server each prove key possession with mutual HMAC challenge responses before invoke traffic is accepted. Unauthenticated sockets expire after 7.5 seconds and are capped; one authenticated canvas is active per agent-space port. This gates live bridge bootstrap injection and proof only. It is not access control for static canvas use or `window.lofiHost` inside that page, not a sandbox, and not protection against software already running as the same OS user. Do not share the keyed URL while that process is live. The key expires with the agent-space process; the stable MCP token does not. `~/.config/lofi/canvas-bridge.json` stores the keyed canvas URL, WebSocket URL, and canvas key for local discovery, intentionally excludes the MCP token, and is removed on clean shutdown. The canvas remains the scene authority and shows connection and agent activity status in the upper-left corner.
+The canvas key is separate, random per agent-space process, and shorter-lived. Only an exact key match on the served canvas route receives HTML containing the fixed `/canvas` WebSocket URL and key in its bridge config; unkeyed and wrong-key requests receive the same static canvas without that config or any credential. The key is not sent as a WebSocket bearer token: canvas and server each prove key possession with mutual HMAC challenge responses before invoke traffic is accepted. Unauthenticated sockets expire after 7.5 seconds and are capped; one authenticated canvas is active per agent-space port. This gates live bridge bootstrap injection and proof only. It is not access control for static canvas use or `window.wireframeHost` inside that page, not a sandbox, and not protection against software already running as the same OS user. Do not share the keyed URL while that process is live. The key expires with the agent-space process; the stable MCP token does not. `~/.config/wireframe/canvas-bridge.json` stores the keyed canvas URL, WebSocket URL, and canvas key for local discovery, intentionally excludes the MCP token, and is removed on clean shutdown. The canvas remains the scene authority and shows connection and agent activity status in the upper-left corner.
 
 If the board already has content, `generate(prompt)` does not overwrite it. It stages a replacement preview first. The preview shows incoming geometry as a dotted gray ghost at its exact world-space position and scale; applying that preview is the only action that changes the working copy. Earlier content remains available in immutable versions.
 
@@ -147,22 +149,22 @@ On the board, press **V** for the pointer (Select), **D** for Shape, **A** for A
 
 ## Open in your IDE
 
-LoFi ships as a small VS Code-compatible extension that opens the canvas in an editor panel beside your agent chat. It works in VS Code forks such as Devin, Windsurf, and Cursor.
+wireframe ships as a small VS Code-compatible extension that opens the canvas in an editor panel beside your agent chat. It works in VS Code forks such as Devin, Windsurf, and Cursor.
 
 ```bash
-npm run extension   # builds the standalone bundle and packages extension/lofi-canvas.vsix
+npm run extension   # builds the standalone bundle and packages extension/wireframe-canvas.vsix
 ```
 
 Install once with your IDE's CLI, for example:
 
 ```bash
-/Applications/Devin.app/Contents/Resources/app/bin/devin-desktop --install-extension extension/lofi-canvas.vsix
-# or: code --install-extension extension/lofi-canvas.vsix
+/Applications/Devin.app/Contents/Resources/app/bin/devin-desktop --install-extension extension/wireframe-canvas.vsix
+# or: code --install-extension extension/wireframe-canvas.vsix
 ```
 
-Then reload the window once (**Developer: Reload Window**) and run **LoFi: Open Canvas** from the command palette. When a valid session file is available (normally because an agent space is running), the packaged extension validates the user-private `~/.config/lofi/canvas-bridge.json` session and injects only its per-process canvas WebSocket URL and canvas access key into the bundled webview HTML. It never reads or injects `agent-space.json`, the generated MCP config, or the stable MCP token. Without a valid session it opens the same static local-only canvas. Start the agent space before opening the panel for live control; if the panel already opened in static mode, close and reopen it after starting the server. The panel keeps its state while hidden, and scenes persist in the panel's local storage. Re-run `npm run extension` and reinstall to pick up canvas changes.
+Then reload the window once (**Developer: Reload Window**) and run **wireframe: Open Canvas** from the command palette. When a valid session file is available (normally because an agent space is running), the packaged extension validates the user-private `~/.config/wireframe/canvas-bridge.json` session and injects only its per-process canvas WebSocket URL and canvas access key into the bundled webview HTML. It never reads or injects `agent-space.json`, the generated MCP config, or the stable MCP token. Without a valid session it opens the same static local-only canvas. Start the agent space before opening the panel for live control; if the panel already opened in static mode, close and reopen it after starting the server. The panel keeps its state while hidden, and scenes persist in the panel's local storage. Re-run `npm run extension` and reinstall to pick up canvas changes.
 
-Tagged releases attach the portable `lofi.html`, the packaged `lofi-canvas.vsix`, and SHA-256 checksums.
+Tagged releases attach the portable `wireframe.html`, the packaged `wireframe-canvas.vsix`, and SHA-256 checksums.
 
 ## Cross-agent MCP bridge
 
@@ -173,36 +175,38 @@ Because every MCP-capable agent space connects to the same endpoint, separate co
 Read tools:
 
 - `list_artifacts`, `get_artifact_summary`, `get_scene`, `get_scene_wf`, `get_scene_diff`, `get_selection`, `get_viewport`, `get_packet`, `get_intent_notes`, `get_pending_intent_notes`
-- MCP resources: `lofi://artifacts`, `lofi://artifact/current/summary`, `lofi://artifact/current/scene`, `lofi://artifact/current/scene.wf`, `lofi://artifact/current/viewport`, `lofi://artifact/current/selection`, `lofi://artifact/current/intent-notes`, `lofi://artifact/current/pending-intent-notes`
+- MCP resources: `wireframe://artifacts`, `wireframe://artifact/current/summary`, `wireframe://artifact/current/scene`, `wireframe://artifact/current/scene.wf`, `wireframe://artifact/current/viewport`, `wireframe://artifact/current/selection`, `wireframe://artifact/current/intent-notes`, `wireframe://artifact/current/pending-intent-notes`
 
 Creation and review tools:
 
 - `generate`, `import_website`, `import_scene`, `import_wf`, `replace_wf`, `refine`, `stage_scene_patch`
 - `discard_staged_patch`, `previous_version`, `next_version`, `compare`, `revert`, `implementation_handoff`
 
-`stage_scene_patch` and replacement imports only stage a visible preview. The MCP server deliberately exposes neither preview application nor artifact approval; those require the canvas **Apply preview** and **Approve** controls. If the canvas is closed, MCP tools return a clear “No authenticated LoFi canvas is connected” error rather than mutating hidden state.
+`stage_scene_patch` and replacement imports only stage a visible preview. The MCP server deliberately exposes neither preview application nor artifact approval; those require the canvas **Apply preview** and **Approve** controls. If the canvas is closed, MCP tools return a clear “No authenticated wireframe canvas is connected” error rather than mutating hidden state.
 
 For MCP hosts that only support stdio commands, use the bundled adapter without putting the tokenized URL in argv. With no URL argument it reads the generated user-private config:
 
 ```json
 {
   "mcpServers": {
-    "lofi": {
+    "wireframe": {
       "command": "node",
-      "args": ["/absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs"]
+      "args": ["/absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs"]
     }
   }
 }
 ```
 
-The adapter rejects tokenized URLs in argv because process listings can leak them. Resolution order is `LOFI_MCP_URL`, then the trusted user-private `~/.config/lofi/mcp-config.generated.json`. Prefer the generated file; environment variables may be visible to same-user process inspection or crash tooling. The adapter accepts only plain loopback HTTP URLs and forwards to the running agent-space process; it is not a second scene authority.
+The adapter rejects tokenized URLs in argv because process listings can leak them. Resolution order is `WIREFRAME_MCP_URL`, then the trusted user-private `~/.config/wireframe/mcp-config.generated.json`. Prefer the generated file; environment variables may be visible to same-user process inspection or crash tooling. The adapter accepts only plain loopback HTTP URLs and forwards to the running agent-space process; it is not a second scene authority.
+
+Legacy `LOFI_*` environment variables and user-private files under `~/.config/lofi/` remain read-only fallbacks from the previous product name; new configuration is written under `wireframe` names.
 
 ## Host agent bridge
 
-LoFi does not embed its own agent conversation. The host agent owns prompts and feedback; the canvas owns drawing, preview, and confirmation. When the host can evaluate JavaScript in the browser surface, it uses `window.lofiHost`:
+wireframe does not embed its own agent conversation. The host agent owns prompts and feedback; the canvas owns drawing, preview, and confirmation. When the host can evaluate JavaScript in the browser surface, it uses `window.wireframeHost`:
 
 ```js
-const host = window.lofiHost;
+const host = window.wireframeHost;
 host.summary();                    // compact artifact, preview, version, and viewport state
 host.viewport();                   // camera plus visible world-space rectangle
 host.scene();                      // compact full scene; valid replaceArtifact input
@@ -241,13 +245,13 @@ await host.revert();                      // requires visible compare mode
 await host.implementationHandoff();      // succeeds only after the user clicks Approve
 ```
 
-Mutation methods return promises; await them before reading dependent state. `sendIntentNotes()` is not exposed through MCP or the remote canvas bridge; use it only in a trusted host flow when the user asks to queue open notes, and do not treat queuing as proof that an agent was triggered. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. The public host object does not expose `applyPreview()` or `approve()`; use the visible canvas controls for those decisions. An edited object returned by `scene()` can be passed directly as a `replaceArtifact` artifact. LoFi fills omitted default fields during patch validation, so agents do not need to reconstruct the full object shape manually. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. Use the MCP bridge when available; this JavaScript bridge remains the companion-browser transport for hosts that can evaluate code in the canvas but cannot use MCP.
+Mutation methods return promises; await them before reading dependent state. `sendIntentNotes()` is not exposed through MCP or the remote canvas bridge; use it only in a trusted host flow when the user asks to queue open notes, and do not treat queuing as proof that an agent was triggered. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. The public host object does not expose `applyPreview()` or `approve()`; use the visible canvas controls for those decisions. An edited object returned by `scene()` can be passed directly as a `replaceArtifact` artifact. wireframe fills omitted default fields during patch validation, so agents do not need to reconstruct the full object shape manually. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. Use the MCP bridge when available; this JavaScript bridge remains the companion-browser transport for hosts that can evaluate code in the canvas but cannot use MCP.
 
-Website import keeps the user workflow URL-only while keeping network access outside the canvas. The host agent fetches the URL with its own approved web capability, then calls `importWebsite(url, html)` or MCP `import_website`. The canvas never makes network requests. LoFi parses the HTML into editable navigation, hero, input, action, card, section, media-placeholder, and footer blocks. It does not execute page JavaScript, copy brand styling, capture screenshots, bypass authentication or paywalls, or promise pixel-perfect layout fidelity. If the board already has content, website replacement goes through the same preview boundary as every other generated artifact.
+Website import keeps the user workflow URL-only while keeping network access outside the canvas. The host agent fetches the URL with its own approved web capability, then calls `importWebsite(url, html)` or MCP `import_website`. The canvas never makes network requests. wireframe parses the HTML into editable navigation, hero, input, action, card, section, media-placeholder, and footer blocks. It does not execute page JavaScript, copy brand styling, capture screenshots, bypass authentication or paywalls, or promise pixel-perfect layout fidelity. If the board already has content, website replacement goes through the same preview boundary as every other generated artifact.
 
 ## Portable build
 
-`npm run build` creates `dist/lofi.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness. Direct static use is local-only; use `npm run agent-space` and open the printed keyed server URL, or a validated IDE webview session, when the canvas should receive live MCP control.
+`npm run build` creates `dist/wireframe.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness. Direct static use is local-only; use `npm run agent-space` and open the printed keyed server URL, or a validated IDE webview session, when the canvas should receive live MCP control.
 
 For Devin Desktop's in-IDE preview tab, run:
 
@@ -255,7 +259,7 @@ For Devin Desktop's in-IDE preview tab, run:
 npm run preview
 ```
 
-Then open `http://127.0.0.1:4173/lofi.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
+Then open `http://127.0.0.1:4173/wireframe.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
 
 
 The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, AI R&D generation, immutable versions, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile, tablet, and desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.
@@ -266,4 +270,4 @@ Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Securi
 
 ## License
 
-LoFi is released under the MIT License. See [LICENSE](LICENSE).
+wireframe is released under the MIT License. See [LICENSE](LICENSE).

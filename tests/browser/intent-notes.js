@@ -2,7 +2,7 @@
 (async () => {
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
   const press = async (key, modifiers = {}) => {
@@ -31,11 +31,11 @@
     return true;
   };
   const canvas = document.querySelector('.canvas-viewport');
-  const svg = document.querySelector('[data-lofi-scene="true"]');
+  const svg = document.querySelector('[data-wireframe-scene="true"]');
   Element.prototype.setPointerCapture = function setPointerCapture() {};
   Element.prototype.releasePointerCapture = function releasePointerCapture() {};
   const screenPoint = (world) => {
-    const view = window.lofiHost.viewport();
+    const view = window.wireframeHost.viewport();
     const rect = canvas.getBoundingClientRect();
     return {
       x: rect.left + (world.x - view.camera.x) * view.camera.zoom + view.size.width / 2,
@@ -142,7 +142,7 @@
 
   document.querySelector('[aria-label="Arrow (A)"]').click();
   await settle();
-  const view = window.lofiHost.viewport();
+  const view = window.wireframeHost.viewport();
   await drag({ x: view.camera.x - 180, y: view.camera.y - 120 }, { x: view.camera.x - 60, y: view.camera.y - 120 });
   const edge = scene().edges.at(-1);
   check(Boolean(edge), 'arrow drag should create an edge target');
@@ -176,7 +176,7 @@
   check(Boolean(screenNote), 'screen note was not saved');
   const beforeSend = scene();
   check((beforeSend.intentNotes ?? []).filter(entry => (entry.status ?? 'open') === 'open').length === 2, 'expected two open notes before send');
-  check(window.lofiHost.intentNotes().notes.every(entry => entry.status === 'open' && Array.isArray(entry.targetIds)), 'host intentNotes should normalize open status and target ids');
+  check(window.wireframeHost.intentNotes().notes.every(entry => entry.status === 'open' && Array.isArray(entry.targetIds)), 'host intentNotes should normalize open status and target ids');
 
   const sendButton = document.querySelector('[aria-label="Send intent note batch"]');
   check(Boolean(sendButton), 'open notes should expose one Send batch control');
@@ -187,13 +187,13 @@
   const noteIds = [edgeNote?.id, screenNote?.id].filter(Boolean);
   check(queued.rev === beforeSend.rev, `send changed visual rev ${beforeSend.rev} → ${queued.rev}`);
   check(noteIds.every(id => queued.intentNotes?.find(entry => entry.id === id)?.status === 'queued'), 'send did not lock both notes as queued');
-  check(window.lofiHost.intentNotes().notes.length === 2, 'host intentNotes read did not expose both notes');
-  check(window.lofiHost.pendingIntentNotes().notes.length === 2, 'host pendingIntentNotes read did not expose both queued notes');
-  const packetNotes = window.lofiHost.packet().intentNotes ?? [];
+  check(window.wireframeHost.intentNotes().notes.length === 2, 'host intentNotes read did not expose both notes');
+  check(window.wireframeHost.pendingIntentNotes().notes.length === 2, 'host pendingIntentNotes read did not expose both queued notes');
+  const packetNotes = window.wireframeHost.packet().intentNotes ?? [];
   check(noteIds.every(id => packetNotes.some(entry => entry.id === id && entry.body && entry.createdRev !== undefined)), 'agent packet missing queued note ids, bodies, or createdRev');
   check(packetNotes.every(entry => Array.isArray(entry.targetIds) && Array.isArray(entry.targetContext)), 'agent packet missing explicit target ids or target context');
   check(document.querySelector('.intent-batch')?.textContent.includes('No agent was triggered'), 'batch chrome must not claim the agent was triggered');
-  check(document.querySelector('.intent-batch-prompt')?.textContent.includes('Process the queued LoFi intent notes'), 'manual host prompt missing');
+  check(document.querySelector('.intent-batch-prompt')?.textContent.includes('Process the queued wireframe intent notes'), 'manual host prompt missing');
 
   const makePatch = () => ({
     baseRev: scene().rev,
@@ -209,7 +209,7 @@
       { noteId: edgeNote.id, recognizedInput: [`${edgeNote.id}: make this connection intentional`], inferredActions: [`infer ${edge.id} as depends-on`], affectedTargets: [edge.id], rationale: 'The note targets the edge explicitly.' }
     ]
   };
-  const staged = await window.lofiHost.stagePatch(makePatch(), explanation);
+  const staged = await window.wireframeHost.stagePatch(makePatch(), explanation);
   check(staged.ok, `note patch staging failed: ${staged.message}`);
   await settle();
   const previewReady = scene();
@@ -226,10 +226,10 @@
   check(canceled.rev === beforeSend.rev, `cancel changed visual rev ${beforeSend.rev} → ${canceled.rev}`);
   check(noteIds.every(id => (canceled.intentNotes?.find(entry => entry.id === id)?.status ?? 'open') === 'open'), 'cancel did not return both notes to open');
 
-  const resent = await window.lofiHost.sendIntentNotes();
+  const resent = await window.wireframeHost.sendIntentNotes();
   check(resent.ok, `host sendIntentNotes failed after cancel: ${resent.message}`);
   await settle();
-  const restaged = await window.lofiHost.stagePatch(makePatch(), explanation);
+  const restaged = await window.wireframeHost.stagePatch(makePatch(), explanation);
   check(restaged.ok, `restaging after cancel failed: ${restaged.message}`);
   await settle();
   button('Apply preview').click();
@@ -244,12 +244,12 @@
     check(note?.resolution?.rev === applied.rev, `${id} resolution rev mismatch`);
     check(typeof note?.resolution?.versionId === 'string' && note.resolution.versionId.length > 0, `${id} missing version provenance`);
   }
-  check(window.lofiHost.pendingIntentNotes().notes.length === 0, 'applied notes should leave the pending queue');
-  check(window.lofiHost.intentNotes().notes.length === 2, 'applied notes should remain readable for audit');
+  check(window.wireframeHost.pendingIntentNotes().notes.length === 0, 'applied notes should leave the pending queue');
+  check(window.wireframeHost.intentNotes().notes.length === 2, 'applied notes should remain readable for audit');
   check(!document.querySelector('.intent-batch'), 'resolved notes should hide the batch control');
 
   check(await clickControl('Approve version'), 'approve control after applying notes did not run');
-  const cleanHandoff = await window.lofiHost.implementationHandoff();
+  const cleanHandoff = await window.wireframeHost.implementationHandoff();
   check(cleanHandoff.ok, `handoff with resolved notes failed: ${cleanHandoff.message}`);
   const reselect = document.querySelector(`[data-node-id="${target.id}"]`);
   if (reselect) {
@@ -261,7 +261,7 @@
   textarea = document.querySelector('.intent-composer textarea');
   await typeText(textarea, 'one more unresolved correction');
   await keyIn(textarea, 'Enter', { ctrlKey: true });
-  const blockedHandoff = await window.lofiHost.implementationHandoff();
+  const blockedHandoff = await window.wireframeHost.implementationHandoff();
   check(!blockedHandoff.ok && blockedHandoff.message.includes('blocked by unresolved intent notes'), `handoff did not block an open working-copy note: ${blockedHandoff.message}`);
 
   if (failures.length) throw new Error(failures.join('; '));

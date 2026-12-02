@@ -113,8 +113,8 @@ export function SceneSvg({
 
   return (
     <svg
-      data-lofi-scene="true"
       data-wireframe-scene="true"
+      data-lofi-scene="true"
       data-camera-zoom={renderCamera.zoom}
       data-visible-nodes={nodes.length}
       data-visible-edges={edges.length}
@@ -179,7 +179,7 @@ export function SceneSvg({
           <path
             d={activeStroke.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x - offsetX} ${point.y - offsetY}`).join(' ')}
             fill="none"
-            stroke="var(--lf-color-ink, var(--wf-color-ink))"
+            stroke="var(--wf-color-ink)"
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -201,7 +201,7 @@ export function SceneSvg({
                 'arrow-draft'
               )}
               fill="none"
-              stroke="var(--lf-color-ink, var(--wf-color-ink))"
+              stroke="var(--wf-color-ink)"
               strokeWidth={2}
               strokeLinecap="round"
             />
@@ -212,7 +212,7 @@ export function SceneSvg({
                 'arrow-draft-head'
               )}
               fill="none"
-              stroke="var(--lf-color-ink, var(--wf-color-ink))"
+              stroke="var(--wf-color-ink)"
               strokeWidth={2}
               strokeLinecap="round"
             />
@@ -225,8 +225,8 @@ export function SceneSvg({
               6 / renderCamera.zoom,
               62
             )}
-            fill="color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 8%, transparent)"
-            stroke="var(--lf-color-accent, var(--wf-color-accent))"
+            fill="color-mix(in srgb, var(--wf-color-accent) 8%, transparent)"
+            stroke="var(--wf-color-accent)"
             strokeWidth={1 / renderCamera.zoom}
             pointerEvents="none"
           />
@@ -295,7 +295,7 @@ function passesLod(entry: SpatialEntry<RenderItem>, camera: CameraState, viewpor
 
 const replacementGhostShape = {
   fill: 'none',
-  stroke: 'var(--lf-color-ink-muted, var(--wf-color-ink-muted))',
+  stroke: 'var(--wf-color-ink-muted)',
   strokeWidth: 1.5,
   strokeDasharray: '2 5',
   vectorEffect: 'non-scaling-stroke',
@@ -366,7 +366,7 @@ function ReplacementNodeGhost({
             corners.smoothing
           )}
           fill="none"
-          stroke="var(--lf-color-accent, var(--wf-color-accent))"
+          stroke="var(--wf-color-accent)"
           strokeWidth="4"
           opacity="0.45"
           pointerEvents="none"
@@ -405,7 +405,7 @@ function GhostNodeLabel({ node }: { node: SceneNode }) {
       fontWeight={node.role === 'doc.title' ? 650 : 400}
       textAnchor="middle"
       dominantBaseline="middle"
-      fill="var(--lf-color-ink-muted, var(--wf-color-ink-muted))"
+      fill="var(--wf-color-ink-muted)"
       pointerEvents="none"
     >
       {node.label}
@@ -451,7 +451,7 @@ function ReplacementEdgeGhost({
           y1={endpoints.from.y}
           x2={endpoints.to.x}
           y2={endpoints.to.y}
-          stroke="var(--lf-color-accent, var(--wf-color-accent))"
+          stroke="var(--wf-color-accent)"
           strokeWidth={(edge.strokeWidth ?? 2) + 5}
           opacity="0.28"
           strokeLinecap="round"
@@ -467,7 +467,7 @@ function ReplacementEdgeGhost({
           y={(endpoints.from.y + endpoints.to.y) / 2 - 6}
           fontSize="12"
           textAnchor="middle"
-          fill="var(--lf-color-ink-muted, var(--wf-color-ink-muted))"
+          fill="var(--wf-color-ink-muted)"
         >
           {edge.label}
         </text>
@@ -478,7 +478,7 @@ function ReplacementEdgeGhost({
 
 const removalGhostShape = {
   fill: 'none',
-  stroke: 'var(--lf-color-accent, var(--wf-color-accent))',
+  stroke: 'var(--wf-color-accent)',
   strokeWidth: 2,
   strokeDasharray: '4 4',
   vectorEffect: 'non-scaling-stroke',
@@ -593,8 +593,8 @@ function ConnectionSnapGuides({
               y={point.y - size / 2}
               width={size}
               height={size}
-              fill="var(--lf-color-accent, var(--wf-color-accent))"
-              stroke="var(--lf-color-paper, var(--wf-color-paper))"
+              fill="var(--wf-color-accent)"
+              stroke="var(--wf-color-paper)"
               strokeWidth={strokeWidth}
               opacity="0.78"
               pointerEvents="none"
@@ -630,15 +630,15 @@ function ActiveConnectionPreview({
             cx={point.x - offsetX}
             cy={point.y - offsetY}
             r={8 / zoom}
-            fill="var(--lf-color-accent, var(--wf-color-accent))"
+            fill="var(--wf-color-accent)"
             opacity="0.14"
           />
           <circle
             cx={point.x - offsetX}
             cy={point.y - offsetY}
             r={4.5 / zoom}
-            fill="var(--lf-color-paper, var(--wf-color-paper))"
-            stroke="var(--lf-color-accent, var(--wf-color-accent))"
+            fill="var(--wf-color-paper)"
+            stroke="var(--wf-color-accent)"
             strokeWidth={1.8 / zoom}
           />
         </g>
@@ -657,7 +657,7 @@ function GridBackground({ camera, viewport }: { camera: CameraState; viewport: V
 
   return (
     <>
-      <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="var(--lf-color-outside, var(--wf-color-outside))" />
+      <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="var(--wf-color-outside)" />
       <defs>
         <pattern
           id={gridId}
@@ -669,7 +669,7 @@ function GridBackground({ camera, viewport }: { camera: CameraState; viewport: V
           <path
             d={`M 0 0 H ${screenSpacing} M 0 0 V ${screenSpacing}`}
             fill="none"
-            stroke="var(--lf-color-workspace-grid, var(--lf-color-grid, var(--wf-color-grid)))"
+            stroke="var(--wf-color-workspace-grid, var(--wf-color-grid))"
             strokeWidth="1"
             opacity="0.55"
           />
@@ -779,7 +779,7 @@ function NodeShape({
   onPointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
   onDoubleClick?: (event: React.MouseEvent<SVGElement>, id: string) => void;
 }) {
-  const stroke = node.source === 'agent' ? 'var(--lf-color-accent, var(--wf-color-accent))' : colorVar(node.style.stroke);
+  const stroke = node.source === 'agent' ? 'var(--wf-color-accent)' : colorVar(node.style.stroke);
   const fill = colorVar(node.style.fill);
   const common = {
     onPointerDown: (event: React.PointerEvent<SVGElement>) => onPointerDown?.(event, node.id),
@@ -803,7 +803,7 @@ function NodeShape({
       {screen ? (
         <path
           d={continuousSquirclePath(node.bounds, corners.radius, corners.smoothing)}
-          fill="var(--lf-color-ink, var(--wf-color-ink))"
+          fill="var(--wf-color-ink)"
           filter={`url(#${shadowId})`}
           pointerEvents="none"
         />
@@ -816,7 +816,7 @@ function NodeShape({
             corners.smoothing
           )}
           fill="none"
-          stroke="var(--lf-color-accent, var(--wf-color-accent))"
+          stroke="var(--wf-color-accent)"
           strokeWidth="4"
           opacity="0.45"
           pointerEvents="none"
@@ -850,7 +850,7 @@ function NodeShape({
           <RoughRect
             bounds={node.bounds}
             seed={`${node.id}:image`}
-            fill="var(--lf-color-placeholder, var(--wf-color-placeholder))"
+            fill="var(--wf-color-placeholder)"
             stroke={stroke}
             strokeWidth={node.style.strokeWidth}
             dash={dash}
@@ -870,7 +870,7 @@ function NodeShape({
           y={node.bounds.y - 12}
           fontSize="14"
           fontWeight="650"
-          fill="var(--lf-color-ink-muted, var(--wf-color-ink-muted))"
+          fill="var(--wf-color-ink-muted)"
           pointerEvents="none"
         >
           {node.label}
@@ -903,14 +903,14 @@ function ControlDecoration({ node, stroke }: { node: SceneNode; stroke: string }
       <g data-control="toggle" data-state={node.state ?? 'off'}>
         <path
           d={roughSquirclePath(node.bounds, `${node.id}:toggle`, height / 2, 65)}
-          fill="var(--lf-color-paper, var(--wf-color-paper))"
+          fill="var(--wf-color-paper)"
           stroke={stroke}
           strokeWidth={node.style.strokeWidth}
           strokeLinejoin="round"
         />
         <path
           d={roughEllipsePath({ x: knobX - knobRadius, y: y + height / 2 - knobRadius, width: knobRadius * 2, height: knobRadius * 2 }, `${node.id}:toggle-knob`)}
-          fill="var(--lf-color-paper, var(--wf-color-paper))"
+          fill="var(--wf-color-paper)"
           stroke={stroke}
           strokeWidth={node.style.strokeWidth}
           strokeLinejoin="round"
@@ -943,7 +943,7 @@ function TextBlockShape({ node }: { node: SceneNode }) {
       {Array.from({ length: rows }, (_, index) => {
         const yy = y + gap * (index + 0.72);
         const end = index === rows - 1 ? x + width * 0.72 : x + width;
-        return <path key={index} d={roughLinePath({ x, y: yy }, { x: end, y: yy }, `${node.id}:copy:${index}`)} fill="none" stroke="var(--lf-color-ink, var(--wf-color-ink))" strokeWidth={node.style.strokeWidth} strokeLinecap="round" />;
+        return <path key={index} d={roughLinePath({ x, y: yy }, { x: end, y: yy }, `${node.id}:copy:${index}`)} fill="none" stroke="var(--wf-color-ink)" strokeWidth={node.style.strokeWidth} strokeLinecap="round" />;
       })}
     </g>
   );
@@ -966,7 +966,7 @@ function WrappedNodeLabel({ node }: { node: SceneNode }) {
       textAnchor="middle"
       dominantBaseline="middle"
       fontSize={fontSize}
-      fill="var(--lf-color-ink, var(--wf-color-ink))"
+      fill="var(--wf-color-ink)"
       pointerEvents="none"
     >
       {visible.map((line, index) => (
@@ -1021,14 +1021,14 @@ function ScreenCloseControl({
         if (event.key === 'Enter' || event.key === ' ') activate(event);
       }}
     >
-      <circle cx={cx} cy={cy} r={hitRadius} fill="var(--lf-color-paper, var(--wf-color-paper))" opacity="0" pointerEvents="all" />
-      <circle className="screen-close-backdrop" cx={cx} cy={cy} r={backdropRadius} fill="var(--lf-color-paper, var(--wf-color-paper))" stroke="var(--lf-color-accent, var(--wf-color-accent))" strokeWidth={1.2} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
-      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--lf-color-accent, var(--wf-color-accent))" strokeWidth={1.5} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
+      <circle cx={cx} cy={cy} r={hitRadius} fill="var(--wf-color-paper)" opacity="0" pointerEvents="all" />
+      <circle className="screen-close-backdrop" cx={cx} cy={cy} r={backdropRadius} fill="var(--wf-color-paper)" stroke="var(--wf-color-accent)" strokeWidth={1.2} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
+      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--wf-color-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
       <path
         className="screen-close-mark"
         d={`M ${cx - arm} ${cy - arm} L ${cx + arm} ${cy + arm} M ${cx + arm} ${cy - arm} L ${cx - arm} ${cy + arm}`}
         fill="none"
-        stroke="var(--lf-color-ink-muted, var(--wf-color-ink-muted))"
+        stroke="var(--wf-color-ink-muted)"
         strokeWidth={1.5}
         vectorEffect="non-scaling-stroke"
         strokeLinecap="round"
@@ -1099,7 +1099,7 @@ function TextShape({ node }: { node: SceneNode }) {
         dominantBaseline="middle"
         fontSize={size}
         fontWeight={title ? 650 : 400}
-        fill="var(--lf-color-ink, var(--wf-color-ink))"
+        fill="var(--wf-color-ink)"
         data-text-role={node.role}
         clipPath={`url(#wf-clip-${node.id})`}
       >
@@ -1157,7 +1157,7 @@ function EdgeShape({
           y1={endpoints.from.y}
           x2={endpoints.to.x}
           y2={endpoints.to.y}
-          stroke="var(--lf-color-accent, var(--wf-color-accent))"
+          stroke="var(--wf-color-accent)"
           strokeWidth={strokeWidth + 5}
           opacity="0.28"
           strokeLinecap="round"
@@ -1171,7 +1171,7 @@ function EdgeShape({
         y1={endpoints.from.y}
         x2={endpoints.to.x}
         y2={endpoints.to.y}
-        stroke="var(--lf-color-accent, var(--wf-color-accent))"
+        stroke="var(--wf-color-accent)"
         strokeWidth={hitStrokeWidth}
         opacity="0"
         strokeLinecap="round"
@@ -1179,7 +1179,7 @@ function EdgeShape({
       <path
         d={roughLinePath(endpoints.from, endpoints.to, edge.id)}
         fill="none"
-        stroke={edge.source === 'agent' ? 'var(--lf-color-accent, var(--wf-color-accent))' : 'var(--lf-color-ink, var(--wf-color-ink))'}
+        stroke={edge.source === 'agent' ? 'var(--wf-color-accent)' : 'var(--wf-color-ink)'}
         strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -1189,14 +1189,14 @@ function EdgeShape({
         <path
           d={roughArrowheadPath(endpoints.from, endpoints.to, edge.id)}
           fill="none"
-          stroke={edge.source === 'agent' ? 'var(--lf-color-accent, var(--wf-color-accent))' : 'var(--lf-color-ink, var(--wf-color-ink))'}
+          stroke={edge.source === 'agent' ? 'var(--wf-color-accent)' : 'var(--wf-color-ink)'}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       ) : null}
       {edge.label ? (
-        <text x={(endpoints.from.x + endpoints.to.x) / 2} y={(endpoints.from.y + endpoints.to.y) / 2 - 6} fontSize="12" textAnchor="middle" fill="var(--lf-color-ink-muted, var(--wf-color-ink-muted))" stroke="var(--lf-color-paper, var(--wf-color-paper))" strokeWidth="4" paintOrder="stroke" strokeLinejoin="round">
+        <text x={(endpoints.from.x + endpoints.to.x) / 2} y={(endpoints.from.y + endpoints.to.y) / 2 - 6} fontSize="12" textAnchor="middle" fill="var(--wf-color-ink-muted)" stroke="var(--wf-color-paper)" strokeWidth="4" paintOrder="stroke" strokeLinejoin="round">
           {edge.label}
         </text>
       ) : null}
@@ -1236,7 +1236,7 @@ function ObjectFocusHalo({
           corners.smoothing
         )}
         fill="none"
-        stroke="var(--lf-color-accent, var(--wf-color-accent))"
+        stroke="var(--wf-color-accent)"
         strokeWidth="3"
         vectorEffect="non-scaling-stroke"
         strokeLinecap="round"
@@ -1255,7 +1255,7 @@ function ObjectFocusHalo({
       y1={endpoints.from.y - offsetY}
       x2={endpoints.to.x - offsetX}
       y2={endpoints.to.y - offsetY}
-      stroke="var(--lf-color-accent, var(--wf-color-accent))"
+      stroke="var(--wf-color-accent)"
       strokeWidth="5"
       vectorEffect="non-scaling-stroke"
       opacity="0.7"
@@ -1316,7 +1316,7 @@ function NodeSelection({
           shapeCorners.smoothing
         )}
         fill="none"
-        stroke="var(--lf-color-accent, var(--wf-color-accent))"
+        stroke="var(--wf-color-accent)"
         strokeWidth={outlineWidth}
       />
       {!fixedSize ? (Object.keys(corners) as ResizeCorner[]).map((corner) => {
@@ -1345,8 +1345,8 @@ function NodeSelection({
                 2.5 / zoom,
                 60
               )}
-              fill="var(--lf-color-paper, var(--wf-color-paper))"
-              stroke="var(--lf-color-accent, var(--wf-color-accent))"
+              fill="var(--wf-color-paper)"
+              stroke="var(--wf-color-accent)"
               strokeWidth={outlineWidth}
               pointerEvents="none"
             />
@@ -1381,7 +1381,7 @@ function EdgeSelection({
   const endpointHitRadius = 10 / zoom;
   return (
     <g>
-      <line x1={endpoints.from.x} y1={endpoints.from.y} x2={endpoints.to.x} y2={endpoints.to.y} stroke="var(--lf-color-accent, var(--wf-color-accent))" strokeWidth={5 / zoom} opacity="0.2" pointerEvents="none" />
+      <line x1={endpoints.from.x} y1={endpoints.from.y} x2={endpoints.to.x} y2={endpoints.to.y} stroke="var(--wf-color-accent)" strokeWidth={5 / zoom} opacity="0.2" pointerEvents="none" />
       {(['from', 'to'] as EdgeEnd[]).map((end) => (
         <g key={end} data-endpoint-handle={`${edge.id}:${end}`}>
           <circle
@@ -1398,8 +1398,8 @@ function EdgeSelection({
             cx={endpoints[end].x}
             cy={endpoints[end].y}
             r={6 / zoom}
-            fill="var(--lf-color-paper, var(--wf-color-paper))"
-            stroke="var(--lf-color-accent, var(--wf-color-accent))"
+            fill="var(--wf-color-paper)"
+            stroke="var(--wf-color-accent)"
             strokeWidth={outlineWidth}
             pointerEvents="none"
           />
@@ -1416,5 +1416,5 @@ function pathData(node: SceneNode): string {
 
 function colorVar(token: string): string {
   const name = token.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-  return `var(--lf-color-${name}, var(--wf-color-${name}))`;
+  return `var(--wf-color-${name}, var(--wf-color-${name}))`;
 }
