@@ -84,3 +84,72 @@ Purpose: continuous autonomous improvement of LoFi toward a presentable, usable,
 | 03:39 | Verification heartbeat 13 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
 | 04:58 | Accessibility council completed | Keyboard object access gap | Read-only audit ranked keyboard/AT object navigation as P0 and preview focus/composer restoration plus summary activation hijacking as P1. Filed GitHub issue #13 with acceptance criteria; implement after note-safety lane releases App | Positive: reduced-motion handling, focus rings, version live readout, and no hard keyboard traps already present |
 | 05:08 | Note-safety verification green | Coordination correction membrane | Full browser suite now 20/20 including new note-safety regression: post-approval notes dirty handoff, same-rev coordination reapproval, unknown provenance rejection, no-visual note resolution, replacement note-race staleness, note-loss disclosure, recovery, and nextNote undo preservation. Unit suite 249/249 and typecheck green | Committing lane selectively while bridge hardening continues in disjoint files |
+| 03:50 | Verification heartbeat 14 | automated test/typecheck/browser/build | Verification failure: test=1 typecheck=0 browser=0 build=0; log /tmp/lofi-overnight/verify/20261202-035002.log | Inspect failure before further product changes |
+| 05:20 | Release hardening applied | Reproducible VSCE invocation | Extension packaging now invokes exact `@vscode/vsce@4.1.1` instead of unpinned latest. A temporary dev-dependency install was rejected because it introduced moderate minimatch advisories; final dependency tree remains audit-clean | Run full extension package after active bridge-security lane settles |
+| 05:28 | Product/security council decision | Approval is canvas-only | Council recommends removing remote/MCP `approve`: conversational “approve it” is user intent but not protocol evidence. `implementation_handoff` remains read-only after canvas approval. `revert` may remain remote only for explicit user-requested reversible review and should require compare mode | Implement after active security/accessibility lanes release overlapping files; update membrane tests to use real canvas controls |
+| 04:00 | Verification heartbeat 15 | automated test/typecheck/browser/build | Verification failure: test=1 typecheck=0 browser=1 build=0; log /tmp/lofi-overnight/verify/20261202-040019.log | Inspect failure before further product changes |
+| 04:10 | Verification heartbeat 16 | automated test/typecheck/browser/build | Verification failure: test=1 typecheck=0 browser=1 build=0; log /tmp/lofi-overnight/verify/20261202-041038.log | Inspect failure before further product changes |
+| 04:21 | Verification heartbeat 17 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 04:31 | Verification heartbeat 18 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
+| 04:41 | Verification heartbeat 19 | automated test/typecheck/browser/build | Verification failure: test=1 typecheck=0 browser=0 build=0; log /tmp/lofi-overnight/verify/20261202-044149.log | Inspect failure before further product changes |
+| 04:32 | Approval membrane checkpoint pushed | `4ef3f4a Keep approval inside the canvas membrane` | Public/remote `applyPreview` and `approve` removed; browser tests migrated to visible canvas controls; remote revert now requires compare mode. Verified 254/254 unit, clean typecheck, 22/22 browser regressions, production build | Audit docs for stale approval and security instructions |
+| 04:35 | Website trust boundary checkpoint pushed | `ef53bf8 Keep website fetches outside the canvas` | Canvas no longer fetches URL-only website imports; MCP `import_website` requires host-fetched HTML. Focused browser regressions and 23 targeted unit tests green | Remove stale browser-fetch wording |
+| 04:38 | Intent-note wake transport checkpoint pushed | `c07cd47 Publish queued note events on loopback stream` | Authenticated canvas `intentNotesQueued` events republish to token-scoped loopback SSE; socket regression proves only authenticated events publish. Full unit suite 255/255 and focused intent-note browser proofs green | Preserve honest no-automatic-agent-invocation wording |
+| 04:39 | Issue tracking reconciled | GitHub #11 #12 #13 | Closed positioning, intent-note, and keyboard-accessibility issues with implementation and verification comments | Keep future nontrivial work issue-tracked |
+| 04:40 | Release documentation hardened | Changelog, README, interaction/accessibility docs | Changelog now covers correction membrane, security posture, accessibility, MCP surface, examples, and verification. README/design docs now document object keyboard navigation. `npm run extension` passed; VSIX packaged; token benchmark remained 60.3%/54.3% estimated `.wf` reductions | Validate final full suite |
+| 04:41 | CI flake investigated | `note-safety.js` | One Node 24 CI run failed because the regression could click before the replacement preview committed. Local reproduction passed 8/8 before hardening and 6/6 after adding explicit settle/predicate waits; assertion strength preserved | Watch next CI matrix for recurrence |
+| 04:42 | Pages workflow corrected | `195dde3 Skip Pages deployment until enabled` | GitHub Actions token cannot create the Pages site (`Resource not accessible by integration`). Workflow now skips with a notice until Pages is manually enabled instead of failing every push | User must enable Settings → Pages → GitHub Actions once for public static URL |
+| 04:44 | Full verification gate green | `npm test`; typecheck; browser; build | 255/255 unit/integration tests, clean typecheck, 22/22 browser regressions, production and standalone builds passed before final audit fixes | Treat as baseline only; rerun after audit fixes |
+| 04:47 | Final council audits completed | Release readiness + documentation consistency critics | No core correction-membrane blocker. Found startup token leakage in printed Devin command, stale static-only extension README, incomplete injection wording, planned-vs-implemented MCP note surface, approval wording drift, `.wf` empty-status spec gap, note-lock lifecycle gap, SSE wording ambiguity, and wrong `import_scene` reference | Fix all concrete contradictions before morning checkpoint |
+| 04:49 | Audit contradictions fixed and pushed | `886a4a0 Close release audit contradictions` | Startup no longer prints tokenized MCP/SSE URLs or recommends tokenized argv; regression asserts stable token absence from startup output. Extension README now describes validated live bridge plus static fallback. Docs consistently require canvas approval, document implemented note resources/tools, correct SSE wake semantics, `.wf` status defaults, note reopen/dismiss lifecycle, key injection, and `import_wf` naming. Focused 19/19 agent-space/extension tests and typecheck green | Rerun final full verification and commit nightly log |
+| 04:52 | Test infrastructure hardened | `30235cc Allocate agent-space test ports safely` | Agent-space integration tests now allocate OS-selected free loopback ports instead of random high ports, removing collision flakes when heartbeat and focused verification overlap. Focused file passed 13/13 | Monitor final CI matrix |
+
+## Morning handoff
+
+### Final repository state
+
+- Latest pushed commit at log completion: `30235cc Allocate agent-space test ports safely`.
+- Working tree should contain only this log until it is committed; all product, security, documentation, test, packaging, and workflow lanes were pushed incrementally.
+- Local final product gate after the audit fixes: **255/255 unit/integration tests passed**, strict typecheck passed, **22/22 browser regression files passed**, production build passed, standalone `dist/lofi.html` build passed.
+- `npm audit --audit-level=high`: **0 vulnerabilities**.
+- `npm run extension`: passed; `extension/lofi-canvas.vsix` packaged successfully.
+- `npm run bench:tokens`: `.wf` measured 551 vs 1,389 estimated compact-JSON tokens on the Amazon fixture (**60.3% reduction**) and 303 vs 663 on the AI R&D fixture (**54.3% reduction**). These are byte/4 estimates, not vendor-token exact counts.
+- CI for `886a4a0 Close release audit contradictions` was green. The final test-port commit was still in CI when this handoff was written.
+
+### What is now true
+
+1. LoFi is positioned as a simple semantic design workspace for technical non-designers, with pre-implementation correction of agent-built internal tools as the beachhead.
+2. The correction membrane is real: agents can read, generate, import, refine, and stage patches, but they cannot apply previews or approve artifacts through MCP, the remote bridge, or the public host API.
+3. Preview application and approval are canvas-only user actions. `implementation_handoff` is read-only and fails while visual or coordination state diverges from the approved artifact.
+4. Intent notes are implemented end-to-end: object/edge targeting, composer, queueing, batch send, provenance, staleness, cancellation/reopen, dismissal/recovery, authoritative diff sync, compact serialization, `.wf` persistence, and handoff blocking.
+5. The canonical proof lives in `examples/intent-note-correction/` and `tests/browser/intent-note-correction.js`; the broader internal-tool proof lives in `examples/support-console/` and `tests/browser/internal-tool-correction.js`.
+6. Keyboard users can navigate semantic objects with `[`/`]`, select with Enter/Space, multi-toggle with Shift+Enter, nudge with arrows/Shift+arrows, create centered objects after tool arming, and receive live announcements. Trusted Playwright coverage exists.
+7. The canvas/agent bridge uses fixed nonsecret `/canvas` plus mutual HMAC proof. Startup output no longer prints stable tokenized MCP/SSE URLs or recommends tokenized argv.
+8. The stdio adapter rejects tokenized argv and reads user-private generated config by default. The browser canvas never fetches remote websites; host agents must fetch HTML and pass it to `import_website`.
+9. Sending intent notes emits a limited SSE wake signal when the authenticated bridge is connected, but it does not invoke an agent automatically. Hosts must subscribe, poll, or receive the manual prompt.
+10. The VS Code-compatible extension is live-capable when a valid user-private bridge session exists and falls back to static local-only mode otherwise.
+
+### Morning demo path
+
+```bash
+npm ci
+npm run agent-space
+```
+
+1. Open the printed keyed canvas URL.
+2. Configure the host with the stdio adapter command shown by startup, using the absolute path to `scripts/lofi-mcp-stdio.mjs`.
+3. Ask the host agent to create a small internal-tool wireframe.
+4. Move/relabel objects, add object-targeted intent notes with `C`, and click **Send batch**.
+5. Have the agent read pending notes and stage one correction patch.
+6. Show that the scene does not mutate before clicking **Apply preview**.
+7. Click **Approve**, then have the agent call `implementation_handoff`.
+8. Optionally show version navigation, compare/revert, keyboard object navigation, and the `.wf` handoff payload.
+
+### Remaining manual or accepted limitations
+
+- GitHub Pages still needs one manual repository-settings step: **Settings → Pages → Build and deployment → Source → GitHub Actions**. The workflow now skips cleanly until then.
+- No release tag was cut overnight. The release workflow exists and expects tag/package/extension versions to match.
+- The SSE stream is a wake signal, not an MCP server notification and not proof that an agent started.
+- The local canvas key and loopback tokens are not protection against malicious software already running as the same OS user; docs state this boundary.
+- Replacement preview ghosts are structural semantic geometry, not pixel-identical high-fidelity renderings.
+- Intent notes are batch-oriented; selective per-note application remains out of MVP scope.
