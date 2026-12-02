@@ -265,18 +265,20 @@ describe('compact scene serialization', () => {
       makeIntentNote('c2', 'queued note', 2, { targetIds: ['e1'], status: 'queued' }),
       makeIntentNote('c3', 'interpreting note', 2, { status: 'interpreting' }),
       makeIntentNote('c4', 'preview note', 2, { targetIds: ['n2'], status: 'preview-ready' }),
-      makeIntentNote('c5', 'stale note', 2, { targetIds: ['n1'], status: 'stale' }),
+      makeIntentNote('c5', 'stale note', 2, { targetIds: ['missing'], anchor: { x: 40, y: 60 }, status: 'stale' }),
       makeIntentNote('c6', 'applied note', 2, { targetIds: ['n1'], status: 'applied', resolution: { rev: 3 } }),
       makeIntentNote('c7', 'dismissed note', 2, { targetIds: ['n1'], status: 'dismissed' })
     ];
 
     const packet = createAgentPacket(artifact);
     const notes = packet.intentNotes as Array<Record<string, unknown>>;
-    expect(notes.map((note) => note.id)).toEqual(['c1', 'c2', 'c3', 'c4']);
+    expect(notes.map((note) => note.id)).toEqual(['c1', 'c2', 'c3', 'c4', 'c5']);
     expect(notes[0]).toMatchObject({ body: 'open note', targetIds: ['n1'], createdRev: 2, status: 'open' });
     expect(notes[0].targetContext).toEqual([{ id: 'n1', type: 'node', primitive: 'box', bounds: { x: 24, y: 24, width: 120, height: 48 }, role: 'button', label: 'Save' }]);
     expect(notes[1].targetContext).toEqual([{ id: 'e1', type: 'edge', kind: 'arrow', role: 'opens', fromId: 'n1', toId: 'n2' }]);
     expect(notes[2].targetContext).toBeUndefined();
+    expect(notes[4]).toMatchObject({ status: 'stale', anchor: { x: 40, y: 60 } });
+    expect(notes[4].targetContext).toBeUndefined();
 
     const fullPacket = createAgentPacket(artifact, 'implement', 'full');
     const scene = (fullPacket.projection as { scene: { intentNotes?: unknown[] } }).scene;

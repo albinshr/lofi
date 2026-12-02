@@ -3,7 +3,7 @@ import { DEFAULT_NODE_LAYOUT, DEFAULT_NODE_STYLE } from './types';
 import type { Artifact, Bounds, IntentNote, Point, SceneEdge, SceneNode, StrokePoint } from './types';
 
 const INTENT_NOTE_STATUSES = new Set<IntentNote['status']>(['open', 'queued', 'interpreting', 'preview-ready', 'applied', 'dismissed', 'stale']);
-const ACTIVE_INTENT_NOTE_STATUSES = new Set<IntentNote['status']>(['open', 'queued', 'interpreting', 'preview-ready']);
+const ACTIVE_INTENT_NOTE_STATUSES = new Set<IntentNote['status']>(['open', 'queued', 'interpreting', 'preview-ready', 'stale']);
 const ARTIFACT_KINDS = new Set<Artifact['kind']>(['ui-wireframe', 'architecture', 'flow', 'design-doc', 'ai-rd-system', 'mixed']);
 const TEMPLATE_KINDS = new Set<Artifact['template']>(['mobile', 'tablet', 'desktop', 'design']);
 const ARTIFACT_STATUSES = new Set<Artifact['status']>(['draft', 'ready']);
@@ -686,6 +686,7 @@ function packetIntentNotes(artifact: Artifact): Array<Record<string, unknown>> {
         targetIds: [...note.targetIds],
         createdRev: note.createdRev,
         status: note.status,
+        ...(note.anchor ? { anchor: exactPoint(note.anchor) } : {}),
         ...(targetContext.length > 0 ? { targetContext } : {})
       };
     });

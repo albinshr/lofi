@@ -83,6 +83,7 @@ export interface LofiHostSummary {
     changeList: string[];
     confidence: number;
     patchOps: number;
+    stale: boolean;
   } | null;
   compare: {
     mode: boolean;

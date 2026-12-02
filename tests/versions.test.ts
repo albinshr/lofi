@@ -5,6 +5,7 @@ import {
   approveVersion,
   artifactForVersion,
   checkpointWorkingCopy,
+  coordinationDigest,
   createImplementationHandoff,
   createVersionHistory,
   getActiveVersion,
@@ -71,6 +72,47 @@ describe('immutable version history', () => {
     const unchanged = checkpointWorkingCopy(checkpointed.history, cloneArtifact(edited));
     expect(unchanged.checkpoint).toBeUndefined();
     expect(unchanged.history.versions).toHaveLength(2);
+  });
+
+  it('produces a deterministic coordination digest independent of note storage order', () => {
+    const artifact = artifactWithObjective();
+    artifact.intentNotes = [
+      makeIntentNote('c2', 'second', 0, { targetIds: ['n1'], status: 'queued' }),
+      makeIntentNote('c1', 'first', 0, { targetIds: ['n1'], status: 'open' })
+    ];
+    artifact.metadata.nextNote = 3;
+    const reordered = cloneArtifact(artifact);
+    reordered.intentNotes = [...reordered.intentNotes!].reverse();
+    expect(coordinationDigest(artifact)).toBe(coordinationDigest(reordered));
+
+    const mutated = cloneArtifact(artifact);
+    mutated.intentNotes![0].body = 'changed';
+    expect(coordinationDigest(artifact)).not.toBe(coordinationDigest(mutated));
+  });
+
+  it('can reapprove a same-revision coordination checkpoint after a note is dismissed', () => {
+    const artifact = artifactWithObjective();
+    const approved = approveVersion(createVersionHistory(artifact, 'generated', 'Initial'));
+
+    const withNote = cloneArtifact(artifact);
+    withNote.intentNotes = [makeIntentNote('c1', 'close the feedback loop', artifact.rev, { targetIds: ['n1'], status: 'open' })];
+    withNote.metadata.nextNote = 2;
+    const noteCheckpoint = checkpointWorkingCopy(approved, withNote).history;
+    expect(noteCheckpoint.activeVersionId).toBe('v2');
+    expect(getActiveVersion(noteCheckpoint).rev).toBe(artifact.rev);
+
+    const dismissed = cloneArtifact(withNote);
+    dismissed.intentNotes![0].status = 'dismissed';
+    dismissed.intentNotes![0].resolution = { rev: artifact.rev, summary: 'dismissed by user' };
+    const dismissedCheckpoint = checkpointWorkingCopy(noteCheckpoint, dismissed).history;
+    expect(dismissedCheckpoint.activeVersionId).toBe('v3');
+    expect(getActiveVersion(dismissedCheckpoint).rev).toBe(artifact.rev);
+
+    const reapproved = approveVersion(dismissedCheckpoint);
+    const handoff = createImplementationHandoff(reapproved);
+    expect(reapproved.approvedVersionId).toBe('v3');
+    expect(handoff.approvedVersion.rev).toBe(artifact.rev);
+    expect((handoff.scene.intentNotes as Array<{ status?: string }>)[0].status).toBe('dismissed');
   });
 
   it('branches feedback from an older viewed version without deleting later versions', () => {

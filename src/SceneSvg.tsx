@@ -1082,7 +1082,7 @@ function EdgeShape({
         />
       ) : null}
       {edge.label ? (
-        <text x={(endpoints.from.x + endpoints.to.x) / 2} y={(endpoints.from.y + endpoints.to.y) / 2 - 6} fontSize="12" textAnchor="middle" fill="var(--lf-color-ink-muted, var(--wf-color-ink-muted))">
+        <text x={(endpoints.from.x + endpoints.to.x) / 2} y={(endpoints.from.y + endpoints.to.y) / 2 - 6} fontSize="12" textAnchor="middle" fill="var(--lf-color-ink-muted, var(--wf-color-ink-muted))" stroke="var(--lf-color-paper, var(--wf-color-paper))" strokeWidth="4" paintOrder="stroke" strokeLinejoin="round">
           {edge.label}
         </text>
       ) : null}

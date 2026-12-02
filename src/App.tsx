@@ -43,7 +43,7 @@ import { roughSquirclePath } from './rough';
 import { cloneArtifact, allocateEdgeId, allocateIntentNoteId, allocateNodeId, makeEdge, makeIntentNote, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, isScreenNode, type ScreenKind } from './screens';
 import { textFontSize, textLayout } from './text';
-import { applyPatchWithResult, type IntentNotePreviewGroup, type PatchOp, type RefinementPreview, type ScenePatch } from './agent';
+import { applyPatchWithResult, type IntentNotePreviewGroup, type PatchOp, type RefinementPreview, type ReplacementNoteChanges, type ScenePatch } from './agent';
 import { buildFeedbackRefinement } from './feedback';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from './project';
 import { fetchWebsiteHtml, generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
@@ -57,6 +57,8 @@ import {
   approveVersion,
   artifactForVersion,
   checkpointWorkingCopy,
+  coordinationDigest,
+  coordinationStateEquivalent,
   createImplementationHandoff,
   createVersionHistory,
   getActiveVersion,
@@ -238,6 +240,20 @@ export default function App() {
     if (!versionHistoryRef.current && (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0)) {
       updateVersionHistory(createVersionHistory(artifactRef.current, 'checkpoint', 'Existing working artifact'));
     }
+  }, []);
+
+  useEffect(() => {
+    if (previewRef.current) return;
+    const currentArtifact = artifactRef.current;
+    if (!(currentArtifact.intentNotes ?? []).some((note) => note.status === 'preview-ready')) return;
+    const next = cloneArtifact(currentArtifact);
+    for (const note of next.intentNotes ?? []) {
+      if (note.status === 'preview-ready') {
+        note.status = 'open';
+        delete note.resolution;
+      }
+    }
+    setActiveArtifact(next);
   }, []);
 
   useEffect(() => {
@@ -1064,6 +1080,40 @@ export default function App() {
     });
   }
 
+  function reopenPendingIntentNotes(): void {
+    if (editingLocked()) return;
+    const currentArtifact = artifactRef.current;
+    const pending = recoverableIntentNotes(currentArtifact);
+    if (pending.length === 0) return;
+    const next = cloneArtifact(currentArtifact);
+    for (const note of next.intentNotes ?? []) {
+      if (!isRecoverableIntentNote(note)) continue;
+      note.status = 'open';
+      delete note.resolution;
+    }
+    setActiveArtifact(next);
+    setIntentBatchMessage(`Reopened ${pending.length} intent ${pending.length === 1 ? 'note' : 'notes'}${previewRef.current ? '; the active preview is now stale' : ''}.`);
+  }
+
+  function dismissPendingIntentNotes(): void {
+    if (editingLocked()) return;
+    const currentArtifact = artifactRef.current;
+    const pending = recoverableIntentNotes(currentArtifact);
+    if (pending.length === 0) return;
+    const next = cloneArtifact(currentArtifact);
+    for (const note of next.intentNotes ?? []) {
+      if (!isRecoverableIntentNote(note)) continue;
+      note.status = 'dismissed';
+      note.resolution = {
+        ...note.resolution,
+        rev: note.resolution?.rev ?? currentArtifact.rev,
+        summary: note.resolution?.summary ?? 'dismissed by user'
+      };
+    }
+    setActiveArtifact(next);
+    setIntentBatchMessage(`Dismissed ${pending.length} intent ${pending.length === 1 ? 'note' : 'notes'}${previewRef.current ? '; the active preview is now stale' : ''}.`);
+  }
+
   function hostIntentNoteList(pendingOnly: boolean) {
     const currentArtifact = artifactRef.current;
     const compact = toCompactArtifact(currentArtifact) as CompactArtifact & { intentNotes?: Array<Record<string, unknown>> };
@@ -1367,10 +1417,13 @@ export default function App() {
         for (const edge of version.artifact.edges) reservedIds.add(edge.id);
       }
       try {
-        const replacementPreview = withComputedPreviewArtifact(artifactRef.current, buildGeneratedReplacementPreview(artifactRef.current, generated, { reservedIds }));
-        setCompareMode(false);
-        setCompareSide('current');
-        setPreview(replacementPreview);
+        const baseArtifact = artifactRef.current;
+        const computed = withComputedPreviewArtifact(baseArtifact, buildGeneratedReplacementPreview(baseArtifact, generated, { reservedIds }));
+        const replacementPreview: RefinementPreview = {
+          ...computed,
+          ...(computed.resultArtifact ? { noteChanges: replacementIntentNoteChanges(baseArtifact, computed.resultArtifact) } : {})
+        };
+        activatePreview(replacementPreview);
         return agentResult(true, 'Replacement preview ready. Apply it only if the current artifact should be replaced.');
       } catch (error) {
         return agentResult(false, `Replacement invalid: ${error instanceof Error ? error.message : 'unknown patch error'}`);
@@ -1451,9 +1504,7 @@ export default function App() {
     } catch (error) {
       return agentResult(false, `Patch invalid: ${error instanceof Error ? error.message : 'unknown patch error'}`);
     }
-    setCompareMode(false);
-    setCompareSide('current');
-    setPreview(nextPreview);
+    activatePreview(nextPreview);
     return agentResult(true, nextPreview.patch.ops.length === 0 ? 'Preview ready with no safe changes.' : 'Preview ready. Apply it only if the interpretation is correct.');
   }
 
@@ -1510,27 +1561,48 @@ export default function App() {
     };
   }
 
+  function activatePreview(nextPreview: RefinementPreview, sourceNoteIds: string[] = []): void {
+    setCompareMode(false);
+    setCompareSide('current');
+    setPreview(nextPreview);
+    markIntentNotesPreviewReady(sourceNoteIds);
+    nextPreview.coordinationDigest = coordinationDigest(artifactRef.current);
+    if (sourceNoteIds.length > 0) {
+      nextPreview.sourceNoteSnapshots = sourceNoteIds.flatMap((id) => {
+        const note = artifactRef.current.intentNotes?.find((entry) => entry.id === id);
+        return note ? [{ id, body: note.body, targetIds: [...note.targetIds], status: note.status }] : [];
+      });
+    }
+  }
+
   function stagePatch(patch: ScenePatch, explanation: LofiHostPatchExplanation = {}): LofiHostResult {
     if (!patch || !Array.isArray(patch.ops)) return agentResult(false, 'A staged patch must include an ops array.');
-    let stagedResultArtifact: Artifact;
-    try {
-      stagedResultArtifact = applyPatchWithResult(artifactRef.current, patch).artifact;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'unknown patch error';
-      if (message.startsWith('stale patch:')) {
-        return agentResult(false, `Patch is stale: baseRev ${patch.baseRev}, scene rev ${artifactRef.current.rev}. Read the current scene again.`);
-      }
-      return agentResult(false, `Patch invalid: ${message}`);
+    const baseArtifact = artifactRef.current;
+    if (hasBlankSourceNoteReference(patch, explanation)) {
+      return agentResult(false, 'Patch invalid: sourceNoteId must be a nonempty string.');
     }
     const stagedPatch = structuredClone(patch);
     const sourceNoteIds = collectSourceNoteIds(stagedPatch, explanation);
-    const noteGroups = buildIntentNoteGroups(artifactRef.current, stagedPatch, explanation, sourceNoteIds);
+    const provenanceError = validateActiveSourceNotes(baseArtifact, sourceNoteIds);
+    if (provenanceError) return agentResult(false, `Patch invalid: ${provenanceError}`);
+    let stagedResultArtifact: Artifact;
+    try {
+      stagedResultArtifact = applyPatchWithResult(baseArtifact, patch, { allowNoteProvenanceEffect: sourceNoteIds.length > 0 }).artifact;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'unknown patch error';
+      if (message.startsWith('stale patch:')) {
+        return agentResult(false, `Patch is stale: baseRev ${patch.baseRev}, scene rev ${baseArtifact.rev}. Read the current scene again.`);
+      }
+      return agentResult(false, `Patch invalid: ${message}`);
+    }
+    const noteGroups = buildIntentNoteGroups(baseArtifact, stagedPatch, explanation, sourceNoteIds);
+    const replacement = stagedPatch.ops.some((op) => op.op === 'replaceArtifact');
     const nextPreview: RefinementPreview = {
-      id: `host-preview-${artifactRef.current.rev}`,
-      baseRev: artifactRef.current.rev,
-      recognizedInput: explanation.recognizedInput ?? [`${artifactRef.current.nodes.length} nodes`, `${artifactRef.current.edges.length} edges`],
+      id: `host-preview-${baseArtifact.rev}`,
+      baseRev: baseArtifact.rev,
+      recognizedInput: explanation.recognizedInput ?? [`${baseArtifact.nodes.length} nodes`, `${baseArtifact.edges.length} edges`],
       inferredActions: explanation.inferredActions ?? ['apply the staged scene patch'],
-      affectedTargets: explanation.affectedTargets ?? patchTargets(stagedPatch, artifactRef.current),
+      affectedTargets: explanation.affectedTargets ?? patchTargets(stagedPatch, baseArtifact),
       uncertainty: explanation.uncertainty ?? [],
       changeList: explanation.changeList ?? [],
       patch: stagedPatch,
@@ -1538,31 +1610,31 @@ export default function App() {
       confidence: explanation.confidence ?? 0.8,
       note: explanation.note,
       ...(sourceNoteIds.length > 0 ? { sourceNoteIds } : {}),
-      ...(noteGroups.length > 0 ? { noteGroups } : {})
+      ...(noteGroups.length > 0 ? { noteGroups } : {}),
+      ...(replacement ? { noteChanges: replacementIntentNoteChanges(baseArtifact, stagedResultArtifact) } : {})
     };
-    setCompareMode(false);
-    setCompareSide('current');
-    setPreview(nextPreview);
-    markIntentNotesPreviewReady(sourceNoteIds);
+    activatePreview(nextPreview, sourceNoteIds);
     return agentResult(true, 'Patch preview ready. Apply it only if the interpretation is correct.');
   }
 
   function applyActivePreview(): LofiHostResult {
     const currentPreview = previewRef.current;
     if (!currentPreview) return agentResult(false, 'No preview is active.');
-    if (currentPreview.patch.ops.length === 0) return agentResult(false, 'The active preview has no changes to apply.');
+    const sourceNoteIds = currentPreview.sourceNoteIds ?? [];
+    if (currentPreview.patch.ops.length === 0 && sourceNoteIds.length === 0) return agentResult(false, 'The active preview has no changes to apply.');
     const base = artifactRef.current;
     if (currentPreview.baseRev !== base.rev) {
       return agentResult(false, `Preview is stale: baseRev ${currentPreview.baseRev}, scene rev ${base.rev}. Request refinement again.`);
     }
+    const coordinationError = validatePreviewCoordination(currentPreview, base);
+    if (coordinationError) return agentResult(false, coordinationError);
     try {
-      const appliedPatch = applyPatchWithResult(base, currentPreview.patch);
+      const appliedPatch = applyPatchWithResult(base, currentPreview.patch, { allowNoteProvenanceEffect: sourceNoteIds.length > 0 });
       const refined = appliedPatch.artifact;
       let history = versionHistoryRef.current ?? createVersionHistory(base, 'checkpoint', 'Initial working artifact');
       history = checkpointWorkingCopy(history, base).history;
       if (appliedPatch.visualChanged) refined.rev = nextRevisionNumber(history, base.rev);
       const versionId = `v${history.nextVersion}`;
-      const sourceNoteIds = currentPreview.sourceNoteIds ?? [];
       resolveIntentNotesApplied(refined, sourceNoteIds, {
         rev: refined.rev,
         versionId,
@@ -1671,7 +1743,7 @@ export default function App() {
       return agentResult(false, `Implementation handoff is blocked by unresolved intent notes: ${blockingWorkingNotes.map((note) => note.id).join(', ')}`);
     }
     const approved = history.approvedVersionId ? getVersion(history, history.approvedVersionId) : null;
-    if (approved && !scenesEquivalent(approved.artifact, artifactRef.current)) {
+    if (approved && !artifactContentEquivalent(approved.artifact, artifactRef.current)) {
       return agentResult(false, `Working copy has unapproved changes. Approve the current version again or restore ${approved.id} before implementation handoff.`);
     }
     try {
@@ -1700,7 +1772,7 @@ export default function App() {
     const history = versionHistoryRef.current;
     const activeIndex = history ? versionIndex(history) : -1;
     const approved = history?.approvedVersionId ? getVersion(history, history.approvedVersionId) : null;
-    const workingCopyMatchesApproved = Boolean(approved && scenesEquivalent(approved.artifact, currentArtifact));
+    const workingCopyMatchesApproved = Boolean(approved && artifactContentEquivalent(approved.artifact, currentArtifact));
     return {
       format: 'lofi-host-summary/v1',
       artifact: {
@@ -1737,7 +1809,8 @@ export default function App() {
         uncertainty: previewRef.current.uncertainty,
         changeList: previewRef.current.changeList,
         confidence: previewRef.current.confidence,
-        patchOps: previewRef.current.patch.ops.length
+        patchOps: previewRef.current.patch.ops.length,
+        stale: Boolean(validatePreviewCoordination(previewRef.current, currentArtifact))
       } : null,
       compare: { mode: compareModeRef.current, side: compareSideRef.current },
       viewport: currentViewportState(),
@@ -1860,8 +1933,8 @@ export default function App() {
   const hasPreviousVersion = activeVersionIndex > 0;
   const hasNextVersion = activeVersionIndex >= 0 && activeVersionIndex < versionCount - 1;
   const approvedVersion = versionHistory?.approvedVersionId ? getVersion(versionHistory, versionHistory.approvedVersionId) : undefined;
-  const workingCopyApproved = Boolean(approvedVersion && scenesEquivalent(approvedVersion.artifact, artifact));
-  const workingCopyDirty = Boolean(activeVersion && !scenesEquivalent(activeVersion.artifact, artifact));
+  const workingCopyApproved = Boolean(approvedVersion && artifactContentEquivalent(approvedVersion.artifact, artifact));
+  const workingCopyDirty = Boolean(activeVersion && !artifactContentEquivalent(activeVersion.artifact, artifact));
   const showVersionControls = Boolean(versionHistory && versionCount > 0);
   const showFirstVersionApproval = Boolean(!versionHistory && hasContent);
   const comparingPrevious = compareMode && compareSide === 'previous';
@@ -1883,6 +1956,8 @@ export default function App() {
     }
   }, [preview, replacementOp]);
   const replacementPreview = Boolean(replacementOp);
+  const previewStaleMessage = preview ? validatePreviewCoordination(preview, artifact) : null;
+  const previewCanApply = Boolean(preview && !previewStaleMessage && (preview.patch.ops.length > 0 || (preview.sourceNoteIds?.length ?? 0) > 0));
   const intentPins = compareMode ? [] : (artifact.intentNotes ?? []).flatMap((note, index) => {
     if (note.status === 'dismissed') return [];
     const placement = intentNoteWorldPoint(artifact, note);
@@ -2109,6 +2184,12 @@ export default function App() {
               <button type="button" aria-label="Send intent note batch" onClick={sendOpenIntentNotes}>Send batch</button>
             ) : null}
             {pendingIntentNoteCount > 0 ? <span className="intent-batch-state">waiting for preview</span> : null}
+            {pendingIntentNoteCount > 0 ? (
+              <>
+                <button type="button" aria-label="Reopen pending intent notes" onClick={reopenPendingIntentNotes}>Reopen</button>
+                <button type="button" aria-label="Dismiss pending intent notes" onClick={dismissPendingIntentNotes}>Dismiss</button>
+              </>
+            ) : null}
             {intentHostPrompt ? (
               <>
                 <button type="button" aria-label="Copy intent note host prompt" onClick={copyIntentHostPrompt}>Copy prompt</button>
@@ -2315,8 +2396,24 @@ export default function App() {
               <h3>Uncertainty</h3>
               {preview.uncertainty.length ? <ul>{preview.uncertainty.map((item) => <li key={item}>{item}</li>)}</ul> : <p>None</p>}
             </section>
+            {replacementPreview && preview.noteChanges ? (
+              <section data-replacement-note-changes="true">
+                <h3>Intent note changes</h3>
+                {preview.noteChanges.added.length + preview.noteChanges.removed.length + preview.noteChanges.changed.length === 0 ? (
+                  <p>No intent note changes.</p>
+                ) : (
+                  <>
+                    <p>Added: {formatNoteChangeIds(preview.noteChanges.added)} · Removed: {formatNoteChangeIds(preview.noteChanges.removed)} · Changed: {formatNoteChangeIds(preview.noteChanges.changed)}</p>
+                    {preview.noteChanges.unresolvedRemoved.length > 0 ? (
+                      <p><strong>Unresolved notes cleared:</strong> {preview.noteChanges.unresolvedRemoved.join(', ')}</p>
+                    ) : null}
+                  </>
+                )}
+              </section>
+            ) : null}
+            {previewStaleMessage ? <p role="alert" data-preview-stale="true">{previewStaleMessage}</p> : null}
             <div className="preview-actions">
-              <button type="button" disabled={preview.patch.ops.length === 0} onClick={applyActivePreview}>Apply preview</button>
+              <button type="button" disabled={!previewCanApply} onClick={applyActivePreview}>Apply preview</button>
               <button type="button" onClick={cancelActivePreview}>Cancel preview</button>
             </div>
           </aside>
@@ -2334,6 +2431,95 @@ function unresolvedInstructionNotes(artifact: Artifact): IntentNote[] {
     || note.status === 'preview-ready'
     || note.status === 'stale'
   ));
+}
+
+function artifactContentEquivalent(a: Artifact, b: Artifact): boolean {
+  return scenesEquivalent(a, b) && coordinationStateEquivalent(a, b);
+}
+
+function isRecoverableIntentNote(note: IntentNote): boolean {
+  return note.status === 'queued' || note.status === 'interpreting' || note.status === 'preview-ready' || note.status === 'stale';
+}
+
+function recoverableIntentNotes(artifact: Artifact): IntentNote[] {
+  return (artifact.intentNotes ?? []).filter(isRecoverableIntentNote);
+}
+
+function isBlankString(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() === '';
+}
+
+function hasBlankSourceNoteReference(patch: ScenePatch, explanation: LofiHostPatchExplanation): boolean {
+  if (patch.ops.some((op) => isBlankString(op.sourceNoteId))) return true;
+  if (isBlankString(explanation.sourceNoteId)) return true;
+  if ((explanation.sourceNoteIds ?? []).some(isBlankString)) return true;
+  if ((explanation.noteIds ?? []).some(isBlankString)) return true;
+  return explanationNoteEntries(explanation).some((entry) => (
+    isBlankString(entry.noteId) || isBlankString(entry.sourceNoteId) || isBlankString(entry.id)
+  ));
+}
+
+function validateActiveSourceNotes(artifact: Artifact, sourceNoteIds: string[]): string | null {
+  for (const id of sourceNoteIds) {
+    const note = artifact.intentNotes?.find((entry) => entry.id === id);
+    if (!note) return `unknown intent note provenance ${id}`;
+    if (note.status === 'applied' || note.status === 'dismissed' || note.resolution) return `intent note ${id} is already resolved`;
+  }
+  return null;
+}
+
+function validatePreviewCoordination(preview: RefinementPreview, artifact: Artifact): string | null {
+  const recoveryAdvice = 'Cancel and stage the patch again; the preview was not applied.';
+  for (const snapshot of preview.sourceNoteSnapshots ?? []) {
+    const note = artifact.intentNotes?.find((entry) => entry.id === snapshot.id);
+    if (!note) return `Preview is stale: intent note ${snapshot.id} was deleted after staging. ${recoveryAdvice}`;
+    if (note.status === 'applied' || note.status === 'dismissed' || note.resolution) {
+      return `Preview is stale: intent note ${snapshot.id} was resolved or dismissed after staging. ${recoveryAdvice}`;
+    }
+    if (note.body !== snapshot.body || JSON.stringify(note.targetIds) !== JSON.stringify(snapshot.targetIds)) {
+      return `Preview is stale: intent note ${snapshot.id} changed after staging. ${recoveryAdvice}`;
+    }
+  }
+  if (preview.coordinationDigest && preview.coordinationDigest !== coordinationDigest(artifact)) {
+    return `Preview is stale because intent notes changed after staging. ${recoveryAdvice}`;
+  }
+  return null;
+}
+
+function replacementIntentNoteChanges(before: Artifact, after: Artifact): ReplacementNoteChanges {
+  const beforeNotes = new Map((before.intentNotes ?? []).map((note) => [note.id, note]));
+  const afterNotes = new Map((after.intentNotes ?? []).map((note) => [note.id, note]));
+  const added = [...afterNotes.keys()].filter((id) => !beforeNotes.has(id)).sort();
+  const removed = [...beforeNotes.keys()].filter((id) => !afterNotes.has(id)).sort();
+  const changed = [...beforeNotes.keys()].filter((id) => {
+    const afterNote = afterNotes.get(id);
+    return Boolean(afterNote && intentNoteComparisonKey(beforeNotes.get(id)!) !== intentNoteComparisonKey(afterNote));
+  }).sort();
+  const unresolvedRemoved = removed.filter((id) => {
+    const status = beforeNotes.get(id)?.status;
+    return status === 'open' || status === 'queued' || status === 'interpreting' || status === 'preview-ready' || status === 'stale';
+  });
+  return { added, removed, changed, unresolvedRemoved };
+}
+
+function intentNoteComparisonKey(note: IntentNote): string {
+  return JSON.stringify({
+    body: note.body,
+    targetIds: [...note.targetIds],
+    createdRev: note.createdRev,
+    status: note.status,
+    anchor: note.anchor ? { x: note.anchor.x, y: note.anchor.y } : undefined,
+    resolution: note.resolution ? {
+      rev: note.resolution.rev,
+      versionId: note.resolution.versionId,
+      summary: note.resolution.summary,
+      confidence: note.resolution.confidence
+    } : undefined
+  });
+}
+
+function formatNoteChangeIds(ids: string[]): string {
+  return ids.length > 0 ? ids.join(', ') : 'none';
 }
 
 function collectSourceNoteIds(patch: ScenePatch, explanation: LofiHostPatchExplanation): string[] {
@@ -2613,5 +2799,8 @@ function preserveIdCounters(snapshot: Artifact, current: Artifact, minimumRev = 
   restored.rev = Math.max(current.rev + 1, minimumRev);
   restored.metadata.nextNode = Math.max(Number(restored.metadata.nextNode ?? 1), Number(current.metadata.nextNode ?? 1));
   restored.metadata.nextEdge = Math.max(Number(restored.metadata.nextEdge ?? 1), Number(current.metadata.nextEdge ?? 1));
+  if (restored.metadata.nextNote !== undefined || current.metadata.nextNote !== undefined) {
+    restored.metadata.nextNote = Math.max(Number(restored.metadata.nextNote ?? 1), Number(current.metadata.nextNote ?? 1));
+  }
   return restored;
 }

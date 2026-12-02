@@ -5,7 +5,7 @@ import { coordinationStateEquivalent, scenesEquivalent } from './versions';
 import { distanceToBounds } from './geometry';
 import { hydrateCompactArtifact, type CompactArtifact } from './serialization';
 import { isScreenNode } from './types';
-import type { Artifact, Point, SceneEdge, SceneNode } from './types';
+import type { Artifact, IntentNote, Point, SceneEdge, SceneNode } from './types';
 
 interface PatchOpProvenance {
   sourceNoteId?: string;
@@ -35,6 +35,20 @@ export interface IntentNotePreviewGroup {
   rationale?: string;
 }
 
+export interface IntentNoteProvenanceSnapshot {
+  id: string;
+  body: string;
+  targetIds: string[];
+  status: IntentNote['status'];
+}
+
+export interface ReplacementNoteChanges {
+  added: string[];
+  removed: string[];
+  changed: string[];
+  unresolvedRemoved: string[];
+}
+
 export interface RefinementPreview {
   id: string;
   baseRev: number;
@@ -47,7 +61,10 @@ export interface RefinementPreview {
   confidence: number;
   note?: string;
   sourceNoteIds?: string[];
+  sourceNoteSnapshots?: IntentNoteProvenanceSnapshot[];
+  coordinationDigest?: string;
   noteGroups?: IntentNotePreviewGroup[];
+  noteChanges?: ReplacementNoteChanges;
   resultArtifact?: Artifact;
 }
 
@@ -570,9 +587,28 @@ function hydrateValidatedReplacementArtifact(input: unknown): Artifact {
   return replacement;
 }
 
-export function applyPatchWithResult(artifact: Artifact, patch: ScenePatch): PatchApplicationResult {
+function validatePatchNoteProvenance(artifact: Artifact, patch: ScenePatch): boolean {
+  let hasProvenance = false;
+  for (const op of patch.ops) {
+    if (!op.sourceNoteId) continue;
+    hasProvenance = true;
+    const note = artifact.intentNotes?.find((entry) => entry.id === op.sourceNoteId);
+    if (!note) throw new Error(`patch sourceNoteId ${op.sourceNoteId} does not match an existing intent note`);
+    if (note.status === 'applied' || note.status === 'dismissed' || note.resolution) {
+      throw new Error(`patch sourceNoteId ${op.sourceNoteId} is already resolved`);
+    }
+  }
+  return hasProvenance;
+}
+
+export function applyPatchWithResult(
+  artifact: Artifact,
+  patch: ScenePatch,
+  options: { allowNoteProvenanceEffect?: boolean } = {}
+): PatchApplicationResult {
   validatePatchShape(patch);
   if (patch.baseRev !== artifact.rev) throw new Error(`stale patch: baseRev ${patch.baseRev}, scene rev ${artifact.rev}`);
+  const provenanceCoordinationEffect = validatePatchNoteProvenance(artifact, patch) || options.allowNoteProvenanceEffect === true;
   const next = cloneArtifact(artifact);
   for (const op of patch.ops) {
     if (op.op === 'move') {
@@ -679,7 +715,7 @@ export function applyPatchWithResult(artifact: Artifact, patch: ScenePatch): Pat
   const synced = syncScreenParents(next);
   const visualChanged = !scenesEquivalent(artifact, synced);
   const coordinationChanged = !coordinationStateEquivalent(artifact, synced);
-  if (patch.ops.length > 0 && !visualChanged && !coordinationChanged) throw new Error('patch has no effect');
+  if (patch.ops.length > 0 && !visualChanged && !coordinationChanged && !provenanceCoordinationEffect) throw new Error('patch has no effect');
   synced.rev = visualChanged ? artifact.rev + 1 : artifact.rev;
   return { artifact: synced, visualChanged, coordinationChanged };
 }

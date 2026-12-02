@@ -154,6 +154,13 @@ export function coordinationStateEquivalent(a: Artifact, b: Artifact): boolean {
   return intentNotesEquivalent(a, b) && effectiveNextNote(a) === effectiveNextNote(b);
 }
 
+export function coordinationDigest(artifact: Artifact): string {
+  return JSON.stringify({
+    notes: canonicalIntentNotes(artifact),
+    nextNote: effectiveNextNote(artifact)
+  });
+}
+
 function canonicalIntentNotes(artifact: Artifact): Array<Record<string, unknown>> {
   return [...(artifact.intentNotes ?? [])]
     .sort((a, b) => a.id.localeCompare(b.id))

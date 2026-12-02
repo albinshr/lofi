@@ -146,6 +146,25 @@ describe('deterministic mock agent', () => {
     expect(cleared.artifact.metadata.nextNote).toBe(2);
   });
 
+  it('allows an otherwise no-visual-change replacement with active note provenance', () => {
+    const artifact = createArtifact('design', 'Provenance-only resolution', false);
+    artifact.rev = 5;
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
+    artifact.intentNotes = [makeIntentNote('c1', 'looks correct now', 5, { targetIds: ['n1'], status: 'queued' })];
+    artifact.metadata.nextNote = 2;
+
+    const identicalReplacement = structuredClone(artifact);
+    const result = applyPatchWithResult(artifact, {
+      baseRev: artifact.rev,
+      ops: [{ op: 'replaceArtifact', artifact: identicalReplacement, sourceNoteId: 'c1' }]
+    });
+
+    expect(result.visualChanged).toBe(false);
+    expect(result.coordinationChanged).toBe(false);
+    expect(result.artifact.rev).toBe(5);
+    expect(result.artifact.intentNotes![0].status).toBe('queued');
+  });
+
   it('increments visual rev once for mixed visual and note replacement', () => {
     const artifact = createArtifact('design', 'Mixed replacement', false);
     artifact.rev = 3;
@@ -179,6 +198,17 @@ describe('deterministic mock agent', () => {
       baseRev: artifact.rev,
       ops: [{ op: 'replaceArtifact', artifact: malformedProvenance, sourceNoteId: '  ' }]
     })).toThrow(/sourceNoteId/);
+
+    expect(() => applyPatch(artifact, {
+      baseRev: artifact.rev,
+      ops: [{ op: 'replaceArtifact', artifact: malformedProvenance, sourceNoteId: 'missing-note' }]
+    })).toThrow(/does not match an existing intent note/);
+
+    artifact.intentNotes = [makeIntentNote('c1', 'already done', 0, { targetIds: ['n1'], status: 'applied' })];
+    expect(() => applyPatch(artifact, {
+      baseRev: artifact.rev,
+      ops: [{ op: 'replaceArtifact', artifact: malformedProvenance, sourceNoteId: 'c1' }]
+    })).toThrow(/already resolved/);
   });
 
   it('rejects malformed incremental patch numbers and object schemas without mutating the base artifact', () => {
