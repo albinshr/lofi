@@ -1,10 +1,12 @@
 # Wireframe
 
+[![CI](https://github.com/albinshr/wireframe/actions/workflows/ci.yml/badge.svg)](https://github.com/albinshr/wireframe/actions/workflows/ci.yml)
+
 Wireframe is a semantic sketchpad for software and AI system design inside agentic development tools. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and implementation ideas, then send structured artifacts to coding agents.
 
 ## Core ideas
 
-- Draw rough shapes; the system snaps one stroke into at most one clean primitive.
+- Draw rough shapes; the system snaps each stroke into one clean primitive or recognized low-fidelity control.
 - Correct recognition without redrawing: select a sketched object to change box, ellipse, image, or annotation intent and edit its label or role.
 - Use mobile, tablet, desktop, or open design-canvas templates.
 - Start from a written prompt, website URL, or reference image; imports become editable semantic wireframes, not screenshots.
@@ -61,7 +63,7 @@ Reference sketches live in [`references/`](references/).
 First browser MVP implemented with Vite, React, and TypeScript.
 
 ```bash
-npm install
+npm ci
 npm run dev
 npm test
 npm run test:browser
@@ -86,11 +88,11 @@ Quickstart:
 5. Ask the agent to move backward or forward through versions, compare versions, or revert. The canvas renders the selected review state while the conversation stays in the host agent.
 6. Ask the agent to approve the final wireframe. `implementationHandoff()` then returns a no-reprompt implementation brief with the approved scene embedded as token-efficient `.wf` text.
 
-If the board already has content, `generate(prompt)` does not overwrite it. It stages a replacement preview first; applying that preview is the only action that changes the working copy. Earlier content remains available in immutable versions.
+If the board already has content, `generate(prompt)` does not overwrite it. It stages a replacement preview first. The preview shows incoming geometry as a dotted gray ghost at its exact world-space position and scale; applying that preview is the only action that changes the working copy. Earlier content remains available in immutable versions.
 
 A compact AI R&D feedback-loop example lives at [`examples/ai-rd-feedback-loop.json`](examples/ai-rd-feedback-loop.json), with the line-oriented interchange version at [`examples/ai-rd-feedback-loop.wf`](examples/ai-rd-feedback-loop.wf). The `.wf` format is specified in [Token-efficient architecture](design/token-efficiency.md#wf-line-format). A focused website-import fixture lives at [`examples/customer-service.html`](examples/customer-service.html), with its browser regression in [`tests/browser/website-import.js`](tests/browser/website-import.js).
 
-On the board, press **V** for the pointer (Select), **D** to draw, **E** to erase, and **T** for text. Press **A** to toggle automatic shape snapping without switching tools. Press **Enter** to apply an active preview. Copy, cut, and paste selected objects with **Cmd/Ctrl+C**, **Cmd/Ctrl+X**, and **Cmd/Ctrl+V**. Export the scene as an editable `.wf` file with **Cmd/Ctrl+S**, or drag a `.wf` file onto the canvas to import it. Use **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
+On the board, press **V** for the pointer (Select), **D** for Shape, **A** for Arrow, **E** to erase, and **T** for text. Press **S** to toggle automatic shape snapping without switching tools. Press **Enter** to apply an active preview. Copy, cut, and paste selected objects with **Cmd/Ctrl+C**, **Cmd/Ctrl+X**, and **Cmd/Ctrl+V**. Export the scene as an editable `.wf` file with **Cmd/Ctrl+S**, or drag a `.wf` file onto the canvas to import it. Use **Cmd/Ctrl+=**, **Cmd/Ctrl+-**, and **Cmd/Ctrl+0** to navigate the board. These shortcuts do not run while editing text. Erase removes drawn objects and edges, not screen frames; use a frame's small **×** control to remove the frame and its contents.
 
 
 ## Open in your IDE
@@ -110,6 +112,8 @@ Install once with your IDE's CLI, for example:
 
 Then reload the window once (**Developer: Reload Window**) and run **Wireframe: Open Canvas** from the command palette. The panel keeps its state while hidden, and scenes persist in the panel's local storage. Re-run `npm run extension` and reinstall to pick up canvas changes.
 
+Tagged releases attach the portable `wireframe.html`, the packaged `wireframe-canvas.vsix`, and SHA-256 checksums.
+
 ## Host agent bridge
 
 Wireframe does not embed its own agent conversation. The host agent owns prompts and feedback; the canvas owns drawing, preview, and confirmation. When the host can evaluate JavaScript in the browser surface, it uses `window.wireframeHost`:
@@ -117,9 +121,9 @@ Wireframe does not embed its own agent conversation. The host agent owns prompts
 ```js
 const host = window.wireframeHost;
 host.summary();                    // compact artifact, preview, version, and viewport state
+host.viewport();                   // camera plus visible world-space rectangle
 host.scene();                      // compact full scene; valid replaceArtifact input
 host.sceneWf();                    // token-efficient .wf text for direct whole-scene editing
-host.viewport();                   // camera plus visible world-space rectangle
 host.packet('interpret', 'viewport'); // visible work area only; offscreen counts stay as counts
 host.packet('interpret', 'summary');  // orientation detail scoped to the visible area
 await host.generate('customer service dashboard');
@@ -169,3 +173,11 @@ Then open `http://127.0.0.1:4173/wireframe.html` in the IDE Browser/Preview surf
 
 
 The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, AI R&D generation, immutable versions, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile, tablet, and desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.
+
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Security reports follow [SECURITY.md](SECURITY.md) and must not become public issues. Participation is covered by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## License
+
+Wireframe is released under the MIT License. See [LICENSE](LICENSE).

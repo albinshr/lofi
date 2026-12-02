@@ -32,7 +32,7 @@ Design documentation is split by work area so agents can read only the context t
 
 ## Cross-cutting rules
 
-- One stroke produces at most one primitive in the MVP.
+- One stroke produces at most one primary object; only the documented deterministic control compositions may consume or merge simple marks.
 - The rendered artifact uses web-standard HTML/CSS/SVG, never raster canvas or WebGL as source of truth.
 - The scene graph is semantic and agent-readable.
 - Agent sync uses compact projections and revision diffs instead of repeated full-state payloads.

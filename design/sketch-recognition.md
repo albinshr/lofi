@@ -10,15 +10,17 @@ Sketch tools, local shape recognition, confidence behavior, endpoint snapping, a
 
 ### Tools
 
-Only three drawing tools are visible:
+Only five drawing tools are visible:
 
 | Tool | Shortcut | Purpose |
 |---|---|---|
-| Select | `V` | Select, move, resize, edit |
-| Draw | `D` | Draw boxes, circles, lines, arrows, containers |
+| Select | `V` | Select, move, resize, edit, toggle controls |
+| Shape | `D` | Draw boxes, circles, lines, controls, containers, and copy marks |
+| Arrow | `A` | Drag straight directional connectors |
 | Erase | `E` | Remove objects by clicking or dragging over them |
+| Text | `T` | Create or edit explicit text |
 
-There are no rectangle, ellipse, line, arrow, database, or flowchart tools. Those are outputs inferred from sketch input, position, labels, and context.
+There are no rectangle, ellipse, line, database, or flowchart tools. Those are outputs inferred from sketch input, position, labels, and context. Arrow is the one explicit connector tool because direction and endpoint attachment are the user's intent, not a shape-family guess.
 
 ### Sketch recognition
 
@@ -26,13 +28,28 @@ When the user releases a sketch stroke, classify it into the closest primitive:
 
 | Sketched input | Snapped output |
 |---|---|
-| Rough closed four-sided shape | Box/container |
-| Rough square | Square |
-| Rough circle or oval | Circle/ellipse |
-| Closed shape with diagonals | Image placeholder |
-| Straight open stroke | Line; arrow when it connects separate flow targets |
+| Large mobile-, tablet-, or desktop-ratio rectangle | Screen frame group |
+| Rough closed four-sided shape | Rectangle/container |
+| Rough square at least `28px` | Square |
+| Rough circle or oval at least `28px` | Circle/ellipse |
+| Straight open stroke | Horizontal or vertical line; arrow when it connects separate flow targets |
 | Straight stroke with a head or barb drawn in one stroke | Arrow edge |
+| Closed shape with diagonals | Image placeholder |
+| Smooth horizontal wave or stacked copy lines | Placeholder text block |
+| Wide short rectangle, at least `2.5:1` | Button or text input by size threshold |
+| Small square below `28px` | Checkbox |
+| Small circle below `28px` | Radio button |
+| Three short aligned horizontal lines | Menu icon |
 | Unclassifiable or ambiguous stroke | Path/annotation |
+
+Composite control recognition is intentionally narrow:
+
+- An X drawn inside an existing plain rectangle converts that rectangle into an image placeholder.
+- A small downward caret inside the right side of an input-like rectangle converts it into a dropdown.
+- A small circle inside a pill-shaped outline converts the pill into a toggle; knob position chooses `off` or `on`.
+- Exactly three nearby, aligned, similar horizontal divider lines can merge into one menu icon.
+- A standalone caret, X, wave, or ambiguous mark remains ink unless its evidence matches one of those compositions.
+- Text labels are not OCRed. Use the Text tool for literal words; double-click button, input, and dropdown controls to edit their labels.
 
 Recognition should normalize a recognizable stroke to the closest supported primitive. The path/annotation fallback is not a competing shape candidate; it is used only when the stroke has no clear structural match or two shape interpretations are genuinely too close.
 
@@ -59,13 +76,12 @@ Initial prototype set:
 - Straight line.
 - Arrow-like line.
 
-One-shape-at-a-time rule:
+One-primary-object rule:
 
-- One completed stroke produces at most one recognized primitive.
-- The recognizer never merges multiple strokes into one shape in the MVP.
+- One completed stroke produces at most one recognized primary object.
 - The recognizer never splits one stroke into multiple objects.
-- A rectangle with separately drawn diagonal lines remains multiple objects during direct editing.
-- During refinement, the agent may infer that rectangle-plus-cross means an image placeholder, but only as a reviewable semantic change.
+- Composition is deterministic and control-specific rather than general multi-stroke shape merging: X-in-rectangle, caret-in-input, knob-in-pill, and three-line menu composition are the only supported cross-stroke cases.
+- Ambiguous composite marks remain independent ink instead of guessing a control.
 - Endpoint snapping still allows users to construct connected diagrams from multiple independent strokes.
 
 Implementation notes:

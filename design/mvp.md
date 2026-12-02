@@ -11,7 +11,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 ### Included
 
 - Mobile UI, tablet UI, desktop UI, and design canvas templates.
-- Select, Draw, Erase.
+- Select, Shape, Arrow, Erase, Text.
 - Local geometric shape recognition and snapping.
 - Connected arrows/edges.
 - Multi-screen user flows on the design canvas using fixed-size screen frames.
@@ -39,7 +39,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Infinite canvas is the default drawing surface; infinite-canvas-specific minimaps/navigators.
 - Multiple independent page documents or a page panel. Multi-screen flows use screen frames on one shared design canvas instead.
 - Manual shape tools for every primitive.
-- Multi-stroke composite shape recognition.
+- General multi-stroke composite shape recognition beyond the documented control compositions.
 - Rotation.
 - Layers panel.
 - Full style inspector.
@@ -58,8 +58,8 @@ The design is working when:
 1. A user can choose mobile, tablet, desktop, or design canvas and produce a recognizable artifact in under two minutes.
 2. Drawing a rough square-like stroke creates an exact square quantized to the standard `24px` size quantum, without choosing a rectangle tool.
 3. Drawing a rough circle-like stroke creates a clean ellipse or circle.
-4. Drawing a line with a head in the same stroke creates an arrow, and a straight connector between separate flow targets becomes directional.
-5. One completed stroke creates at most one primitive and never merges or splits strokes.
+4. Dragging with the Arrow tool creates a directional connector; drawing a line with a head in the same Shape stroke also creates an arrow, and a straight connector between separate flow targets becomes directional.
+5. One completed stroke creates at most one primary object and never splits strokes. Only deterministic control composition may consume a mark or merge exactly three aligned divider lines.
 6. Low-confidence or ambiguous strokes remain editable annotations instead of becoming wrong shapes.
 7. Arrows can connect objects and become first-class edges, including objects in different screen frames.
 8. A user can add, move, duplicate, and connect multiple mobile, tablet, or desktop screen frames in one flow.
@@ -82,3 +82,7 @@ The design is working when:
 25. The UI exposes no tool or panel that does not serve the draw-send-refine loop.
 26. A user can send a website URL to the host agent; the agent imports the page HTML and Wireframe shows an editable semantic wireframe with navigation, hero, inputs, actions, cards or sections, media placeholders, and footer content when present.
 27. A user can send a reference image; the host agent reconstructs it as a compact semantic scene and Wireframe imports editable nodes, labels, parent structure, z-order, noncolliding IDs, and edges without mutating existing content before preview confirmation.
+
+28. Shape recognition distinguishes screen frames, rectangles, squares, circles, lines, image placeholders, text blocks, buttons, text inputs, dropdowns, checkboxes, radio buttons, toggle switches, menu icons, and arrows using the documented size, aspect, and composition rules.
+29. Checkbox, radio, and toggle controls expose durable state, render checked/selected/on affordances, and change state when clicked with Select.
+30. Button, input, and dropdown labels can be edited by double-clicking; control state survives compact scene serialization and `.wf` export/import.

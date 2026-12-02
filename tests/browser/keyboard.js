@@ -41,20 +41,20 @@
   check(scene().rev === rev + 1, `undo: rev ${rev} → ${scene().rev}; expected ${rev + 1}`);
   await press('z', { ctrlKey: true, shiftKey: true });
   check(scene().rev === rev + 2, `redo: rev ${scene().rev}; expected ${rev + 2}`);
-  for (const [key, label] of [['v', 'Select'], ['d', 'Draw'], ['e', 'Erase'], ['t', 'Text']]) {
+  for (const [key, label] of [['v', 'Select'], ['d', 'Shape'], ['a', 'Arrow'], ['e', 'Erase'], ['t', 'Text']]) {
     await press(key);
     check(document.querySelector(`[aria-label="${label} (${key.toUpperCase()})"]`).ariaPressed === 'true', `${key} should select ${label}`);
   }
   const snap = document.querySelector('[aria-label="Toggle autosnap"]');
   const wasOn = snap.ariaPressed === 'true';
-  await press('a');
-  check(snap.ariaPressed === String(!wasOn), 'A should toggle autosnap');
+  await press('s');
+  check(snap.ariaPressed === String(!wasOn), 'S should toggle autosnap');
   check(localStorage.getItem('wireframe.autosnap') === (wasOn ? 'off' : 'on'), 'snap preference should persist');
-  await press('a', { repeat: true });
-  await press('a', { ctrlKey: true });
-  check(snap.ariaPressed === String(!wasOn), 'repeat and Ctrl+A must not toggle autosnap');
-  await press('a');
-  check(snap.ariaPressed === String(wasOn), 'second A should restore autosnap');
+  await press('s', { repeat: true });
+  await press('s', { ctrlKey: true });
+  check(snap.ariaPressed === String(!wasOn), 'repeat and Ctrl+S must not toggle autosnap');
+  await press('s');
+  check(snap.ariaPressed === String(wasOn), 'second S should restore autosnap');
   document.querySelector('[aria-label="Add mobile screen"]').click();
   await settle();
   const clipboardBase = scene();

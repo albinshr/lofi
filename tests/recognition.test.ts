@@ -56,6 +56,39 @@ function imagePlaceholderPoints(x: number, y: number, width: number, height: num
   return points;
 }
 
+function wavePoints(x: number, y: number, width: number, amplitude: number, cycles: number): Point[] {
+  return Array.from({ length: 65 }, (_, index) => {
+    const t = index / 64;
+    return {
+      x: x + width * t,
+      y: y + Math.sin(t * Math.PI * 2 * cycles) * amplitude
+    };
+  });
+}
+
+function stackedHorizontalPoints(x: number, y: number, width: number, gap: number, rows: number): Point[] {
+  const points: Point[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    const rowY = y + row * gap;
+    const leftToRight = row % 2 === 0;
+    const start = { x: leftToRight ? x : x + width, y: rowY };
+    const end = { x: leftToRight ? x + width : x, y: rowY };
+    points.push(...linePoints(start, end, 14).slice(points.length ? 1 : 0));
+    if (row < rows - 1) {
+      const nextX = leftToRight ? x + width : x;
+      points.push(...linePoints(end, { x: nextX, y: rowY + gap }, 5).slice(1));
+    }
+  }
+  return points;
+}
+
+function caretPoints(x: number, y: number, width: number, height: number): Point[] {
+  return [
+    ...linePoints({ x, y }, { x: x + width / 2, y: y + height }, 8),
+    ...linePoints({ x: x + width / 2, y: y + height }, { x: x + width, y }, 8).slice(1)
+  ];
+}
+
 describe('shape recognition fixtures', () => {
   it('recognizes a clear square-like stroke as one box', () => {
     const results = recognizeStroke(stroke(rectanglePoints(100, 100, 103, 97)));
@@ -206,6 +239,55 @@ describe('shape recognition fixtures', () => {
       [...linePoints({ x: 0, y: 0 }, { x: 100, y: 0 }, 10), { x: 85, y: -12 }]
     ];
     for (const input of inputs) expect(recognizeStroke(stroke(input)).length).toBeLessThanOrEqual(1);
+  });
+
+  it('marks square, rectangle, and circle results with user-facing components', () => {
+    expect(recognizeStroke(stroke(rectanglePoints(20, 20, 100, 96, 0)))[0]).toMatchObject({ component: 'square', primitive: 'box' });
+    expect(recognizeStroke(stroke(rectanglePoints(20, 20, 160, 88, 0)))[0]).toMatchObject({ component: 'rectangle', primitive: 'box' });
+    expect(recognizeStroke(stroke(circlePoints(120, 120, 44)))[0]).toMatchObject({ component: 'circle', primitive: 'ellipse' });
+  });
+
+  it('recognizes large viewport-ratio rectangles as screen frames', () => {
+    const [mobile] = recognizeStroke(stroke(rectanglePoints(40, 40, 390, 844, 0)));
+    expect(mobile).toMatchObject({ component: 'screen_frame', primitive: 'group', role: 'screen.mobile' });
+
+    const [tablet] = recognizeStroke(stroke(rectanglePoints(40, 40, 834, 1112, 0)));
+    expect(tablet).toMatchObject({ component: 'screen_frame', primitive: 'group', role: 'screen.tablet' });
+
+    const [desktop] = recognizeStroke(stroke(rectanglePoints(40, 40, 960, 620, 0)));
+    expect(desktop).toMatchObject({ component: 'screen_frame', primitive: 'group', role: 'screen.desktop' });
+  });
+
+  it('uses size and aspect thresholds for buttons, inputs, checkboxes, and radios', () => {
+    expect(recognizeStroke(stroke(rectanglePoints(20, 20, 128, 44, 0)))[0]).toMatchObject({ component: 'button', role: 'button' });
+    expect(recognizeStroke(stroke(rectanglePoints(20, 20, 240, 44, 0)))[0]).toMatchObject({ component: 'text_input', role: 'input' });
+    expect(recognizeStroke(stroke(rectanglePoints(20, 20, 22, 21, 0)))[0]).toMatchObject({ component: 'checkbox', role: 'checkbox', state: 'unchecked' });
+    expect(recognizeStroke(stroke(circlePoints(40, 40, 9)))[0]).toMatchObject({ component: 'radio_button', role: 'radio', state: 'unselected' });
+  });
+
+  it('snaps line endpoints to the dominant horizontal or vertical axis', () => {
+    const [horizontal] = recognizeStroke(stroke(linePoints({ x: 20, y: 30 }, { x: 180, y: 36 }, 24)));
+    expect(horizontal.from).toEqual({ x: 20, y: 30 });
+    expect(horizontal.to).toEqual({ x: 180, y: 30 });
+
+    const [vertical] = recognizeStroke(stroke(linePoints({ x: 40, y: 20 }, { x: 46, y: 180 }, 24)));
+    expect(vertical.to).toEqual({ x: 40, y: 180 });
+  });
+
+  it('recognizes a smooth horizontal copy wave as a text block', () => {
+    const [result] = recognizeStroke(stroke(wavePoints(40, 200, 180, 10, 2.5)));
+    expect(result).toMatchObject({ component: 'text_block', primitive: 'text', role: 'text.block' });
+  });
+
+  it('recognizes three short connected horizontal copy lines as a menu icon', () => {
+    const [result] = recognizeStroke(stroke(stackedHorizontalPoints(40, 100, 36, 10, 3)));
+    expect(result).toMatchObject({ component: 'menu_icon', primitive: 'box', role: 'menu' });
+  });
+
+  it('keeps a standalone caret as ink while exposing caret evidence for composition', () => {
+    const [result] = recognizeStroke(stroke(caretPoints(80, 100, 16, 10)));
+    expect(result.kind).toBe('path');
+    expect(result.features.caret).toBeGreaterThanOrEqual(0.55);
   });
 });
 

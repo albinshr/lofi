@@ -185,4 +185,25 @@ describe('SVG rendering contract', () => {
     expect(cx).toBeGreaterThan(96);
     expect(cx).toBeLessThan(96 + 390);
   });
+
+  it('renders low-fidelity UI control roles and state decorations', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('check', 'box', { x: 0, y: 0, width: 24, height: 24 }, { role: 'checkbox', state: 'checked' }),
+      makeNode('radio', 'ellipse', { x: 40, y: 0, width: 24, height: 24 }, { role: 'radio', state: 'selected' }),
+      makeNode('switch', 'box', { x: 80, y: 0, width: 56, height: 28 }, { role: 'toggle', state: 'on' }),
+      makeNode('menu', 'box', { x: 150, y: 0, width: 36, height: 28 }, { role: 'menu' }),
+      makeNode('drop', 'box', { x: 200, y: 0, width: 180, height: 44 }, { role: 'dropdown', label: 'Choose' }),
+      makeNode('copy', 'text', { x: 0, y: 60, width: 180, height: 52 }, { role: 'text.block' })
+    ];
+    const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} />);
+
+    expect(markup).toContain('data-control="checkbox-check"');
+    expect(markup).toContain('data-control="radio-dot"');
+    expect(markup).toContain('data-control="toggle"');
+    expect(markup).toContain('data-control="menu"');
+    expect(markup).toContain('data-control="dropdown-caret"');
+    expect(markup).toContain('data-text-block="true"');
+    expect(markup).toContain('data-state="checked"');
+  });
 });

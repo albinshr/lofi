@@ -43,7 +43,7 @@
   const first = scene().nodes.find(node => node.id === firstId);
   const second = scene().nodes.find(node => node.id === secondId);
 
-  document.querySelector('[aria-label="Draw (D)"]').click();
+  document.querySelector('[aria-label="Shape (D)"]').click();
   await settle();
   const startWorld = { x: first.bounds.x + first.bounds.width - 2, y: first.bounds.y + 260 };
   const endWorld = { x: second.bounds.x + 2, y: second.bounds.y + 260 };

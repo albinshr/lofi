@@ -34,10 +34,10 @@ user prompts agent with the wireframe skill
 
 ## Non-negotiables
 
-1. **Minimal tools.** Do not expose one tool per shape or diagram type.
+1. **Minimal tools.** Shape and Arrow cover drawing; do not expose one tool per shape or diagram type.
 2. **Minimal styling.** Black, white, gray, and one functional accent color.
 3. **Sketch-first input.** The user draws approximately; the system normalizes geometry.
-4. **One shape at a time.** One stroke produces at most one primitive; recognition never merges or splits strokes in the MVP.
+4. **One primary object per stroke.** A stroke creates at most one primary object. Narrow deterministic composition is allowed for wireframe controls: an X inside a rectangle, a caret inside an input, a knob inside a pill, and exactly three aligned divider lines forming a menu icon.
 5. **Software and AI-system scope.** UI wireframes, AI R&D system diagrams, architecture, flows, notes, and design docs share one model.
 6. **Semantics first.** Every object has structure an agent can inspect without image recognition.
 7. **Agent handoff is core.** The user can always send the current drawing to an agent.

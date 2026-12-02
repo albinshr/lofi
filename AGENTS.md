@@ -22,8 +22,8 @@ Start with the row matching the task. Do not read every design file by default.
 
 ## Non-negotiable implementation rules
 
-1. Keep tools minimal: Select, Draw, Erase.
-2. One completed stroke produces at most one primitive in the MVP.
+1. Keep tools minimal: Select, Shape, Arrow, Erase, Text.
+2. One completed stroke produces at most one primary object. Deterministic composition may consume a simple mark into an existing control or merge exactly three aligned divider lines into a menu icon.
 3. Recognition must be conservative. Ambiguous strokes remain annotations.
 4. Do not copy external recognizer implementations, gesture templates, visual designs, or interactions verbatim.
 5. The semantic scene graph is the source of truth.
@@ -33,7 +33,7 @@ Start with the row matching the task. Do not read every design file by default.
 9. Prefer direct MCP pull/push sync where the host supports it.
 10. Keep default artifacts grayscale with one functional accent.
 11. Preserve user labels, naming conventions, formatting conventions, and intent. Agent changes must be visible and reversible.
-12. Do not add command brushes or special intent tools. Use ordinary draw, selection, erase, and edge semantics.
+12. Do not add command brushes or special intent tools. Use ordinary shape drawing, arrows, selection, erase, and edge semantics.
 13. Agent mutations require preview before application: recognized input, inferred action, and affected targets.
 14. Do not embed agent conversation in Wireframe. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
 

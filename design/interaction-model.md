@@ -18,11 +18,11 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 
 ### Drawing
 
-- Drag with Draw to create a rough shape.
+- Drag with Shape to create a rough shape or control.
 - Release to snap it.
 - On trackpads, enable Click draw: click once to start, move without holding the button, then click again to finish. `Escape` cancels the active stroke.
 - Slow mouse/trackpad input receives light adaptive smoothing. Raw strokes remain local debugging data.
-- Draw a small head at the end of the same line stroke to make an arrow.
+- Use Arrow, or draw a small head at the end of the same line stroke with Shape, to make an arrow.
 - Draw a straight connector from one screen or independent object to another to make a directional flow arrow; connector dots preview the attachment points before release.
 - Connected endpoints keep normalized attachment anchors, so moving or resizing a shape preserves the chosen attachment position on its boundary.
 
@@ -93,9 +93,11 @@ Tool and autosnap buttons carry a tiny corner letter showing their key, so short
 | Action | Shortcut |
 |---|---|
 | Select | `V` |
-| Draw | `D` |
+| Shape | `D` |
+| Arrow | `A` |
 | Erase | `E` |
 | Text | `T` |
+| Toggle autosnap | `S` |
 | Apply active preview | `Enter` when not editing text |
 | Zoom in | `Cmd/Ctrl+=` |
 | Zoom out | `Cmd/Ctrl+-` |

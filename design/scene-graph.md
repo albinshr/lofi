@@ -81,6 +81,22 @@ Required node fields:
 - `status`: `draft`, `proposed`, or `refined`
 - `confidence`
 
+Recognized wireframe controls use ordinary primitives plus semantic roles rather than separate node types:
+
+| Control | Primitive | Role | Optional state |
+|---|---|---|---|
+| Screen frame | `group` | `screen.mobile`, `screen.tablet`, or `screen.desktop` | — |
+| Button | `box` | `button` | — |
+| Text input | `box` | `input` | — |
+| Dropdown | `box` | `dropdown` | — |
+| Checkbox | `box` | `checkbox` | `unchecked` or `checked` |
+| Radio button | `ellipse` | `radio` | `unselected` or `selected` |
+| Toggle switch | `box` | `toggle` | `off` or `on` |
+| Menu icon | `box` | `menu` | — |
+| Placeholder copy | `text` | `text.block` | — |
+
+`state` is optional and omitted for stateless objects. It is persisted in compact scene JSON and `.wf` files so control affordances survive sync and export.
+
 Primitive types:
 
 - `box`

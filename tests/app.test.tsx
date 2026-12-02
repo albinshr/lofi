@@ -15,7 +15,7 @@ describe('minimal app shell', () => {
     const markup = renderToStaticMarkup(<App />);
 
     expect(markup).toContain('aria-label="Select (V)"');
-    expect(markup).toContain('aria-label="Draw (D)"');
+    expect(markup).toContain('aria-label="Shape (D)"');
     expect(markup).toContain('aria-label="Erase (E)"');
     expect(markup).toContain('Toggle autosnap');
     expect(markup).toContain('Add mobile screen');
@@ -41,6 +41,7 @@ describe('minimal app shell', () => {
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">E<');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">T<');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">A<');
+    expect(markup).toContain('class="shortcut-badge" aria-hidden="true">S<');
     expect(markup).not.toContain('Zoom out');
     expect(markup).not.toContain('Zoom in');
     expect(markup).not.toContain('zoom-readout');

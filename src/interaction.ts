@@ -4,12 +4,13 @@ import { cloneArtifact } from './scene';
 import { containingScreenId, expandScreenSelection, isScreenNode, syncScreenParents } from './screens';
 import type { Artifact, Bounds, EdgeKind, Point, SceneNode } from './types';
 
-export type Tool = 'select' | 'draw' | 'erase' | 'text';
+export type Tool = 'select' | 'shape' | 'arrow' | 'erase' | 'text';
 export type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 export type EdgeEnd = 'from' | 'to';
 
 export type DragState =
   | { type: 'draw'; moved?: boolean }
+  | { type: 'arrow'; start: Point; moved: boolean }
   | { type: 'marquee'; start: Point }
   | { type: 'move'; start: Point; original: Artifact; id: string; moved: boolean }
   | { type: 'resize'; start: Point; original: Artifact; id: string; corner: ResizeCorner; moved: boolean }

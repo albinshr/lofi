@@ -30,6 +30,7 @@ interface SceneSvgProps {
   replacementArtifact?: Artifact | null;
   dimmed?: boolean;
   activeStroke?: Point[];
+  arrowDraft?: { from: Point; to: Point } | null;
   marquee?: Bounds | null;
   onBackgroundPointerDown?: (event: React.PointerEvent<SVGSVGElement>) => void;
   onNodePointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
@@ -49,6 +50,7 @@ export function SceneSvg({
   replacementArtifact = null,
   dimmed = false,
   activeStroke = [],
+  arrowDraft = null,
   marquee = null,
   onBackgroundPointerDown,
   onNodePointerDown,
@@ -132,6 +134,32 @@ export function SceneSvg({
           offsetX={offsetX}
           offsetY={offsetY}
         />
+        {arrowDraft ? (
+          <g data-arrow-draft="true" pointerEvents="none">
+            <path
+              d={roughLinePath(
+                { x: arrowDraft.from.x - offsetX, y: arrowDraft.from.y - offsetY },
+                { x: arrowDraft.to.x - offsetX, y: arrowDraft.to.y - offsetY },
+                'arrow-draft'
+              )}
+              fill="none"
+              stroke="var(--wf-color-ink)"
+              strokeWidth={2 / renderCamera.zoom}
+              strokeLinecap="round"
+            />
+            <path
+              d={roughArrowheadPath(
+                { x: arrowDraft.from.x - offsetX, y: arrowDraft.from.y - offsetY },
+                { x: arrowDraft.to.x - offsetX, y: arrowDraft.to.y - offsetY },
+                'arrow-draft-head'
+              )}
+              fill="none"
+              stroke="var(--wf-color-ink)"
+              strokeWidth={2 / renderCamera.zoom}
+              strokeLinecap="round"
+            />
+          </g>
+        ) : null}
         {marquee ? (
           <rect
             x={marquee.x - offsetX}
@@ -201,311 +229,6 @@ function passesLod(entry: SpatialEntry<RenderItem>, camera: CameraState, viewpor
   const hasVisibleFill = node.style.fill !== 'none' && node.style.fill !== 'transparent';
   const hasVisibleEdgeInsideViewport = node.style.strokeWidth > 0 && !spatialContainsBounds(inflateBounds(entry.bounds, -node.style.strokeWidth), viewportBounds);
   return hasVisibleFill || hasVisibleEdgeInsideViewport;
-}
-
-function GridBackground({ camera, viewport }: { camera: CameraState; viewport: ViewportSize }) {
-  const reactId = useId();
-  const gridId = `wf-grid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const spacing = adaptiveGridSpacing(camera.zoom);
-  const screenSpacing = spacing * camera.zoom;
-  const phaseX = gridPhase(camera.x, spacing, camera.zoom, viewport.width);
-  const phaseY = gridPhase(camera.y, spacing, camera.zoom, viewport.height);
-
-  return (
-    <>
-      <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="var(--wf-color-paper)" />
-      <defs>
-        <pattern
-          id={gridId}
-          width={screenSpacing}
-          height={screenSpacing}
-          patternUnits="userSpaceOnUse"
-          patternTransform={`translate(${phaseX} ${phaseY})`}
-        >
-          <path
-            d={`M 0 0 H ${screenSpacing} M 0 0 V ${screenSpacing}`}
-            fill="none"
-            stroke="var(--wf-color-grid)"
-            strokeWidth="1"
-            opacity="0.55"
-          />
-        </pattern>
-      </defs>
-      <rect
-        data-grid-background="true"
-        x="0"
-        y="0"
-        width={viewport.width}
-        height={viewport.height}
-        fill={`url(#${gridId})`}
-        pointerEvents="none"
-      />
-    </>
-  );
-}
-
-function gridPhase(cameraOffset: number, spacing: number, zoom: number, viewportSize: number): number {
-  const worldPhase = positiveModulo(cameraOffset, spacing);
-  return positiveModulo(viewportSize / 2 - worldPhase * zoom, spacing * zoom);
-}
-
-function positiveModulo(value: number, divisor: number): number {
-  const remainder = value % divisor;
-  return remainder < 0 ? remainder + divisor : remainder;
-}
-
-function adaptiveGridSpacing(zoom: number): number {
-  if (!Number.isFinite(zoom) || zoom <= 0) return 24;
-  const power = -Math.floor(Math.log2(zoom));
-  return 24 * 2 ** power;
-}
-
-function NodeShape({
-  node,
-  affected,
-  onPointerDown,
-  onDoubleClick
-}: {
-  node: SceneNode;
-  affected: boolean;
-  onPointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
-  onDoubleClick?: (event: React.MouseEvent<SVGElement>, id: string) => void;
-}) {
-  const stroke = node.source === 'agent' ? 'var(--wf-color-accent)' : colorVar(node.style.stroke);
-  const fill = colorVar(node.style.fill);
-  const common = {
-    onPointerDown: (event: React.PointerEvent<SVGElement>) => onPointerDown?.(event, node.id),
-    onDoubleClick: (event: React.MouseEvent<SVGElement>) => onDoubleClick?.(event, node.id)
-  };
-  const dash = node.source === 'agent' || node.status === 'refined' ? '6 4' : undefined;
-  const screen = isScreenNode(node);
-  return (
-    <g
-      data-node-id={node.id}
-      data-role={node.role}
-      data-primitive={node.primitive}
-      data-source={node.source}
-      data-status={node.status}
-      {...common}
-    >
-      {affected ? (
-        <rect
-          x={node.bounds.x - 5}
-          y={node.bounds.y - 5}
-          width={node.bounds.width + 10}
-          height={node.bounds.height + 10}
-          fill="none"
-          stroke="var(--wf-color-accent)"
-          strokeWidth="4"
-          opacity="0.45"
-          pointerEvents="none"
-        />
-      ) : null}
-      {node.primitive === 'box' || node.primitive === 'group' ? (
-        <RoughRect
-          bounds={node.bounds}
-          seed={node.id}
-          fill={fill}
-          stroke={stroke}
-          strokeWidth={node.style.strokeWidth}
-          dash={node.primitive === 'group' && !screen ? '4 4' : dash}
-          template={node.source === 'template'}
-        />
-      ) : null}
-      {node.primitive === 'ellipse' ? (
-        <path
-          d={roughEllipsePath(node.bounds, node.id)}
-          fill={fill}
-          stroke={stroke}
-          strokeWidth={node.style.strokeWidth}
-          strokeLinejoin="round"
-          strokeDasharray={dash}
-        />
-      ) : null}
-      {node.primitive === 'image' ? (
-        <g>
-          <RoughRect
-            bounds={node.bounds}
-            seed={`${node.id}:image`}
-            fill="var(--wf-color-placeholder)"
-            stroke={stroke}
-            strokeWidth={node.style.strokeWidth}
-            dash={dash}
-          />
-          <path d={roughLinePath({ x: node.bounds.x, y: node.bounds.y }, { x: node.bounds.x + node.bounds.width, y: node.bounds.y + node.bounds.height }, `${node.id}:x1`)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth * 0.75} strokeLinecap="round" />
-          <path d={roughLinePath({ x: node.bounds.x + node.bounds.width, y: node.bounds.y }, { x: node.bounds.x, y: node.bounds.y + node.bounds.height }, `${node.id}:x2`)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth * 0.75} strokeLinecap="round" />
-        </g>
-      ) : null}
-      {node.primitive === 'path' ? <path d={pathData(node)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash} /> : null}
-      {node.primitive === 'text' ? <TextShape node={node} /> : null}
-      {screen && node.label ? (
-        <text
-          x={node.bounds.x}
-          y={node.bounds.y - 12}
-          fontSize="14"
-          fontWeight="650"
-          fill="var(--wf-color-ink-muted)"
-          pointerEvents="none"
-        >
-          {node.label}
-        </text>
-      ) : null}
-      {node.label && node.primitive !== 'text' && node.source !== 'template' && !screen ? <WrappedNodeLabel node={node} /> : null}
-    </g>
-  );
-}
-
-function WrappedNodeLabel({ node }: { node: SceneNode }) {
-  const fontSize = 13;
-  const lineHeight = fontSize * 1.25;
-  const width = Math.max(24, node.bounds.width - 20);
-  const maxLines = Math.max(1, Math.floor((node.bounds.height - 10) / lineHeight));
-  const lines = wrapText(node.label, width, fontSize);
-  const visible = lines.slice(0, maxLines);
-  if (lines.length > visible.length) visible[visible.length - 1] = `${visible[visible.length - 1].replace(/[.\s]+$/u, '')}…`;
-  const centerX = node.bounds.x + node.bounds.width / 2;
-  const centerY = node.bounds.y + node.bounds.height / 2;
-  const firstY = centerY - ((visible.length - 1) * lineHeight) / 2;
-
-  return (
-    <text
-      textAnchor="middle"
-      dominantBaseline="middle"
-      fontSize={fontSize}
-      fill="var(--wf-color-ink)"
-      pointerEvents="none"
-    >
-      {visible.map((line, index) => (
-        <tspan key={`${node.id}:label:${index}`} x={centerX} y={firstY + index * lineHeight} dominantBaseline="middle">
-          {line}
-        </tspan>
-      ))}
-    </text>
-  );
-}
-
-function ScreenCloseControl({
-  node,
-  onClose
-}: {
-  node: SceneNode;
-  onClose?: (id: string) => void;
-}) {
-  const hitRadius = 13;
-  const backdropRadius = 8;
-  const focusRadius = 10.5;
-  const arm = 3.4;
-  const labelWidth = (node.label ?? '').length * 14 * 0.62;
-  const cx = node.bounds.x + labelWidth + 8 + backdropRadius;
-  const cy = node.bounds.y - 17;
-
-  function activate(event: React.MouseEvent<SVGElement> | React.KeyboardEvent<SVGElement>): void {
-    event.preventDefault();
-    event.stopPropagation();
-    onClose?.(node.id);
-  }
-
-  function swallowPointer(event: React.PointerEvent<SVGElement>): void {
-    event.preventDefault();
-    event.stopPropagation();
-  }
-
-  return (
-    <g
-      className="screen-close"
-      data-screen-close={node.id}
-      role="button"
-      aria-label={node.label ? `Close ${node.label}` : 'Close screen'}
-      tabIndex={0}
-      onPointerDown={swallowPointer}
-      onPointerUp={swallowPointer}
-      onClick={activate}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') activate(event);
-      }}
-    >
-      <circle cx={cx} cy={cy} r={hitRadius} fill="var(--wf-color-paper)" opacity="0" pointerEvents="all" />
-      <circle className="screen-close-backdrop" cx={cx} cy={cy} r={backdropRadius} fill="var(--wf-color-paper)" stroke="var(--wf-color-accent)" strokeWidth={1.2} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
-      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--wf-color-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
-      <path
-        className="screen-close-mark"
-        d={`M ${cx - arm} ${cy - arm} L ${cx + arm} ${cy + arm} M ${cx + arm} ${cy - arm} L ${cx - arm} ${cy + arm}`}
-        fill="none"
-        stroke="var(--wf-color-ink-muted)"
-        strokeWidth={1.5}
-        vectorEffect="non-scaling-stroke"
-        strokeLinecap="round"
-        pointerEvents="none"
-      />
-    </g>
-  );
-}
-
-function RoughRect({
-  bounds,
-  seed,
-  fill,
-  stroke,
-  strokeWidth,
-  dash,
-  template = false
-}: {
-  bounds: Bounds;
-  seed: string;
-  fill: string;
-  stroke: string;
-  strokeWidth: number;
-  dash?: string;
-  template?: boolean;
-}) {
-  return (
-    <>
-      <path d={roughRectPath(bounds, seed)} fill={fill} stroke="none" pointerEvents={template ? 'none' : undefined} />
-      <path
-        d={roughRectStrokePaths(bounds, seed).join(' ')}
-        fill="none"
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray={dash}
-        pointerEvents={template ? 'visibleStroke' : undefined}
-      />
-    </>
-  );
-}
-
-function TextShape({ node }: { node: SceneNode }) {
-  const title = node.role === 'doc.title';
-  const size = textFontSize(node.role);
-  const lines = wrapText(node.label || 'Text', Math.max(1, node.bounds.width), size);
-  const lineHeight = size * 1.25;
-  const centerX = node.bounds.x + node.bounds.width / 2;
-  const centerY = node.bounds.y + node.bounds.height / 2;
-  const firstY = centerY - ((lines.length - 1) * lineHeight) / 2;
-  return (
-    <>
-      <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} fill="none" pointerEvents="all" />
-      <clipPath id={`wf-clip-${node.id}`}>
-        <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} />
-      </clipPath>
-      <text
-        textAnchor="middle"
-        dominantBaseline="middle"
-        fontSize={size}
-        fontWeight={title ? 650 : 400}
-        fill="var(--wf-color-ink)"
-        data-text-role={node.role}
-        clipPath={`url(#wf-clip-${node.id})`}
-      >
-        {lines.map((line, index) => (
-          <tspan key={index} x={centerX} y={firstY + index * lineHeight} dominantBaseline="middle">
-            {line}
-          </tspan>
-        ))}
-      </text>
-    </>
-  );
 }
 
 const replacementGhostShape = {
@@ -646,6 +369,370 @@ function ActiveConnectionPreview({
         </g>
       ))}
     </g>
+  );
+}
+
+function GridBackground({ camera, viewport }: { camera: CameraState; viewport: ViewportSize }) {
+  const reactId = useId();
+  const gridId = `wf-grid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const spacing = adaptiveGridSpacing(camera.zoom);
+  const screenSpacing = spacing * camera.zoom;
+  const phaseX = gridPhase(camera.x, spacing, camera.zoom, viewport.width);
+  const phaseY = gridPhase(camera.y, spacing, camera.zoom, viewport.height);
+
+  return (
+    <>
+      <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="var(--wf-color-paper)" />
+      <defs>
+        <pattern
+          id={gridId}
+          width={screenSpacing}
+          height={screenSpacing}
+          patternUnits="userSpaceOnUse"
+          patternTransform={`translate(${phaseX} ${phaseY})`}
+        >
+          <path
+            d={`M 0 0 H ${screenSpacing} M 0 0 V ${screenSpacing}`}
+            fill="none"
+            stroke="var(--wf-color-grid)"
+            strokeWidth="1"
+            opacity="0.55"
+          />
+        </pattern>
+      </defs>
+      <rect
+        data-grid-background="true"
+        x="0"
+        y="0"
+        width={viewport.width}
+        height={viewport.height}
+        fill={`url(#${gridId})`}
+        pointerEvents="none"
+      />
+    </>
+  );
+}
+
+function gridPhase(cameraOffset: number, spacing: number, zoom: number, viewportSize: number): number {
+  const worldPhase = positiveModulo(cameraOffset, spacing);
+  return positiveModulo(viewportSize / 2 - worldPhase * zoom, spacing * zoom);
+}
+
+function positiveModulo(value: number, divisor: number): number {
+  const remainder = value % divisor;
+  return remainder < 0 ? remainder + divisor : remainder;
+}
+
+function adaptiveGridSpacing(zoom: number): number {
+  if (!Number.isFinite(zoom) || zoom <= 0) return 24;
+  const power = -Math.floor(Math.log2(zoom));
+  return 24 * 2 ** power;
+}
+
+function NodeShape({
+  node,
+  affected,
+  onPointerDown,
+  onDoubleClick
+}: {
+  node: SceneNode;
+  affected: boolean;
+  onPointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
+  onDoubleClick?: (event: React.MouseEvent<SVGElement>, id: string) => void;
+}) {
+  const stroke = node.source === 'agent' ? 'var(--wf-color-accent)' : colorVar(node.style.stroke);
+  const fill = colorVar(node.style.fill);
+  const common = {
+    onPointerDown: (event: React.PointerEvent<SVGElement>) => onPointerDown?.(event, node.id),
+    onDoubleClick: (event: React.MouseEvent<SVGElement>) => onDoubleClick?.(event, node.id)
+  };
+  const dash = node.source === 'agent' || node.status === 'refined' ? '6 4' : undefined;
+  const screen = isScreenNode(node);
+  return (
+    <g
+      data-node-id={node.id}
+      data-role={node.role}
+      data-primitive={node.primitive}
+      data-source={node.source}
+      data-status={node.status}
+      data-state={node.state}
+      {...common}
+    >
+      {affected ? (
+        <rect
+          x={node.bounds.x - 5}
+          y={node.bounds.y - 5}
+          width={node.bounds.width + 10}
+          height={node.bounds.height + 10}
+          fill="none"
+          stroke="var(--wf-color-accent)"
+          strokeWidth="4"
+          opacity="0.45"
+          pointerEvents="none"
+        />
+      ) : null}
+      {(node.primitive === 'box' || node.primitive === 'group') && node.role !== 'menu' && node.role !== 'toggle' ? (
+        <RoughRect
+          bounds={node.bounds}
+          seed={node.id}
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={node.style.strokeWidth}
+          dash={node.primitive === 'group' && !screen ? '4 4' : dash}
+          template={node.source === 'template'}
+        />
+      ) : null}
+      {node.primitive === 'ellipse' ? (
+        <path
+          d={roughEllipsePath(node.bounds, node.id)}
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={node.style.strokeWidth}
+          strokeLinejoin="round"
+          strokeDasharray={dash}
+        />
+      ) : null}
+      {node.primitive === 'image' ? (
+        <g>
+          <RoughRect
+            bounds={node.bounds}
+            seed={`${node.id}:image`}
+            fill="var(--wf-color-placeholder)"
+            stroke={stroke}
+            strokeWidth={node.style.strokeWidth}
+            dash={dash}
+          />
+          <path d={roughLinePath({ x: node.bounds.x, y: node.bounds.y }, { x: node.bounds.x + node.bounds.width, y: node.bounds.y + node.bounds.height }, `${node.id}:x1`)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth * 0.75} strokeLinecap="round" />
+          <path d={roughLinePath({ x: node.bounds.x + node.bounds.width, y: node.bounds.y }, { x: node.bounds.x, y: node.bounds.y + node.bounds.height }, `${node.id}:x2`)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth * 0.75} strokeLinecap="round" />
+        </g>
+      ) : null}
+      {node.primitive === 'path' ? <path d={pathData(node)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash} /> : null}
+      {node.primitive === 'text' ? <TextShape node={node} /> : null}
+      <ControlDecoration node={node} stroke={stroke} />
+      {screen && node.label ? (
+        <text
+          x={node.bounds.x}
+          y={node.bounds.y - 12}
+          fontSize="14"
+          fontWeight="650"
+          fill="var(--wf-color-ink-muted)"
+          pointerEvents="none"
+        >
+          {node.label}
+        </text>
+      ) : null}
+      {node.label && node.primitive !== 'text' && node.source !== 'template' && !screen ? <WrappedNodeLabel node={node} /> : null}
+    </g>
+  );
+}
+
+function ControlDecoration({ node, stroke }: { node: SceneNode; stroke: string }) {
+  const { x, y, width, height } = node.bounds;
+  if (node.role === 'menu') {
+    const rows = [0.25, 0.5, 0.75];
+    return (
+      <g data-control="menu">
+        <rect x={x} y={y} width={width} height={height} fill="transparent" pointerEvents="all" />
+        {rows.map((row, index) => {
+          const yy = y + height * row;
+          return <path key={index} d={roughLinePath({ x: x + width * 0.12, y: yy }, { x: x + width * 0.88, y: yy }, `${node.id}:menu:${index}`)} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth} strokeLinecap="round" />;
+        })}
+      </g>
+    );
+  }
+  if (node.role === 'toggle') {
+    const on = node.state === 'on';
+    const knobRadius = Math.max(3, height * 0.32);
+    const knobX = on ? x + width - height / 2 : x + height / 2;
+    return (
+      <g data-control="toggle" data-state={node.state ?? 'off'}>
+        <rect x={x} y={y} width={width} height={height} rx={height / 2} fill="var(--wf-color-paper)" stroke={stroke} strokeWidth={node.style.strokeWidth} />
+        <circle cx={knobX} cy={y + height / 2} r={knobRadius} fill="var(--wf-color-paper)" stroke={stroke} strokeWidth={node.style.strokeWidth} />
+      </g>
+    );
+  }
+  if (node.role === 'checkbox' && node.state === 'checked') {
+    return <path data-control="checkbox-check" d={`M ${x + width * 0.22} ${y + height * 0.54} L ${x + width * 0.43} ${y + height * 0.74} L ${x + width * 0.8} ${y + height * 0.25}`} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth} strokeLinecap="round" strokeLinejoin="round" />;
+  }
+  if (node.role === 'radio' && node.state === 'selected') {
+    return <circle data-control="radio-dot" cx={x + width / 2} cy={y + height / 2} r={Math.max(2.5, Math.min(width, height) * 0.22)} fill={stroke} />;
+  }
+  if (node.role === 'dropdown') {
+    const cx = x + width - Math.min(18, Math.max(10, height * 0.34));
+    const cy = y + height / 2;
+    const arm = Math.min(6, height * 0.16);
+    return <path data-control="dropdown-caret" d={`M ${cx - arm} ${cy - arm * 0.55} L ${cx} ${cy + arm * 0.55} L ${cx + arm} ${cy - arm * 0.55}`} fill="none" stroke={stroke} strokeWidth={node.style.strokeWidth * 0.85} strokeLinecap="round" strokeLinejoin="round" />;
+  }
+  return null;
+}
+
+function TextBlockShape({ node }: { node: SceneNode }) {
+  const { x, y, width, height } = node.bounds;
+  const rows = height >= 42 ? 3 : 2;
+  const gap = height / (rows + 0.35);
+  return (
+    <g data-text-block="true">
+      <rect x={x} y={y} width={width} height={height} fill="transparent" pointerEvents="all" />
+      {Array.from({ length: rows }, (_, index) => {
+        const yy = y + gap * (index + 0.72);
+        const end = index === rows - 1 ? x + width * 0.72 : x + width;
+        return <path key={index} d={roughLinePath({ x, y: yy }, { x: end, y: yy }, `${node.id}:copy:${index}`)} fill="none" stroke="var(--wf-color-ink)" strokeWidth={node.style.strokeWidth} strokeLinecap="round" />;
+      })}
+    </g>
+  );
+}
+
+function WrappedNodeLabel({ node }: { node: SceneNode }) {
+  const fontSize = 13;
+  const lineHeight = fontSize * 1.25;
+  const width = Math.max(24, node.bounds.width - 20);
+  const maxLines = Math.max(1, Math.floor((node.bounds.height - 10) / lineHeight));
+  const lines = wrapText(node.label, width, fontSize);
+  const visible = lines.slice(0, maxLines);
+  if (lines.length > visible.length) visible[visible.length - 1] = `${visible[visible.length - 1].replace(/[.\s]+$/u, '')}…`;
+  const centerX = node.bounds.x + node.bounds.width / 2;
+  const centerY = node.bounds.y + node.bounds.height / 2;
+  const firstY = centerY - ((visible.length - 1) * lineHeight) / 2;
+
+  return (
+    <text
+      textAnchor="middle"
+      dominantBaseline="middle"
+      fontSize={fontSize}
+      fill="var(--wf-color-ink)"
+      pointerEvents="none"
+    >
+      {visible.map((line, index) => (
+        <tspan key={`${node.id}:label:${index}`} x={centerX} y={firstY + index * lineHeight} dominantBaseline="middle">
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+function ScreenCloseControl({
+  node,
+  onClose
+}: {
+  node: SceneNode;
+  onClose?: (id: string) => void;
+}) {
+  const hitRadius = 13;
+  const backdropRadius = 8;
+  const focusRadius = 10.5;
+  const arm = 3.4;
+  const labelWidth = (node.label ?? '').length * 14 * 0.62;
+  const cx = node.bounds.x + labelWidth + 8 + backdropRadius;
+  const cy = node.bounds.y - 17;
+
+  function activate(event: React.MouseEvent<SVGElement> | React.KeyboardEvent<SVGElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+    onClose?.(node.id);
+  }
+
+  function swallowPointer(event: React.PointerEvent<SVGElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  return (
+    <g
+      className="screen-close"
+      data-screen-close={node.id}
+      role="button"
+      aria-label={node.label ? `Close ${node.label}` : 'Close screen'}
+      tabIndex={0}
+      onPointerDown={swallowPointer}
+      onPointerUp={swallowPointer}
+      onClick={activate}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') activate(event);
+      }}
+    >
+      <circle cx={cx} cy={cy} r={hitRadius} fill="var(--wf-color-paper)" opacity="0" pointerEvents="all" />
+      <circle className="screen-close-backdrop" cx={cx} cy={cy} r={backdropRadius} fill="var(--wf-color-paper)" stroke="var(--wf-color-accent)" strokeWidth={1.2} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
+      <circle className="screen-close-focus" cx={cx} cy={cy} r={focusRadius} fill="none" stroke="var(--wf-color-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" opacity="0" pointerEvents="none" />
+      <path
+        className="screen-close-mark"
+        d={`M ${cx - arm} ${cy - arm} L ${cx + arm} ${cy + arm} M ${cx + arm} ${cy - arm} L ${cx - arm} ${cy + arm}`}
+        fill="none"
+        stroke="var(--wf-color-ink-muted)"
+        strokeWidth={1.5}
+        vectorEffect="non-scaling-stroke"
+        strokeLinecap="round"
+        pointerEvents="none"
+      />
+    </g>
+  );
+}
+
+function RoughRect({
+  bounds,
+  seed,
+  fill,
+  stroke,
+  strokeWidth,
+  dash,
+  template = false
+}: {
+  bounds: Bounds;
+  seed: string;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  dash?: string;
+  template?: boolean;
+}) {
+  return (
+    <>
+      <path d={roughRectPath(bounds, seed)} fill={fill} stroke="none" pointerEvents={template ? 'none' : undefined} />
+      <path
+        d={roughRectStrokePaths(bounds, seed).join(' ')}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray={dash}
+        pointerEvents={template ? 'visibleStroke' : undefined}
+      />
+    </>
+  );
+}
+
+function TextShape({ node }: { node: SceneNode }) {
+  if (node.role === 'text.block') return <TextBlockShape node={node} />;
+  const title = node.role === 'doc.title';
+  const size = textFontSize(node.role);
+  const lines = wrapText(node.label || 'Text', Math.max(1, node.bounds.width), size);
+  const lineHeight = size * 1.25;
+  const centerX = node.bounds.x + node.bounds.width / 2;
+  const centerY = node.bounds.y + node.bounds.height / 2;
+  const firstY = centerY - ((lines.length - 1) * lineHeight) / 2;
+  return (
+    <>
+      <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} fill="none" pointerEvents="all" />
+      <clipPath id={`wf-clip-${node.id}`}>
+        <rect x={node.bounds.x} y={node.bounds.y} width={node.bounds.width} height={node.bounds.height} />
+      </clipPath>
+      <text
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fontSize={size}
+        fontWeight={title ? 650 : 400}
+        fill="var(--wf-color-ink)"
+        data-text-role={node.role}
+        clipPath={`url(#wf-clip-${node.id})`}
+      >
+        {lines.map((line, index) => (
+          <tspan key={index} x={centerX} y={firstY + index * lineHeight} dominantBaseline="middle">
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </>
   );
 }
 

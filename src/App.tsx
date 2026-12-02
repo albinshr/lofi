@@ -13,6 +13,7 @@ import {
   type ViewportSize
 } from './camera';
 import { clipboardFragmentBounds, createClipboardFragment, parseClipboardFragment, pasteClipboardFragment, serializeClipboardFragment, type SceneClipboardFragment } from './clipboard';
+import { composeMenuIcon, consumeControlMark, isStatefulControl, toggleControlState } from './controlComposition';
 import { SceneSvg } from './SceneSvg';
 import { SelectionContextBar } from './selectionContext';
 import { boundsIntersect, boundaryConnectionAnchor, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
@@ -70,7 +71,8 @@ import type { Artifact, Bounds, Point, SceneNode, StrokePoint } from './types';
 
 const tools: Array<{ id: Tool; label: string; shortcut: string }> = [
   { id: 'select', label: 'Select', shortcut: 'V' },
-  { id: 'draw', label: 'Draw', shortcut: 'D' },
+  { id: 'shape', label: 'Shape', shortcut: 'D' },
+  { id: 'arrow', label: 'Arrow', shortcut: 'A' },
   { id: 'erase', label: 'Erase', shortcut: 'E' },
   { id: 'text', label: 'Text', shortcut: 'T' }
 ];
@@ -88,12 +90,13 @@ const TEXT_MAX_WIDTH = 480;
 export default function App() {
   const [pagesState, setPagesState] = useState<PagesState>(() => loadLocalPages() ?? createPagesState());
   const artifact = activePage(pagesState).artifact;
-  const [tool, setTool] = useState<Tool>('draw');
+  const [tool, setTool] = useState<Tool>('shape');
   const [autosnap, setAutosnap] = useState(() => localStorage.getItem('wireframe.autosnap') !== 'off');
   const [selection, setSelection] = useState<string[]>([]);
   const [camera, setCamera] = useState<CameraState>(DEFAULT_CAMERA);
   const [viewportSize, setViewportSize] = useState<ViewportSize>({ width: 1280, height: 720 });
   const [activeStroke, setActiveStroke] = useState<StrokePoint[]>([]);
+  const [arrowDraft, setArrowDraft] = useState<{ from: Point; to: Point } | null>(null);
   const [marquee, setMarquee] = useState<{ start: Point; current: Point } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [editingText, setEditingText] = useState<TextEditing | null>(null);
@@ -206,7 +209,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (tool !== 'draw') cancelActiveStroke();
+    if (tool !== 'shape') cancelActiveStroke();
+    if (tool !== 'arrow') setArrowDraft(null);
   }, [tool]);
 
   useEffect(() => {
@@ -401,8 +405,7 @@ export default function App() {
       if (!mod && !event.altKey && !event.isComposing) {
         const entry = tools.find(({ shortcut }) => shortcut.toLowerCase() === key);
         if (entry) setTool(entry.id);
-        else if (key === 's') setTool('draw'); // Existing sketch alias.
-        else if (key === 'a' && !event.repeat) toggleAutosnap();
+        else if (key === 's' && !event.repeat) toggleAutosnap();
       }
       if (key === 'delete' || key === 'backspace') deleteSelection();
       if (key === 'escape') handleEscape();
@@ -646,10 +649,11 @@ export default function App() {
   }
 
   function cancelActiveStroke(): void {
-    if (dragRef.current?.type === 'draw') dragRef.current = null;
+    if (dragRef.current?.type === 'draw' || dragRef.current?.type === 'arrow') dragRef.current = null;
     strokeRef.current = [];
     rawStrokeRef.current = [];
     setActiveStroke([]);
+    setArrowDraft(null);
   }
 
   function onBackgroundPointerDown(event: React.PointerEvent<SVGSVGElement>): void {
@@ -657,9 +661,12 @@ export default function App() {
     const point = toWorld(event);
     if (spaceDown) {
       dragRef.current = { type: 'pan', startClient: { x: event.clientX, y: event.clientY }, startCamera: cameraRef.current };
-    } else if (tool === 'draw') {
+    } else if (tool === 'shape') {
       dragRef.current = { type: 'draw' };
       startStroke(point, event.pointerType);
+    } else if (tool === 'arrow') {
+      dragRef.current = { type: 'arrow', start: point, moved: false };
+      setArrowDraft({ from: point, to: point });
     } else if (tool === 'erase') {
       dragRef.current = { type: 'erase' };
       eraseAt(point);
@@ -688,6 +695,12 @@ export default function App() {
       appendStrokePoint(point, event.pointerType);
       const first = strokeRef.current[0];
       if (!drag.moved && first && distance(first, point) > 6 / cameraRef.current.zoom) dragRef.current = { ...drag, moved: true };
+      return;
+    }
+    if (drag.type === 'arrow') {
+      const moved = drag.moved || distance(drag.start, point) > 4 / cameraRef.current.zoom;
+      dragRef.current = { ...drag, moved };
+      setArrowDraft({ from: drag.start, to: point });
       return;
     }
     if (drag.type === 'marquee') {
@@ -733,8 +746,21 @@ export default function App() {
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
+    if (drag.type === 'move' && !drag.moved && tool === 'select') {
+      const control = artifactRef.current.nodes.find((node) => node.id === drag.id);
+      if (control && isStatefulControl(control)) {
+        commitScene(toggleControlState(artifactRef.current, control.id));
+        setSelection([control.id]);
+        return;
+      }
+    }
     if (drag.type === 'draw') {
       completeStroke(point, event.pointerType);
+      return;
+    }
+    if (drag.type === 'arrow') {
+      finishArrow(drag.start, point);
+      setArrowDraft(null);
       return;
     }
     if (drag.type === 'marquee') {
@@ -761,6 +787,25 @@ export default function App() {
     setMarquee(null);
   }
 
+  function finishArrow(start: Point, end: Point): void {
+    if (distance(start, end) < 8 / cameraRef.current.zoom || editingLocked()) return;
+    const next = cloneArtifact(artifactRef.current);
+    const id = allocateEdgeId(next);
+    const radius = 12 / cameraRef.current.zoom;
+    const { fromNode, toNode } = findEdgeConnections(next, start, end, radius);
+    next.edges.push(makeEdge(id, 'arrow', start, end, {
+      fromId: fromNode?.id ?? null,
+      toId: toNode?.id ?? null,
+      fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, start, radius) : undefined,
+      toAnchor: toNode ? boundaryConnectionAnchor(toNode, end, radius) : undefined,
+      confidence: 1,
+      role: 'unknown',
+      strokeWidth: 2
+    }));
+    commitScene(next);
+    setSelection([id]);
+  }
+
   function finishStroke(stroke: StrokePoint[], rawStroke: StrokePoint[] = stroke): void {
     if (stroke.length < 2 || editingLocked()) return;
     const strokeZoom = strokeZoomRef.current;
@@ -769,6 +814,12 @@ export default function App() {
     const currentArtifact = artifactRef.current;
     const next = cloneArtifact(currentArtifact);
     const strokeWidth = 2;
+    const consumed = consumeControlMark(next, result, strokeZoom);
+    if (consumed) {
+      commitScene(next);
+      setSelection([consumed.targetId]);
+      return;
+    }
     if (result.kind === 'line' || result.kind === 'arrow') {
       const id = allocateEdgeId(next);
       const from = result.from ?? stroke[0];
@@ -784,27 +835,30 @@ export default function App() {
         role: kind === 'arrow' ? 'unknown' : 'divider',
         strokeWidth
       }));
+      const menuId = kind === 'line' ? composeMenuIcon(next, id, strokeZoom) : null;
       commitScene(next);
-      setSelection([id]);
+      setSelection([menuId ?? id]);
       return;
     }
 
     const id = allocateNodeId(next);
-    const primitive = result.kind === 'path' ? 'path' : result.kind;
+    const primitive = result.primitive ?? (result.kind === 'path' ? 'path' : result.kind);
     const bounds = snapToSimilarSize(result, currentArtifact.nodes, 12 / strokeZoom);
     const points = result.points.length ? simplifyPoints(result.points, 2 / strokeZoom) : undefined;
     next.nodes.push(makeNode(id, primitive, bounds, {
-      role: primitive === 'image' ? 'image' : primitive === 'path' ? 'annotation' : 'unknown',
+      role: result.role ?? (primitive === 'image' ? 'image' : primitive === 'path' ? 'annotation' : 'unknown'),
+      label: primitive === 'group' && result.role?.startsWith('screen.') ? `${result.role.slice(7)} screen` : '',
       confidence: result.confidence,
+      state: result.state,
       points,
       rawStroke,
       snapped: primitive !== 'path',
       sizeQuantum: primitive !== 'path' ? 24 / strokeZoom : undefined,
-      zIndex: 10 + next.nodes.length,
+      zIndex: primitive === 'group' ? 1 : 10 + next.nodes.length,
       style: { strokeWidth }
     }));
     const created = next.nodes.find((node) => node.id === id);
-    if (created) created.parentId = containingScreenId(next, created.bounds);
+    if (created && primitive !== 'group') created.parentId = containingScreenId(next, created.bounds);
     commitScene(next);
     setSelection([id]);
   }
@@ -881,8 +935,10 @@ export default function App() {
       const node = next.nodes.find((entry) => entry.id === edit.id);
       if (!node) return;
       node.label = label;
-      node.bounds.width = layout.width;
-      node.bounds.height = layout.height;
+      if (node.primitive === 'text') {
+        node.bounds.width = layout.width;
+        node.bounds.height = layout.height;
+      }
       node.parentId = containingScreenId(next, node.bounds);
     } else {
       const id = allocateNodeId(next);
@@ -900,7 +956,8 @@ export default function App() {
 
   function onNodeDoubleClick(event: React.MouseEvent<SVGElement>, id: string): void {
     const node = artifactRef.current.nodes.find((entry) => entry.id === id);
-    if (!node || node.primitive !== 'text') return;
+    const editableControl = node?.role === 'button' || node?.role === 'input' || node?.role === 'dropdown';
+    if (!node || (node.primitive !== 'text' && !editableControl)) return;
     event.stopPropagation();
     setSelection([id]);
     startTextEditing({ x: node.bounds.x, y: node.bounds.y }, node);
@@ -995,7 +1052,7 @@ export default function App() {
       setShowHotkeys(false);
       return;
     }
-    if (activeStroke.length > 0 || strokeRef.current.length > 0) {
+    if (activeStroke.length > 0 || strokeRef.current.length > 0 || arrowDraft) {
       cancelActiveStroke();
       return;
     }
@@ -1523,12 +1580,12 @@ export default function App() {
           className={`icon-button ${autosnap ? 'active' : ''}`}
           aria-label="Toggle autosnap"
           aria-pressed={autosnap}
-          aria-keyshortcuts="A"
-          title={`Autosnap ${autosnap ? 'on' : 'off'} (A)`}
+          aria-keyshortcuts="S"
+          title={`Autosnap ${autosnap ? 'on' : 'off'} (S)`}
           onClick={toggleAutosnap}
         >
           <SnapIcon />
-          <kbd className="shortcut-badge" aria-hidden="true">A</kbd>
+          <kbd className="shortcut-badge" aria-hidden="true">S</kbd>
         </button>
         <span className="toolbar-divider" />
         <button type="button" className="icon-button" aria-label="Add mobile screen" title="Add mobile screen" onClick={() => insertScreen('mobile')}>
@@ -1553,8 +1610,8 @@ export default function App() {
         >?</button>
         {showHotkeys ? (
           <div className="hotkey-guide" role="dialog" aria-label="Keyboard shortcuts">
-            <div className="hotkey-row"><span>Select / Draw / Erase / Text</span><kbd>V D E T</kbd></div>
-            <div className="hotkey-row"><span>Autosnap</span><kbd>A</kbd></div>
+            <div className="hotkey-row"><span>Select / Shape / Arrow / Erase / Text</span><kbd>V D A E T</kbd></div>
+            <div className="hotkey-row"><span>Autosnap</span><kbd>S</kbd></div>
             <div className="hotkey-row"><span>Copy / Cut / Paste</span><kbd>⌘/Ctrl C X V</kbd></div>
             <div className="hotkey-row"><span>Save .wf</span><kbd>⌘/Ctrl S</kbd></div>
             <div className="hotkey-row"><span>Duplicate screen</span><kbd>⌘/Ctrl D</kbd></div>
@@ -1593,6 +1650,7 @@ export default function App() {
           replacementArtifact={previewReplacementArtifact}
           dimmed={compareMode && compareSide === 'previous'}
           activeStroke={activeStroke}
+          arrowDraft={arrowDraft}
           marquee={marquee ? normalizeBounds(marquee.start, marquee.current) : null}
           onBackgroundPointerDown={onBackgroundPointerDown}
           onNodePointerDown={onNodePointerDown}
@@ -1640,7 +1698,7 @@ export default function App() {
           <section className="empty-state" aria-label="Start a wireframe" onPointerDown={(event) => event.stopPropagation()}>
             <h1>Ask your agent for a wireframe</h1>
             <p>Describe the project in the host agent conversation. The agent stages previews here; this canvas stays for drawing, review, and correction.</p>
-            <p className="empty-hints">Draw with D, edit with T. Cmd/Ctrl+0 fits the board.</p>
+            <p className="empty-hints">Draw shapes with D, arrows with A, edit with T. Cmd/Ctrl+0 fits the board.</p>
           </section>
         ) : null}
 
@@ -1779,8 +1837,11 @@ function ToolIcon({ tool }: { tool: Tool }) {
   if (tool === 'select') {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 L18 12 L12 13.5 L15 20 L12 21 L9 14.5 L5 18 Z" /></svg>;
   }
-  if (tool === 'draw') {
-    return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 L6.5 14.5 L16.5 4.5 L19.5 7.5 L9.5 17.5 Z" /><path d="M14.5 6.5 L17.5 9.5" /></svg>;
+  if (tool === 'shape') {
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="11" height="8" rx="1" /><circle cx="15" cy="16" r="5" /></svg>;
+  }
+  if (tool === 'arrow') {
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 L18 5" /><path d="M10 5 L18 5 L18 13" /></svg>;
   }
   if (tool === 'text') {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 5" /><path d="M12 5 L12 19" /><path d="M9 19 L15 19" /></svg>;

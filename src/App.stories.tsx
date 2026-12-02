@@ -12,8 +12,8 @@ type Story = StoryObj<typeof meta>;
 
 export const EmptyCanvas: Story = {
   play: async ({ canvas }) => {
-    const drawTool = canvas.getByRole('button', { name: /draw \(d\)/i });
-    await expect(drawTool).toHaveAttribute('aria-pressed', 'true');
+    const shapeTool = canvas.getByRole('button', { name: /shape \(d\)/i });
+    await expect(shapeTool).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByText(/ask your agent for a wireframe/i)).toBeVisible();
     await expect(canvas.getByText(/host agent conversation/i)).toBeVisible();
   }

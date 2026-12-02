@@ -1,10 +1,32 @@
 import { boundsFromPoints, distance, distanceToSegment, roundBounds } from './geometry';
-import type { Bounds, Point, StrokePoint } from './types';
+import type { Bounds, Point, Primitive, StrokePoint } from './types';
 
-export type RecognitionKind = 'box' | 'ellipse' | 'image' | 'line' | 'arrow' | 'path';
+export type RecognitionKind = 'box' | 'ellipse' | 'image' | 'line' | 'arrow' | 'text' | 'path';
+export type RecognitionComponent =
+  | 'screen_frame'
+  | 'rectangle'
+  | 'square'
+  | 'circle'
+  | 'line'
+  | 'image_placeholder'
+  | 'text_label'
+  | 'text_block'
+  | 'button'
+  | 'text_input'
+  | 'dropdown'
+  | 'checkbox'
+  | 'radio_button'
+  | 'toggle_switch'
+  | 'menu_icon'
+  | 'arrow'
+  | 'annotation';
 
 export interface RecognitionResult {
   kind: RecognitionKind;
+  component: RecognitionComponent;
+  primitive?: Primitive;
+  role?: string;
+  state?: string;
   confidence: number;
   margin: number;
   bounds: Bounds;
@@ -22,6 +44,9 @@ export interface RecognitionResult {
     rectangleFit: number;
     arrowHook: number;
     pathLength: number;
+    crossings: number;
+    copyRows: number;
+    caret: number;
   };
 }
 
@@ -75,6 +100,9 @@ export function recognizeStroke(input: StrokePoint[], options: { snap?: boolean 
   const rectangleFit = rotatedHullArea > 0 ? clamp(hullArea / rotatedHullArea, 0, 1) : 0;
   const hook = detectArrowHook(cleaned);
   const crossings = countSelfIntersections(points);
+  const copyRows = countCopyRows(points, bounds);
+  const caret = detectCaretScore(points, bounds);
+  const directionChanges = countDirectionChanges(points);
 
   const features = {
     closed,
@@ -85,7 +113,10 @@ export function recognizeStroke(input: StrokePoint[], options: { snap?: boolean 
     hullRatio: round2(hullRatio),
     rectangleFit: round2(rectangleFit),
     arrowHook: round2(hook.score),
-    pathLength: Math.round(pathLength)
+    pathLength: Math.round(pathLength),
+    crossings,
+    copyRows,
+    caret: round2(caret)
   };
 
   const candidates: Candidate[] = [];
@@ -117,27 +148,52 @@ export function recognizeStroke(input: StrokePoint[], options: { snap?: boolean 
     if (arrowScore > 0) candidates.push({ kind: 'arrow', score: arrowScore, from: points[0], to: hook.tip });
   }
 
-  const ambiguity = countDirectionChanges(points) / Math.max(1, points.length - 2);
+  const ambiguity = directionChanges / Math.max(1, points.length - 2);
   const pathScore = clamp(0.44 + ambiguity * 0.5 + (1 - straightness) * 0.12, 0, 0.92);
   const shapeCandidates = candidates.sort((a, b) => b.score - a.score);
   const winner = shapeCandidates[0];
   const second = shapeCandidates[1] ?? { kind: 'path' as const, score: 0 };
   const margin = winner ? winner.score - second.score : 0;
 
+  if (options.snap !== false) {
+    const openComponent = detectOpenStrokeComponent(points, bounds, features, directionChanges);
+    if (openComponent && openComponent.score >= 0.72 && openComponent.score >= (winner?.score ?? 0) + 0.04) {
+      return [{
+        kind: openComponent.kind,
+        component: openComponent.component,
+        primitive: openComponent.primitive,
+        role: openComponent.role,
+        state: openComponent.state,
+        confidence: round2(openComponent.score),
+        margin: round2(openComponent.score - (winner?.score ?? 0)),
+        bounds: snapRecognizedBounds(openComponent.kind, bounds),
+        points: [],
+        rawStroke,
+        features
+      }];
+    }
+  }
+
   if (options.snap === false || !winner || winner.score < SNAP_CONFIDENCE || margin < SNAP_MARGIN) {
     return [annotationResult(points, bounds, rawStroke, round2(pathScore), round2(margin), features)];
   }
 
   const snappedBounds = snapRecognizedBounds(winner.kind, bounds);
+  const semantic = inferShapeSemantics(winner.kind, bounds, features, points);
+  const endpoints = winner.kind === 'line' && winner.from && winner.to ? axisSnapEndpoints(winner.from, winner.to) : null;
   return [
     {
       kind: winner.kind,
+      component: semantic.component,
+      primitive: semantic.primitive,
+      role: semantic.role,
+      state: semantic.state,
       confidence: round2(winner.score),
       margin: round2(margin),
       bounds: snappedBounds,
       points: [],
-      from: winner.from ? integerPoint(winner.from) : undefined,
-      to: winner.to ? integerPoint(winner.to) : undefined,
+      from: winner.from ? integerPoint(endpoints?.from ?? winner.from) : undefined,
+      to: winner.to ? integerPoint(endpoints?.to ?? winner.to) : undefined,
       rawStroke,
       features
     }
@@ -186,6 +242,7 @@ function annotationResult(
 ): RecognitionResult {
   return {
     kind: 'path',
+    component: 'annotation',
     confidence,
     margin,
     bounds: roundBounds(bounds),
@@ -205,14 +262,235 @@ function baseFeatures(points: Point[], bounds: Bounds): RecognitionResult['featu
     hullRatio: 0,
     rectangleFit: 0,
     arrowHook: 0,
-    pathLength: Math.round(polylineLength(points))
+    pathLength: Math.round(polylineLength(points)),
+    crossings: 0,
+    copyRows: 0,
+    caret: 0
   };
+}
+
+interface OpenComponentDetection {
+  kind: RecognitionKind;
+  component: RecognitionComponent;
+  primitive?: Primitive;
+  role?: string;
+  state?: string;
+  score: number;
+}
+
+interface ShapeSemantic {
+  component: RecognitionComponent;
+  primitive?: Primitive;
+  role?: string;
+  state?: string;
+}
+
+function detectOpenStrokeComponent(
+  points: Point[],
+  bounds: Bounds,
+  features: RecognitionResult['features'],
+  directionChanges: number
+): OpenComponentDetection | null {
+  if (features.closed) return null;
+  const aspect = bounds.width / Math.max(1, bounds.height);
+  if (features.copyRows === 3 && bounds.width <= 84 && bounds.height <= 60 && aspect >= 1.1) {
+    return { kind: 'box', component: 'menu_icon', primitive: 'box', role: 'menu', score: 0.78 };
+  }
+  if (features.copyRows >= 2 && bounds.width >= 72 && aspect >= 1.6) {
+    return { kind: 'text', component: 'text_block', primitive: 'text', role: 'text.block', score: 0.78 };
+  }
+
+  const progress = dominantHorizontalProgress(points);
+  const smooth = features.corners <= Math.max(6, Math.ceil(features.vertices * 0.75));
+  const wave = progress >= 0.82
+    && bounds.width >= 80
+    && bounds.height >= 6
+    && bounds.height <= 56
+    && aspect >= 2.2
+    && directionChanges >= 2
+    && directionChanges <= 12
+    && features.straightness >= 0.35
+    && features.straightness <= 0.9
+    && smooth;
+  if (wave) return { kind: 'text', component: 'text_block', primitive: 'text', role: 'text.block', score: 0.84 };
+  return null;
+}
+
+function inferShapeSemantics(
+  kind: RecognitionKind,
+  bounds: Bounds,
+  features: RecognitionResult['features'],
+  points: Point[]
+): ShapeSemantic {
+  if (kind === 'image') return { component: 'image_placeholder', primitive: 'image', role: 'image' };
+  if (kind === 'line') return { component: 'line', role: 'divider' };
+  if (kind === 'arrow') return { component: 'arrow', role: 'unknown' };
+  if (kind === 'text') return { component: 'text_label', primitive: 'text', role: 'text' };
+
+  const squareish = isSquareish(bounds.width, bounds.height);
+  const maxSide = Math.max(bounds.width, bounds.height);
+  if (kind === 'ellipse') {
+    if (squareish && maxSide < 28) return { component: 'radio_button', primitive: 'ellipse', role: 'radio', state: 'unselected' };
+    return { component: 'circle', primitive: 'ellipse' };
+  }
+
+  if (squareish && maxSide < 28) return { component: 'checkbox', primitive: 'box', role: 'checkbox', state: 'unchecked' };
+
+  const screenRole = screenRoleForBounds(bounds);
+  if (screenRole) return { component: 'screen_frame', primitive: 'group', role: screenRole };
+
+  const aspect = bounds.width / Math.max(1, bounds.height);
+  if (aspect >= 2.5 && bounds.height >= 24 && bounds.height <= 64) {
+    const caretScore = detectInteriorCaretScore(points, bounds);
+    if (caretScore >= 0.55 && bounds.width >= 120) return { component: 'dropdown', primitive: 'box', role: 'dropdown' };
+    if (bounds.width >= 180 && bounds.height >= 30 && bounds.height <= 56) return { component: 'text_input', primitive: 'box', role: 'input' };
+    if (bounds.width >= 64 && bounds.width <= 192) return { component: 'button', primitive: 'box', role: 'button' };
+  }
+
+  return { component: squareish ? 'square' : 'rectangle', primitive: 'box', role: 'unknown' };
+}
+
+function screenRoleForBounds(bounds: Bounds): string | null {
+  const aspect = bounds.width / Math.max(1, bounds.height);
+  if (aspect < 0.65 && bounds.width >= 240 && bounds.height >= 420) return 'screen.mobile';
+  if (aspect < 1 && bounds.width >= 420 && bounds.height >= 560) return 'screen.tablet';
+  if (aspect >= 1.25 && bounds.width >= 640 && bounds.height >= 360) return 'screen.desktop';
+  return null;
+}
+
+function axisSnapEndpoints(from: Point, to: Point): { from: Point; to: Point } {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return { from, to: { x: to.x, y: from.y } };
+  return { from, to: { x: from.x, y: to.y } };
+}
+
+function dominantHorizontalProgress(points: Point[]): number {
+  let forward = 0;
+  let backward = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const dx = points[index].x - points[index - 1].x;
+    if (dx >= 0) forward += dx;
+    else backward -= dx;
+  }
+  const total = forward + backward;
+  return total === 0 ? 0 : Math.max(forward, backward) / total;
+}
+
+function countCopyRows(points: Point[], bounds: Bounds): number {
+  if (bounds.width < 24 || bounds.height < 6) return 0;
+  interface HorizontalRun {
+    sign: number;
+    minX: number;
+    maxX: number;
+    ys: number[];
+  }
+  const runs: HorizontalRun[] = [];
+  let current: HorizontalRun | null = null;
+  const yTolerance = Math.max(3, bounds.height * 0.16);
+  const flush = () => {
+    if (current) runs.push(current);
+    current = null;
+  };
+
+  for (let index = 1; index < points.length; index += 1) {
+    const a = points[index - 1];
+    const b = points[index];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const horizontal = Math.abs(dx) >= 1.5 && Math.abs(dy) <= Math.max(1.5, Math.abs(dx) * 0.32);
+    if (!horizontal) {
+      flush();
+      continue;
+    }
+    const sign = Math.sign(dx);
+    const midY = (a.y + b.y) / 2;
+    const currentY = current ? current.ys.reduce((sum, y) => sum + y, 0) / current.ys.length : midY;
+    if (!current || current.sign !== sign || Math.abs(currentY - midY) > yTolerance) {
+      flush();
+      current = { sign, minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), ys: [midY] };
+    } else {
+      current.minX = Math.min(current.minX, a.x, b.x);
+      current.maxX = Math.max(current.maxX, a.x, b.x);
+      current.ys.push(midY);
+    }
+  }
+  flush();
+
+  const strongRuns = runs
+    .filter((run) => run.maxX - run.minX >= bounds.width * 0.38)
+    .map((run) => ({
+      minX: run.minX,
+      maxX: run.maxX,
+      y: run.ys.reduce((sum, value) => sum + value, 0) / run.ys.length
+    }))
+    .sort((a, b) => a.y - b.y);
+  const rowTolerance = Math.max(4, bounds.height * 0.22);
+  const rows: Array<{ y: number; count: number }> = [];
+  for (const run of strongRuns) {
+    const row = rows[rows.length - 1];
+    if (row && Math.abs(run.y - row.y) <= rowTolerance) {
+      row.y = (row.y * row.count + run.y) / (row.count + 1);
+      row.count += 1;
+    } else {
+      rows.push({ y: run.y, count: 1 });
+    }
+  }
+  return Math.min(3, rows.length);
+}
+
+function detectCaretScore(points: Point[], bounds: Bounds): number {
+  if (bounds.width < 5 || bounds.height < 4 || bounds.width > 40 || bounds.height > 32) return 0;
+  const aspect = bounds.width / Math.max(1, bounds.height);
+  if (aspect < 0.8 || aspect > 3) return 0;
+  let lowIndex = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    if (points[index].y > points[lowIndex].y) lowIndex = index;
+  }
+  const low = points[lowIndex];
+  const start = points[0];
+  const end = points[points.length - 1];
+  const endpointReference = (start.y + end.y) / 2;
+  const depth = low.y - endpointReference;
+  const centered = low.x >= bounds.x + bounds.width * 0.25 && low.x <= bounds.x + bounds.width * 0.75;
+  const endpointsHigh = Math.max(Math.abs(start.y - bounds.y), Math.abs(end.y - bounds.y)) <= bounds.height * 0.45;
+  const progress = dominantHorizontalProgress(points);
+  if (!centered || !endpointsHigh || depth < bounds.height * 0.45 || progress < 0.55) return 0;
+  return clamp(0.58 + progress * 0.2 + Math.min(0.18, depth / Math.max(1, bounds.height) * 0.18), 0, 1);
+}
+
+function detectInteriorCaretScore(points: Point[], bounds: Bounds): number {
+  if (bounds.width < 80 || bounds.height < 24) return 0;
+  const sequences: Point[][] = [];
+  let current: Point[] = [];
+  const flush = () => {
+    if (current.length >= 4) sequences.push(current);
+    current = [];
+  };
+  for (const point of points) {
+    const inside = point.x >= bounds.x + bounds.width * 0.58
+      && point.x <= bounds.x + bounds.width - 5
+      && point.y >= bounds.y + 5
+      && point.y <= bounds.y + bounds.height - 5;
+    if (inside) current.push(point);
+    else flush();
+  }
+  flush();
+
+  let best = 0;
+  for (const sequence of sequences) {
+    const local = boundsFromPoints(sequence);
+    if (local.width < 5 || local.width > bounds.width * 0.3 || local.height < 4 || local.height > bounds.height * 0.7) continue;
+    best = Math.max(best, detectCaretScore(sequence, local));
+  }
+  return best;
 }
 
 function snapRecognizedBounds(kind: RecognitionKind, bounds: Bounds): Bounds {
   const rounded = roundBounds(bounds);
   let width = rounded.width;
   let height = rounded.height;
+  if (kind === 'text') height = Math.max(height, 32);
   if ((kind === 'box' || kind === 'ellipse') && isSquareish(width, height)) {
     const side = quantizeSquareSize(width, height);
     width = side;
