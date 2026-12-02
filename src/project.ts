@@ -20,15 +20,17 @@ function promptTitle(prompt: string, fallback: string): string {
 }
 
 export function generateUiWireframeArtifact(prompt: string): Artifact {
-  const mobile = /\b(mobile|ios|android|phone)\b/i.test(prompt);
-  const artifact = createArtifact(mobile ? 'mobile' : 'desktop', promptTitle(prompt, 'UI wireframe'), true);
+  const tablet = /\b(tablet|ipad)\b/i.test(prompt);
+  const mobile = !tablet && /\b(mobile|ios|android|phone)\b/i.test(prompt);
+  const template = tablet ? 'tablet' : mobile ? 'mobile' : 'desktop';
+  const artifact = createArtifact(template, promptTitle(prompt, 'UI wireframe'), true);
   artifact.metadata.createdBy = 'agent';
   artifact.metadata.updatedBy = 'agent';
   artifact.metadata.prompt = prompt.trim();
 
-  const width = mobile ? 390 : 1440;
-  const margin = mobile ? 16 : 64;
-  const top = mobile ? 72 : 120;
+  const width = template === 'tablet' ? 834 : template === 'mobile' ? 390 : 1440;
+  const margin = template === 'tablet' ? 24 : template === 'mobile' ? 16 : 64;
+  const top = template === 'tablet' ? 88 : template === 'mobile' ? 72 : 120;
   const contentWidth = width - margin * 2;
   const title = promptTitle(prompt, 'Screen title');
   const add = (role: string, label: string, x: number, y: number, w: number, h: number, primitive: 'box' | 'text' = 'box') => {
@@ -41,9 +43,9 @@ export function generateUiWireframeArtifact(prompt: string): Artifact {
   };
 
   add('doc.title', title, margin, top, Math.min(360, contentWidth), 32, 'text');
-  add('input', 'Search or input', margin, top + 56, contentWidth, mobile ? 44 : 48);
-  add('card', 'Primary content', margin, top + 124, contentWidth, mobile ? 180 : 260);
-  add('button', 'Primary action', margin, top + (mobile ? 328 : 408), mobile ? 160 : 192, 44);
+  add('input', 'Search or input', margin, top + 56, contentWidth, template === 'mobile' ? 44 : 48);
+  add('card', 'Primary content', margin, top + 124, contentWidth, template === 'tablet' ? 300 : template === 'mobile' ? 180 : 260);
+  add('button', 'Primary action', margin, top + (template === 'tablet' ? 448 : template === 'mobile' ? 328 : 408), template === 'mobile' ? 160 : 192, 44);
   return artifact;
 }
 

@@ -167,6 +167,7 @@ General roles:
 UI roles:
 
 - `screen.mobile`
+- `screen.tablet`
 - `screen.desktop`
 - `navigation`
 - `sidebar`

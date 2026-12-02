@@ -37,6 +37,11 @@ function addTemplateRegions(artifact: Artifact): void {
     add('content.scroll', { x: 0, y: 56, width: 390, height: 724 });
     add('navigation.bottom', { x: 0, y: 780, width: 390, height: 64 });
   }
+  if (artifact.template === 'tablet') {
+    add('navigation.header', { x: 0, y: 0, width: 834, height: 64 });
+    add('content.scroll', { x: 0, y: 64, width: 834, height: 976 });
+    add('navigation.bottom', { x: 0, y: 1040, width: 834, height: 72 });
+  }
   if (artifact.template === 'desktop') {
     add('browser.chrome', { x: 0, y: 0, width: 1440, height: 40 });
     add('navigation.header', { x: 0, y: 40, width: 1440, height: 64 });

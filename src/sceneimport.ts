@@ -37,7 +37,7 @@ export interface ImportedSceneInput {
 }
 
 const PRIMITIVES = new Set<Primitive>(['box', 'ellipse', 'text', 'image', 'path', 'group']);
-const TEMPLATES = new Set<TemplateKind>(['mobile', 'desktop', 'design']);
+const TEMPLATES = new Set<TemplateKind>(['mobile', 'tablet', 'desktop', 'design']);
 const KINDS = new Set<ArtifactKind>(['ui-wireframe', 'architecture', 'flow', 'design-doc', 'ai-rd-system', 'mixed']);
 
 function finite(value: unknown): value is number {

@@ -78,6 +78,24 @@ describe('screen frames for flow wireframes', () => {
     expect(hit.edge?.id).toBe(edgeId);
   });
 
+  it('adds and duplicates canonical tablet frames', () => {
+    const created = addScreen(createArtifact('design'), 'tablet');
+    const screen = created.artifact.nodes.find((node) => node.id === created.id);
+    expect(screen).toMatchObject({
+      primitive: 'group',
+      role: 'screen.tablet',
+      label: 'Tablet 1',
+      bounds: { x: 96, y: 96, width: 834, height: 1112 }
+    });
+
+    const duplicated = duplicateScreen(created.artifact, created.id);
+    expect(duplicated).not.toBeNull();
+    expect(duplicated?.artifact.nodes.find((node) => node.id === duplicated.id)).toMatchObject({
+      role: 'screen.tablet',
+      bounds: { width: 834, height: 1112 }
+    });
+  });
+
   it('duplicates a screen with contained nodes and remapped internal edges', () => {
     const { artifact, screenId } = artifactWithScreen('desktop');
     const firstId = allocateNodeId(artifact);

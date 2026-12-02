@@ -4,13 +4,14 @@ import { TEMPLATES, isScreenNode } from './types';
 export { isScreenNode } from './types';
 import type { Artifact, Bounds, Point, SceneEdge, SceneNode } from './types';
 
-export type ScreenKind = 'mobile' | 'desktop';
+export type ScreenKind = 'mobile' | 'tablet' | 'desktop';
 
 const SCREEN_MARGIN = 96;
 const SCREEN_GAP = 96;
 
 export function screenKind(node: SceneNode): ScreenKind | null {
   if (node.role === 'screen.mobile') return 'mobile';
+  if (node.role === 'screen.tablet') return 'tablet';
   if (node.role === 'screen.desktop') return 'desktop';
   return null;
 }
@@ -22,7 +23,7 @@ export function addScreen(artifact: Artifact, kind: ScreenKind, center?: Point):
   const count = next.nodes.filter((node) => screenKind(node) === kind).length + 1;
   next.nodes.push(makeNode(id, 'group', nextScreenBounds(next, kind, center), {
     role: `screen.${kind}`,
-    label: `${kind === 'mobile' ? 'Mobile' : 'Desktop'} ${count}`,
+    label: `${kind === 'mobile' ? 'Mobile' : kind === 'tablet' ? 'Tablet' : 'Desktop'} ${count}`,
     zIndex: 1,
     confidence: 1,
     style: { stroke: 'ink-muted', fill: 'paper', strokeWidth: 2 },

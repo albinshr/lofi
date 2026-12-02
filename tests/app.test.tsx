@@ -19,6 +19,7 @@ describe('minimal app shell', () => {
     expect(markup).toContain('aria-label="Erase (E)"');
     expect(markup).toContain('Toggle autosnap');
     expect(markup).toContain('Add mobile screen');
+    expect(markup).toContain('Add tablet screen');
     expect(markup).toContain('Add desktop screen');
     expect(markup).toContain('data-camera-zoom="0.6"');
     expect(markup).not.toContain('New page');

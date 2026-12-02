@@ -10,7 +10,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 
 ### Included
 
-- Mobile UI, desktop UI, and design canvas templates.
+- Mobile UI, tablet UI, desktop UI, and design canvas templates.
 - Select, Draw, Erase.
 - Local geometric shape recognition and snapping.
 - Connected arrows/edges.
@@ -55,14 +55,14 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 
 The design is working when:
 
-1. A user can choose mobile, desktop, or design canvas and produce a recognizable artifact in under two minutes.
+1. A user can choose mobile, tablet, desktop, or design canvas and produce a recognizable artifact in under two minutes.
 2. Drawing a rough square-like stroke creates an exact square quantized to the standard `24px` size quantum, without choosing a rectangle tool.
 3. Drawing a rough circle-like stroke creates a clean ellipse or circle.
 4. Drawing a line with a head in the same stroke creates an arrow, and a straight connector between separate flow targets becomes directional.
 5. One completed stroke creates at most one primitive and never merges or splits strokes.
 6. Low-confidence or ambiguous strokes remain editable annotations instead of becoming wrong shapes.
 7. Arrows can connect objects and become first-class edges, including objects in different screen frames.
-8. A user can add, move, duplicate, and connect multiple mobile or desktop screen frames in one flow.
+8. A user can add, move, duplicate, and connect multiple mobile, tablet, or desktop screen frames in one flow.
 9. Every object has structured primitive, role, label, bounds, parent, and status data.
 10. A user can compose a simple AI R&D experiment system with objective, dataset, training run, model, evaluation, and feedback edges without choosing specialized tools.
 11. The agent can infer AI R&D node and edge roles conservatively from labels and layout, leaving uncertain semantics unknown.

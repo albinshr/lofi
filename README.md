@@ -6,7 +6,7 @@ Wireframe is a semantic sketchpad for software and AI system design inside agent
 
 - Draw rough shapes; the system snaps one stroke into at most one clean primitive.
 - Correct recognition without redrawing: select a sketched object to change box, ellipse, image, or annotation intent and edit its label or role.
-- Use mobile, desktop, or open design-canvas templates.
+- Use mobile, tablet, desktop, or open design-canvas templates.
 - Start from a written prompt, website URL, or reference image; imports become editable semantic wireframes, not screenshots.
 - Compose AI R&D systems from simple semantic blocks for hypotheses, datasets, training, models, evaluation, agents, compute, and feedback loops.
 - Keep visual output minimal: black, white, gray, and one functional accent.
@@ -164,4 +164,4 @@ npm run preview
 Then open `http://127.0.0.1:4173/wireframe.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
 
 
-The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, AI R&D generation, immutable versions, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile/desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.
+The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, AI R&D generation, immutable versions, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile, tablet, and desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.

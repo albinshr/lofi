@@ -1476,6 +1476,9 @@ export default function App() {
         <button type="button" className="icon-button" aria-label="Add mobile screen" title="Add mobile screen" onClick={() => insertScreen('mobile')}>
           <ScreenIcon kind="mobile" />
         </button>
+        <button type="button" className="icon-button" aria-label="Add tablet screen" title="Add tablet screen" onClick={() => insertScreen('tablet')}>
+          <ScreenIcon kind="tablet" />
+        </button>
         <button type="button" className="icon-button" aria-label="Add desktop screen" title="Add desktop screen" onClick={() => insertScreen('desktop')}>
           <ScreenIcon kind="desktop" />
         </button>
@@ -1728,6 +1731,9 @@ function SnapIcon() {
 function ScreenIcon({ kind }: { kind: ScreenKind }) {
   if (kind === 'mobile') {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="1.5" /><path d="M10.5 18.5 L13.5 18.5" /></svg>;
+  }
+  if (kind === 'tablet') {
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M10.5 18.5 L13.5 18.5" /></svg>;
   }
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1" /><path d="M9 20 L15 20" /><path d="M12 16 L12 20" /></svg>;
 }

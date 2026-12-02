@@ -65,12 +65,12 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 
 ### Infinite drawing surface
 
-The default board is unbounded. There is no fixed artboard edge. Mobile and desktop frames are movable placeholder windows inside the board, not limits on where drawing can happen.
+The default board is unbounded. There is no fixed artboard edge. Mobile, tablet, and desktop frames are movable placeholder windows inside the board, not limits on where drawing can happen.
 
 ### Single board and screen frames
 
 - The artifact is one infinite board. There are no page creation, deletion, or switching controls.
-- Mobile and desktop controls insert fixed-size placeholder frames near the current viewport center, then fit the camera so the screen arrangement is visible.
+- Mobile, tablet, and desktop controls insert fixed-size placeholder frames near the current viewport center, then fit the camera so the screen arrangement is visible.
 - Screen frames are content containers inside the board, not pages.
 
 ### Navigation

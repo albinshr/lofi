@@ -43,6 +43,13 @@ describe('generated artifact replacement', () => {
     expect(replaced.nodes).toHaveLength(op.artifact.nodes.length);
   });
 
+  it('generates tablet wireframes from tablet prompts', () => {
+    const artifact = generateProjectArtifact('tablet inventory app');
+    expect(artifact.template).toBe('tablet');
+    expect(artifact.nodes.some((node) => node.role === 'navigation.header' && node.bounds.width === 834)).toBe(true);
+    expect(artifact.nodes.some((node) => node.role === 'button')).toBe(true);
+  });
+
   it('preserves noncolliding semantic import ids through replacement staging', () => {
     const base = createArtifact('design', 'Existing artifact', false);
     base.nodes.push(makeNode(allocateNodeId(base), 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'User work' }));

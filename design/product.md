@@ -141,6 +141,40 @@ Default semantic regions:
 - `content.scroll`
 - `navigation.bottom` optional
 
+### Tablet UI template
+
+Canonical size: `834 × 1112`.
+
+```text
++------------------------------------------------------+
+| header / navigation                                  |
++------------------------------------------------------+
+|                                                      |
+| scrollable content stack                             |
+|                                                      |
++------------------------------------------------------+
+| bottom navigation or action area                     |
++------------------------------------------------------+
+```
+
+Tablet layout tokens:
+
+| Token | Value |
+|---|---:|
+| `template.tablet.width` | `834px` |
+| `template.tablet.height` | `1112px` |
+| `template.tablet.margin` | `24px` |
+| `template.tablet.columns` | `8` |
+| `template.tablet.gutter` | `16px` |
+| `template.tablet.headerHeight` | `64px` |
+| `template.tablet.bottomBarHeight` | `72px` |
+
+Default semantic regions:
+
+- `navigation.header`
+- `content.scroll`
+- `navigation.bottom` optional
+
 ### Desktop UI template
 
 Canonical size: `1440 × 900`.
@@ -181,9 +215,9 @@ Default semantic regions:
 
 ### Design canvas template
 
-Canonical size: `3200 × 2400`, large enough for multiple fixed mobile or desktop screen frames in one user flow.
+Canonical size: `3200 × 2400`, large enough for multiple fixed mobile, tablet, or desktop screen frames in one user flow.
 
-Use for architecture diagrams, logic flows, data models, implementation plans, design docs, and multi-screen user flows. It starts blank except for a light grid. Users can add fixed-size mobile or desktop screen frames and connect them with edges.
+Use for architecture diagrams, logic flows, data models, implementation plans, design docs, and multi-screen user flows. It starts blank except for a light grid. Users can add fixed-size mobile, tablet, or desktop screen frames and connect them with edges.
 
 ```text
 +------------------------------------------------------------------+

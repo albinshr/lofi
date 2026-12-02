@@ -3,7 +3,7 @@ export type EdgeKind = 'line' | 'arrow';
 export type Source = 'user' | 'agent' | 'template';
 export type Status = 'draft' | 'proposed' | 'refined';
 export type Intent = 'artifact' | 'command' | 'parameter' | 'target' | 'context' | 'unknown';
-export type TemplateKind = 'mobile' | 'desktop' | 'design';
+export type TemplateKind = 'mobile' | 'tablet' | 'desktop' | 'design';
 export type ArtifactKind = 'ui-wireframe' | 'architecture' | 'flow' | 'design-doc' | 'ai-rd-system' | 'mixed';
 
 export interface Point {
@@ -52,7 +52,7 @@ export interface SceneNode {
 }
 
 export function isScreenNode(node: SceneNode): boolean {
-  return node.primitive === 'group' && (node.role === 'screen.mobile' || node.role === 'screen.desktop');
+  return node.primitive === 'group' && (node.role === 'screen.mobile' || node.role === 'screen.tablet' || node.role === 'screen.desktop');
 }
 
 export interface SceneEdge {
@@ -104,6 +104,7 @@ export interface TemplateSpec {
 
 export const TEMPLATES: Record<TemplateKind, TemplateSpec> = {
   mobile: { kind: 'mobile', width: 390, height: 844, grid: 24, margin: 16 },
+  tablet: { kind: 'tablet', width: 834, height: 1112, grid: 24, margin: 24 },
   desktop: { kind: 'desktop', width: 1440, height: 900, grid: 24, margin: 64 },
   design: { kind: 'design', width: 3200, height: 2400, grid: 24, margin: 48 }
 };
