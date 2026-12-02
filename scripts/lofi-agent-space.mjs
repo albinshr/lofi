@@ -15,7 +15,27 @@ if (!Number.isInteger(port) || port <= 0 || port > 65535) {
   process.exit(1);
 }
 
-const token = process.env.LOFI_BRIDGE_TOKEN || randomBytes(18).toString('base64url');
+function loadBridgeToken() {
+  if (process.env.LOFI_BRIDGE_TOKEN) return { value: process.env.LOFI_BRIDGE_TOKEN, persisted: false };
+  const path = join(homedir(), '.config', 'lofi', 'agent-space.json');
+  try {
+    if (existsSync(path)) {
+      const stored = JSON.parse(readFileSync(path, 'utf8'));
+      if (typeof stored.token === 'string' && stored.token.length >= 24) return { value: stored.token, persisted: true, path };
+    }
+    const value = randomBytes(24).toString('base64url');
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    writeFileSync(path, `${JSON.stringify({ format: 'lofi-agent-space/v1', token: value }, null, 2)}\n`, { mode: 0o600 });
+    chmodSync(path, 0o600);
+    return { value, persisted: true, path };
+  } catch (error) {
+    console.error(`Could not persist the LoFi bridge token at ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    return { value: randomBytes(24).toString('base64url'), persisted: false };
+  }
+}
+
+const bridgeToken = loadBridgeToken();
+const token = bridgeToken.value;
 const host = '127.0.0.1';
 const canvasHttpPath = '/';
 const canvasWsPath = `/canvas/${encodeURIComponent(token)}`;
@@ -186,6 +206,7 @@ server.on('error', (error) => {
 server.listen(port, host, () => {
   console.log(`LoFi canvas: ${canvasUrl}`);
   console.log(`MCP endpoint: ${mcpUrl}`);
+  if (bridgeToken.persisted && bridgeToken.path) console.log(`Bridge token: ${bridgeToken.path} (user-only, stable across restarts)`);
   console.log('Keep one canvas tab open. MCP agents can stage previews live; only the canvas Apply button applies them.');
   if (!existsSync(standalonePath)) console.log('Build missing: run npm run build and restart for the canvas UI.');
 });
