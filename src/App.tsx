@@ -1069,7 +1069,7 @@ export default function App() {
       return;
     }
     if (drag.type === 'endpoint') {
-      const next = moveEdgeEndpoint(drag.original, drag.id, drag.end, point);
+      const next = moveEdgeEndpoint(drag.original, drag.id, drag.end, point, 12 / cameraRef.current.zoom);
       dragRef.current = { ...drag, moved: true };
       setActiveArtifact(next);
     }
@@ -1133,7 +1133,7 @@ export default function App() {
     if (distance(start, end) < 8 / cameraRef.current.zoom || editingLocked()) return;
     const next = cloneArtifact(artifactRef.current);
     const id = allocateEdgeId(next);
-    const radius = 12;
+    const radius = 12 / cameraRef.current.zoom;
     const { fromNode, toNode } = findEdgeConnections(next, start, end, radius);
     next.edges.push(makeEdge(id, 'arrow', start, end, {
       fromId: fromNode?.id ?? null,
@@ -1167,13 +1167,14 @@ export default function App() {
       const id = allocateEdgeId(next);
       const from = result.from ?? stroke[0];
       const to = result.to ?? stroke[stroke.length - 1];
-      const { fromNode, toNode } = findEdgeConnections(next, from, to, 12);
+      const connectionRadius = 12 / cameraRef.current.zoom;
+      const { fromNode, toNode } = findEdgeConnections(next, from, to, connectionRadius);
       const kind = edgeKindForConnection(next, result.kind, fromNode, toNode);
       next.edges.push(makeEdge(id, kind, from, to, {
         fromId: fromNode?.id ?? null,
         toId: toNode?.id ?? null,
-        fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, from, 12, to) : undefined,
-        toAnchor: toNode ? boundaryConnectionAnchor(toNode, to, 12, from) : undefined,
+        fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, from, connectionRadius, to) : undefined,
+        toAnchor: toNode ? boundaryConnectionAnchor(toNode, to, connectionRadius, from) : undefined,
         confidence: result.confidence,
         role: kind === 'arrow' ? 'unknown' : 'divider',
         strokeWidth

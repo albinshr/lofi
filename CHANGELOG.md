@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-02
+
+### Added
+
+- Cardinal perimeter snap points for connected shape endpoints. Box and ellipse connections now attach at top, right, bottom, or left edge midpoints, with visible snap guides and snapped draft endpoints while connecting or editing arrows.
+- Browser regression coverage for chrome overlap, first-run static copy, narrow-viewport controls, zoom-compensated close controls, and cardinal connector snapping.
+
+### Fixed
+
+- Agent status no longer overlaps preview actions or version controls; bottom canvas chrome is positioned from measured control height.
+- Text-tool pointer activation no longer fires through overlay chrome or non-primary mouse buttons.
+- Screen close controls, edge hit targets, connector endpoint targeting, and resize handles remain usable at zoomed-out and small-object sizes.
+- Toolbar and version controls remain inside narrow viewports.
+- Static GitHub Pages empty-state copy no longer implies live agent control and now explains `.wf` import/export.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

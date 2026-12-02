@@ -123,6 +123,22 @@ export default async function interactionAffordancesRegression(page) {
   }
   const zoomedOut = await page.evaluate(() => window.lofiHost.viewport().camera.zoom);
   check(zoomedOut <= 0.5, `test could not zoom out enough for screen-close hit test: ${zoomedOut}`);
+  const currentEdge = (await scene()).edges.find((edge) => edge.id === 'edge');
+  await clickWorld({ x: (currentEdge.from.x + currentEdge.to.x) / 2, y: (currentEdge.from.y + currentEdge.to.y) / 2 });
+  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['edge']), 'edge was not reselected after zooming out');
+  const currentEndpoint = (await scene()).edges.find((edge) => edge.id === 'edge').to;
+  const endpointGrab = await screenPoint(currentEndpoint);
+  const nearBoxRight = { x: 172, y: 40 };
+  const connectionDrop = await screenPoint(nearBoxRight);
+  await page.mouse.move(endpointGrab.x, endpointGrab.y);
+  await page.mouse.down();
+  await page.mouse.move(connectionDrop.x, connectionDrop.y, { steps: 5 });
+  await page.mouse.up();
+  await settle();
+  const connectedEdge = (await scene()).edges.find((edge) => edge.id === 'edge');
+  check(connectedEdge.toId === 'box', `zoomed-out endpoint drop near box connected to ${connectedEdge.toId}, expected box`);
+  check(connectedEdge.toAnchor?.x === 1 && connectedEdge.toAnchor?.y === 0.5, `zoomed-out endpoint anchor ${JSON.stringify(connectedEdge.toAnchor)}, expected right cardinal anchor`);
+
   const closeHitBox = await page.locator('[data-screen-close="screen"] > circle').first().boundingBox();
   check(Boolean(closeHitBox && closeHitBox.width >= 24 && closeHitBox.height >= 24), `screen-close hit target is not zoom-compensated: ${JSON.stringify(closeHitBox)} at zoom ${zoomedOut}`);
   if (closeHitBox) {

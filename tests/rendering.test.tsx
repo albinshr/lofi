@@ -42,6 +42,28 @@ describe('SVG rendering contract', () => {
     expect(markup).toContain('data-connection-end="to"');
   });
 
+  it('snaps arrow drafts and snap guides to cardinal connection points', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 96 }),
+      makeNode('n2', 'box', { x: 220, y: 10, width: 96, height: 96 })
+    ];
+    const markup = renderToStaticMarkup(
+      <SceneSvg
+        artifact={artifact}
+        selectedIds={[]}
+        interactionMode="arrow"
+        arrowDraft={{ from: { x: 58, y: 58 }, to: { x: 268, y: 58 } }}
+      />
+    );
+
+    expect(markup).toContain('data-arrow-draft="true"');
+    expect(markup).toContain('data-connection-preview="true"');
+    expect(markup).toContain('data-connection-snap-guides="true"');
+    expect(markup).toContain('data-connection-end="from"');
+    expect(markup).toContain('data-connection-end="to"');
+  });
+
   it('frustum-culls offscreen nodes when camera and viewport are provided', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [

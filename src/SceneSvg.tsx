@@ -85,7 +85,15 @@ export function SceneSvg({
   const offsetY = renderCamera.y;
   const renderTransform = `translate(${viewportSize.width / 2} ${viewportSize.height / 2}) scale(${renderCamera.zoom})`;
   const activeConnectionPreview = activeStroke.length > 1 ? connectionPreviewForStroke(artifact, activeStroke, 12 / renderCamera.zoom) : null;
-  const showConnectionAnchors = interactionMode === 'arrow' || Boolean(activeConnectionPreview) || selectedIds.some((id) => edges.some((edge) => edge.id === id));
+  const arrowConnectionPreview = arrowDraft ? connectionPreviewForStroke(artifact, [arrowDraft.from, arrowDraft.to], 12 / renderCamera.zoom) : null;
+  const connectionPreview = activeConnectionPreview ?? arrowConnectionPreview;
+  const renderArrowDraft = arrowDraft
+    ? {
+        from: arrowConnectionPreview?.from ?? arrowDraft.from,
+        to: arrowConnectionPreview?.to ?? arrowDraft.to
+      }
+    : null;
+  const showConnectionAnchors = interactionMode === 'arrow' || Boolean(connectionPreview) || selectedIds.some((id) => edges.some((edge) => edge.id === id));
   const shadowId = `artboard-shadow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   return (
@@ -152,17 +160,17 @@ export function SceneSvg({
           />
         ) : null}
         <ActiveConnectionPreview
-          preview={activeConnectionPreview}
+          preview={connectionPreview}
           zoom={renderCamera.zoom}
           offsetX={offsetX}
           offsetY={offsetY}
         />
-        {arrowDraft ? (
+        {renderArrowDraft ? (
           <g data-arrow-draft="true" pointerEvents="none">
             <path
               d={roughLinePath(
-                { x: arrowDraft.from.x - offsetX, y: arrowDraft.from.y - offsetY },
-                { x: arrowDraft.to.x - offsetX, y: arrowDraft.to.y - offsetY },
+                { x: renderArrowDraft.from.x - offsetX, y: renderArrowDraft.from.y - offsetY },
+                { x: renderArrowDraft.to.x - offsetX, y: renderArrowDraft.to.y - offsetY },
                 'arrow-draft'
               )}
               fill="none"
@@ -172,8 +180,8 @@ export function SceneSvg({
             />
             <path
               d={roughArrowheadPath(
-                { x: arrowDraft.from.x - offsetX, y: arrowDraft.from.y - offsetY },
-                { x: arrowDraft.to.x - offsetX, y: arrowDraft.to.y - offsetY },
+                { x: renderArrowDraft.from.x - offsetX, y: renderArrowDraft.from.y - offsetY },
+                { x: renderArrowDraft.to.x - offsetX, y: renderArrowDraft.to.y - offsetY },
                 'arrow-draft-head'
               )}
               fill="none"

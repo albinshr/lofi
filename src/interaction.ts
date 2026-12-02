@@ -1,5 +1,5 @@
 import type { CameraState } from './camera';
-import { anchoredBoundaryPoint, boundaryConnectionAnchor, boundaryPoint, distance, nearestNodeWithin, simplifyPoints } from './geometry';
+import { anchoredBoundaryPoint, boundaryConnectionAnchor, boundaryPoint, distance, edgeEndpoints, nearestNodeWithin, simplifyPoints } from './geometry';
 import { cloneArtifact } from './scene';
 import { containingScreenId, expandScreenSelection, isScreenNode, syncScreenParents } from './screens';
 import type { Artifact, Bounds, EdgeKind, Point, SceneNode } from './types';
@@ -208,14 +208,16 @@ export function moveEdgeEndpoint(original: Artifact, id: string, end: EdgeEnd, p
   if (!edge) return next;
   const otherId = end === 'from' ? edge.toId : edge.fromId;
   const hit = nearestNodeWithin(next, point, radius, otherId ? [otherId] : []);
+  const currentEnds = edgeEndpoints(next, edge);
+  const toward = end === 'from' ? currentEnds.to : currentEnds.from;
   if (end === 'from') {
     edge.from = { x: point.x, y: point.y };
     edge.fromId = hit?.id ?? null;
-    edge.fromAnchor = hit ? boundaryConnectionAnchor(hit, point, radius, edge.to) : undefined;
+    edge.fromAnchor = hit ? boundaryConnectionAnchor(hit, point, radius, toward) : undefined;
   } else {
     edge.to = { x: point.x, y: point.y };
     edge.toId = hit?.id ?? null;
-    edge.toAnchor = hit ? boundaryConnectionAnchor(hit, point, radius, edge.from) : undefined;
+    edge.toAnchor = hit ? boundaryConnectionAnchor(hit, point, radius, toward) : undefined;
   }
   return next;
 }

@@ -78,6 +78,37 @@
   const toggled = scene().nodes.find(node => node.id === checkbox.id);
   check(toggled?.state === 'checked', `checkbox click produced state ${toggled?.state}, expected checked`);
 
+
+  document.querySelector('[aria-label="Arrow (A)"]').click();
+  await settle();
+  const arrowStartWorld = { x: box.bounds.x + box.bounds.width - 2, y: box.bounds.y + box.bounds.height / 2 };
+  const arrowEndWorld = { x: checkbox.bounds.x + 2, y: checkbox.bounds.y + checkbox.bounds.height / 2 };
+  const arrowStart = screenPoint(arrowStartWorld);
+  const arrowEnd = screenPoint(arrowEndWorld);
+  pointer(svg, 'pointerdown', arrowStart, 1);
+  pointer(canvas, 'pointermove', arrowEnd, 1);
+  await settle();
+  const draftEnds = await (async () => {
+    const camera = window.lofiHost.viewport().camera;
+    return [...document.querySelectorAll('[data-connection-preview="true"] [data-connection-end]')].map((group) => {
+      const circle = group.querySelector('circle');
+      return {
+        end: group.getAttribute('data-connection-end'),
+        x: Number(circle.getAttribute('cx')) + camera.x,
+        y: Number(circle.getAttribute('cy')) + camera.y
+      };
+    });
+  })();
+  const draftFrom = draftEnds.find((entry) => entry.end === 'from');
+  const draftTo = draftEnds.find((entry) => entry.end === 'to');
+  check(Boolean(draftFrom && Math.abs(draftFrom.x - (box.bounds.x + box.bounds.width)) < 0.001 && Math.abs(draftFrom.y - (box.bounds.y + box.bounds.height / 2)) < 0.001), `arrow draft from end did not snap to box right midpoint: ${JSON.stringify(draftEnds)}`);
+  check(Boolean(draftTo && Math.abs(draftTo.x - checkbox.bounds.x) < 0.001 && Math.abs(draftTo.y - (checkbox.bounds.y + checkbox.bounds.height / 2)) < 0.001), `arrow draft to end did not snap to checkbox left midpoint: ${JSON.stringify(draftEnds)}`);
+  pointer(canvas, 'pointerup', arrowEnd);
+  await settle();
+  const connectedArrow = scene().edges.at(-1);
+  check(connectedArrow?.fromAnchor?.x === 1 && connectedArrow?.fromAnchor?.y === 0.5, `arrow tool fromAnchor ${JSON.stringify(connectedArrow?.fromAnchor)}, expected right cardinal anchor`);
+  check(connectedArrow?.toAnchor?.x === 0 && connectedArrow?.toAnchor?.y === 0.5, `arrow tool toAnchor ${JSON.stringify(connectedArrow?.toAnchor)}, expected left cardinal anchor`);
+
   if (failures.length) throw new Error(failures.join('; '));
   return 'shape and arrow tool regression checks passed';
 })()

@@ -2,7 +2,7 @@
   "name": "lofi-canvas",
   "displayName": "LoFi Canvas",
   "description": "Open LoFi, a simple design workspace for technical non-designers, beside your agent chat.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "lofi",
   "license": "MIT",
   "icon": "lofi-icon.png",
