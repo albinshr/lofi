@@ -95,8 +95,7 @@ function rejectPending(error) {
 
 function connectCanvas(ws) {
   if (canvasSocket && canvasSocket.readyState === 1) {
-    ws.close(4009, 'another LoFi canvas is already connected');
-    return;
+    canvasSocket.close(4009, 'another LoFi canvas is already connected');
   }
   canvasSocket = ws;
   ws.on('message', handleCanvasMessage);
