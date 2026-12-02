@@ -2,6 +2,15 @@
   "name": "wireframe",
   "private": true,
   "version": "0.1.0",
+  "description": "Semantic sketchpad for software and AI system design inside agentic development tools.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/albinshr/wireframe.git"
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

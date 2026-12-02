@@ -2,6 +2,10 @@ node_modules/
 dist/
 .DS_Store
 graphify-out/
+.gstack/
+.prefixer/
+extension/wireframe.html
 extension/wireframe-standalone.html
 extension/wireframe-canvas.vsix
 storybook-static/
+*-wireframe-check.png

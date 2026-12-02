@@ -1,0 +1,53 @@
+name: Bug report
+description: Report a reproducible problem in Wireframe
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the problem and where it happened.
+      placeholder: The canvas preview does not appear after...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest sequence or input that reproduces the problem.
+      placeholder: |
+        1. Run npm run dev
+        2. Open the canvas
+        3. Draw...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should Wireframe have done instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.1.0 or a full commit SHA
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: macOS 26, Chrome 143, VS Code 1.x, or IDE name
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors or logs
+      description: Paste relevant browser, IDE, or terminal output. Remove secrets and personal data first.
+      render: shell
+    validations:
+      required: false
