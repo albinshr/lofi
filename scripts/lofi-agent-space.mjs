@@ -161,7 +161,6 @@ const canvasEventsPath = `/events/${encodeURIComponent(token)}`;
 const canvasUrl = `http://${host}:${port}${canvasHttpPath}?k=${encodeURIComponent(canvasAccessKey)}`;
 const canvasWsUrl = `ws://${host}:${port}${canvasWsPath}`;
 const mcpUrl = `http://${host}:${port}${mcpPath}`;
-const canvasEventsUrl = `http://${host}:${port}${canvasEventsPath}`;
 const allowedHostHeaders = new Set([`${host}:${port}`, `localhost:${port}`]);
 const allowedBrowserOrigins = new Set([`http://${host}:${port}`, `http://localhost:${port}`]);
 const standalonePath = fileURLToPath(new URL('../dist/lofi.html', import.meta.url));
