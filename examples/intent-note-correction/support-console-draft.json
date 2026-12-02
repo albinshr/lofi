@@ -1,0 +1,40 @@
+{
+  "title": "Support console review queue",
+  "kind": "ui-wireframe",
+  "template": "desktop",
+  "nodes": [
+    { "id": "screen", "primitive": "group", "role": "screen.desktop", "label": "Support console", "x": 0, "y": 0, "width": 1440, "height": 900, "zIndex": 1 },
+    { "id": "chrome", "role": "browser.chrome", "label": "Support console — operations", "x": 0, "y": 0, "width": 1440, "height": 40, "zIndex": 2, "parentId": "screen" },
+    { "id": "header", "role": "navigation.header", "label": "", "x": 0, "y": 40, "width": 1440, "height": 64, "zIndex": 2, "parentId": "screen" },
+    { "id": "brand", "primitive": "text", "role": "doc.title", "label": "Support console", "x": 24, "y": 52, "width": 180, "height": 32, "parentId": "screen" },
+    { "id": "search", "role": "input", "label": "Search tickets, customers, IDs", "x": 264, "y": 52, "width": 420, "height": 40, "parentId": "screen" },
+    { "id": "openCount", "role": "card", "label": "18 open", "x": 1216, "y": 52, "width": 160, "height": 40, "parentId": "screen" },
+    { "id": "sidebar", "role": "navigation.sidebar", "label": "", "x": 0, "y": 104, "width": 224, "height": 716, "zIndex": 2, "parentId": "screen" },
+    { "id": "navAll", "role": "navigation.item", "label": "All open", "x": 16, "y": 124, "width": 192, "height": 40, "parentId": "screen" },
+    { "id": "navReview", "role": "navigation.item", "label": "Review queue", "x": 16, "y": 172, "width": 192, "height": 40, "parentId": "screen" },
+    { "id": "navEscalations", "role": "navigation.item", "label": "Escalations", "x": 16, "y": 220, "width": 192, "height": 40, "parentId": "screen" },
+    { "id": "queuePanel", "role": "list", "label": "Review queue", "x": 240, "y": 120, "width": 400, "height": 660, "zIndex": 2, "parentId": "screen" },
+    { "id": "queueTitle", "primitive": "text", "role": "doc.title", "label": "Review queue", "x": 256, "y": 136, "width": 180, "height": 24, "parentId": "screen" },
+    { "id": "ticket1", "role": "card", "label": "TCK-1042 · Invoice discrepancy", "x": 256, "y": 168, "width": 368, "height": 92, "parentId": "screen" },
+    { "id": "ticket2", "role": "card", "label": "TCK-1043 · SSO login loop", "x": 256, "y": 276, "width": 368, "height": 92, "parentId": "screen" },
+    { "id": "ticket3", "role": "card", "label": "TCK-1044 · Export missing rows", "x": 256, "y": 384, "width": 368, "height": 92, "parentId": "screen" },
+    { "id": "detailPanel", "role": "content.panel", "label": "Ticket detail", "x": 664, "y": 120, "width": 456, "height": 660, "zIndex": 2, "parentId": "screen" },
+    { "id": "subject", "primitive": "text", "role": "doc.title", "label": "Invoice discrepancy", "x": 688, "y": 148, "width": 300, "height": 32, "parentId": "screen" },
+    { "id": "priority", "role": "dropdown", "label": "High", "x": 996, "y": 148, "width": 100, "height": 36, "parentId": "screen" },
+    { "id": "description", "primitive": "text", "role": "text.block", "label": "Customer reports a duplicated invoice line after the annual plan renewal.", "x": 688, "y": 196, "width": 408, "height": 96, "parentId": "screen" },
+    { "id": "ownerSelect", "role": "dropdown", "label": "Owner: Unassigned", "x": 688, "y": 420, "width": 180, "height": 40, "parentId": "screen" },
+    { "id": "tier2Target", "role": "card", "label": "Tier 2 support", "x": 884, "y": 420, "width": 188, "height": 40, "parentId": "screen" },
+    { "id": "assignBtn", "role": "button", "label": "Assign", "x": 688, "y": 704, "width": 128, "height": 44, "parentId": "screen" },
+    { "id": "escalateBtn", "role": "button", "label": "Escalate", "x": 832, "y": 704, "width": 176, "height": 44, "parentId": "screen" },
+    { "id": "closeBtn", "role": "button", "label": "Close", "x": 1024, "y": 704, "width": 72, "height": 44, "parentId": "screen" },
+    { "id": "contextPanel", "role": "section", "label": "Customer context", "x": 1144, "y": 120, "width": 232, "height": 660, "zIndex": 2, "parentId": "screen" },
+    { "id": "customerName", "primitive": "text", "role": "doc.title", "label": "Acme Manufacturing", "x": 1160, "y": 148, "width": 184, "height": 28, "parentId": "screen" },
+    { "id": "customerMeta", "primitive": "text", "role": "text.block", "label": "Enterprise plan\nUS-East · 14 seats", "x": 1160, "y": 188, "width": 184, "height": 80, "parentId": "screen" },
+    { "id": "sla", "role": "card", "label": "SLA 02:14 remaining", "x": 1160, "y": 296, "width": 184, "height": 44, "parentId": "screen" },
+    { "id": "historyCard", "role": "card", "label": "Recent tickets\nBilling export · SSO access", "x": 1160, "y": 356, "width": 184, "height": 140, "parentId": "screen" }
+  ],
+  "edges": [
+    { "id": "selectFlow", "kind": "arrow", "role": "ui.selects", "label": "opens ticket", "fromId": "ticket1", "toId": "detailPanel" },
+    { "id": "contextFlow", "kind": "arrow", "role": "ui.displays", "label": "customer context", "fromId": "detailPanel", "toId": "contextPanel" }
+  ]
+}

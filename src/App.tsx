@@ -133,8 +133,19 @@ export default function App() {
   const [intentHostPrompt, setIntentHostPrompt] = useState('');
   const [showHotkeys, setShowHotkeys] = useState(false);
   const [emptyStateDismissed, setEmptyStateDismissed] = useState(false);
+  const [focusedObjectId, setFocusedObjectIdState] = useState<string | null>(null);
+  const [creationArm, setCreationArmState] = useState<Tool | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState<{ seq: number; text: string } | null>(null);
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  const previewPanelRef = useRef<HTMLElement>(null);
+  const previewRestoreFocusRef = useRef<HTMLElement | null>(null);
+  const composerRestoreFocusRef = useRef<HTMLElement | null>(null);
+  const textRestoreFocusRef = useRef<HTMLElement | null>(null);
+  const focusedObjectIdRef = useRef<string | null>(null);
+  const creationArmRef = useRef<Tool | null>(null);
+  const spacePanUsedRef = useRef(false);
+  const liveSequenceRef = useRef(0);
   const pagesStateRef = useRef(pagesState);
   const dragRef = useRef<DragState | null>(null);
   const strokeRef = useRef<StrokePoint[]>([]);
@@ -160,6 +171,35 @@ export default function App() {
   const clipboardRef = useRef<SceneClipboardFragment | null>(null);
   const pasteCountRef = useRef(0);
 
+  function setFocusedObjectId(next: string | null): void {
+    focusedObjectIdRef.current = next;
+    setFocusedObjectIdState(next);
+  }
+
+  function setCreationArm(next: Tool | null): void {
+    creationArmRef.current = next;
+    setCreationArmState(next);
+  }
+
+  function announce(message: string): void {
+    liveSequenceRef.current += 1;
+    setLiveAnnouncement({ seq: liveSequenceRef.current, text: message });
+  }
+
+  function captureRestoreFocus(ref: React.MutableRefObject<HTMLElement | null>): void {
+    const active = document.activeElement;
+    ref.current = active instanceof HTMLElement && active !== document.body ? active : viewportRef.current;
+  }
+
+  function restoreFocusWhenOrphaned(ref: React.MutableRefObject<HTMLElement | null>): void {
+    const target = ref.current;
+    ref.current = null;
+    if (!target) return;
+    window.requestAnimationFrame(() => {
+      if (document.activeElement === document.body && target.isConnected) target.focus({ preventScroll: true });
+    });
+  }
+
   function setFeedback(next: string): void {
     feedbackRef.current = next;
     setFeedbackState(next);
@@ -170,6 +210,7 @@ export default function App() {
     previewRef.current = next;
     setPreviewState(next);
     if (previous && previous !== next) reopenPreviewIntentNotes(previous);
+    if (previous && !next) restoreFocusWhenOrphaned(previewRestoreFocusRef);
   }
 
   function setCompareMode(next: boolean): void {
@@ -216,6 +257,28 @@ export default function App() {
   }, [artifact]);
 
   useEffect(() => {
+    const focused = focusedObjectIdRef.current;
+    if (focused && !objectIdsForArtifact(artifact).includes(focused)) setFocusedObjectId(null);
+  }, [artifact]);
+
+  useEffect(() => {
+    if (!preview) return;
+    const frame = window.requestAnimationFrame(() => {
+      previewPanelRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [preview]);
+
+  useEffect(() => {
+    const clearSpacePan = () => {
+      setSpaceDown(false);
+      if (dragRef.current?.type === 'pan') dragRef.current = null;
+    };
+    window.addEventListener('blur', clearSpacePan);
+    return () => window.removeEventListener('blur', clearSpacePan);
+  }, []);
+
+  useEffect(() => {
     if (artifact.nodes.length > 0 || artifact.edges.length > 0) setEmptyStateDismissed(false);
   }, [artifact.nodes.length, artifact.edges.length]);
 
@@ -237,12 +300,6 @@ export default function App() {
   }, [versionHistory]);
 
   useEffect(() => {
-    if (!versionHistoryRef.current && (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0)) {
-      updateVersionHistory(createVersionHistory(artifactRef.current, 'checkpoint', 'Existing working artifact'));
-    }
-  }, []);
-
-  useEffect(() => {
     if (previewRef.current) return;
     const currentArtifact = artifactRef.current;
     if (!(currentArtifact.intentNotes ?? []).some((note) => note.status === 'preview-ready')) return;
@@ -254,6 +311,12 @@ export default function App() {
       }
     }
     setActiveArtifact(next);
+  }, [artifact, preview]);
+
+  useEffect(() => {
+    if (!versionHistoryRef.current && (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0)) {
+      updateVersionHistory(createVersionHistory(artifactRef.current, 'checkpoint', 'Existing working artifact'));
+    }
   }, []);
 
   useEffect(() => {
@@ -404,6 +467,7 @@ export default function App() {
       const activationTarget = isKeyboardActivationTarget(event.target);
       if (event.key === ' ') {
         if (!activationTarget) {
+          if (!event.repeat) spacePanUsedRef.current = false;
           setSpaceDown(true);
           event.preventDefault();
         }
@@ -412,6 +476,21 @@ export default function App() {
       if (isTextInput(event.target)) return;
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
+      if (!mod && !event.altKey && !event.isComposing && (key === '[' || key === ']')) {
+        event.preventDefault();
+        navigateFocusedObject(key === '[' ? 'previous' : 'next');
+        return;
+      }
+      if (!mod && key === 'enter' && creationArmRef.current && isCanvasKeyboardContext(event.target)) {
+        event.preventDefault();
+        performArmedCreation();
+        return;
+      }
+      if (!mod && key === 'enter' && !previewRef.current && focusedObjectIdRef.current && isCanvasKeyboardContext(event.target) && (!activationTarget || (event.target instanceof Element && event.target.closest('[data-object-navigator]')))) {
+        event.preventDefault();
+        activateFocusedObject(event.shiftKey);
+        return;
+      }
       if (mod && key === 'z') {
         event.preventDefault();
         if (event.shiftKey) redo();
@@ -460,7 +539,16 @@ export default function App() {
           return;
         }
         const entry = tools.find(({ shortcut }) => shortcut.toLowerCase() === key);
-        if (entry) setTool(entry.id);
+        if (entry) {
+          setTool(entry.id);
+          const creates = entry.id === 'shape' || entry.id === 'arrow' || entry.id === 'text';
+          if (!event.repeat && creates && isCanvasKeyboardContext(event.target)) {
+            setCreationArm(entry.id);
+            announce(`${entry.label} creation armed. Press Enter to insert at the viewport center, or Escape to cancel.`);
+          } else {
+            setCreationArm(null);
+          }
+        }
         else if (key === 's' && !event.repeat) toggleAutosnap();
       }
       if (key === 'delete' || key === 'backspace') deleteSelection();
@@ -468,7 +556,14 @@ export default function App() {
       if (event.key.startsWith('Arrow')) nudgeSelection(event.key, event.shiftKey ? 8 : 1, event);
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.key === ' ') setSpaceDown(false);
+      if (event.key === ' ') {
+        setSpaceDown(false);
+        const activationTarget = isKeyboardActivationTarget(event.target);
+        if (!activationTarget && !spacePanUsedRef.current && focusedObjectIdRef.current && isCanvasKeyboardContext(event.target)) {
+          activateFocusedObject(false);
+        }
+        spacePanUsedRef.current = false;
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -546,6 +641,145 @@ export default function App() {
     const pasted = pasteClipboardFragment(artifactRef.current, fragment, target);
     commitScene(pasted.artifact);
     setSelection(pasted.selection);
+  }
+
+  function navigateFocusedObject(direction: 'previous' | 'next'): void {
+    const ids = objectIdsForArtifact(artifactRef.current);
+    if (ids.length === 0) {
+      announce('No scene objects are available.');
+      return;
+    }
+    const currentId = focusedObjectIdRef.current;
+    const currentIndex = currentId ? ids.indexOf(currentId) : -1;
+    const nextIndex = currentIndex < 0
+      ? (direction === 'next' ? 0 : ids.length - 1)
+      : (currentIndex + (direction === 'next' ? 1 : -1) + ids.length) % ids.length;
+    const id = ids[nextIndex];
+    setFocusedObjectId(id);
+    ensureObjectVisible(id);
+    announce(`${accessibleObjectName(artifactRef.current, id, nextIndex, ids.length)} focused. Press Enter or Space to select it.`);
+  }
+
+  function activateFocusedObject(additive: boolean): void {
+    const ids = objectIdsForArtifact(artifactRef.current);
+    if (ids.length === 0) {
+      announce('No scene objects are available to select.');
+      return;
+    }
+    let id = focusedObjectIdRef.current;
+    if (!id || !ids.includes(id)) {
+      id = ids[0];
+      setFocusedObjectId(id);
+      ensureObjectVisible(id);
+    }
+    const index = ids.indexOf(id);
+    const name = accessibleObjectName(artifactRef.current, id, index, ids.length);
+    const alreadySelected = selection.includes(id);
+    const nextSelection = additive
+      ? (alreadySelected ? selection.filter((entry) => entry !== id) : [...selection, id])
+      : [id];
+    setSelection(nextSelection);
+    announce(additive
+      ? `${name} ${alreadySelected ? 'removed from' : 'added to'} selection, ${nextSelection.length} selected.`
+      : `${name} selected.`);
+  }
+
+  function onObjectNavigatorKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
+    const key = event.key.toLowerCase();
+    if (key === '[' || key === ']') {
+      event.preventDefault();
+      event.stopPropagation();
+      navigateFocusedObject(key === '[' ? 'previous' : 'next');
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Enter' && creationArmRef.current) performArmedCreation();
+      else activateFocusedObject(event.shiftKey && event.key === 'Enter');
+    }
+  }
+
+  function ensureObjectVisible(id: string): void {
+    const bounds = objectWorldBounds(artifactRef.current, id);
+    if (!bounds) return;
+    const size = viewportSizeRef.current;
+    const current = cameraRef.current;
+    const visible = viewportWorldBounds(current, size);
+    const pad = Math.min(48 / current.zoom, Math.max(0, (visible.maxX - visible.minX) / 4));
+    const padY = Math.min(48 / current.zoom, Math.max(0, (visible.maxY - visible.minY) / 4));
+    const objectWidth = bounds.maxX - bounds.minX;
+    const objectHeight = bounds.maxY - bounds.minY;
+    const visibleWidth = visible.maxX - visible.minX;
+    const visibleHeight = visible.maxY - visible.minY;
+    let x = current.x;
+    let y = current.y;
+    if (objectWidth >= visibleWidth - pad * 2) x = (bounds.minX + bounds.maxX) / 2;
+    else if (bounds.minX < visible.minX + pad) x -= visible.minX + pad - bounds.minX;
+    else if (bounds.maxX > visible.maxX - pad) x += bounds.maxX - (visible.maxX - pad);
+    if (objectHeight >= visibleHeight - padY * 2) y = (bounds.minY + bounds.maxY) / 2;
+    else if (bounds.minY < visible.minY + padY) y -= visible.minY + padY - bounds.minY;
+    else if (bounds.maxY > visible.maxY - padY) y += bounds.maxY - (visible.maxY - padY);
+    if (x !== current.x || y !== current.y) applyCamera({ ...current, x, y });
+  }
+
+  function viewportCenterWorld(): Point {
+    const size = viewportSizeRef.current;
+    return screenToWorld({ x: size.width / 2, y: size.height / 2 }, cameraRef.current, size);
+  }
+
+  function performArmedCreation(): boolean {
+    const armed = creationArmRef.current;
+    if (!armed || editingLocked()) return false;
+    setCreationArm(null);
+    const center = viewportCenterWorld();
+    if (armed === 'text') {
+      startTextEditing(center);
+      announce('Text editing opened at the viewport center. Type text, then press Control or Command Enter to save.');
+      return true;
+    }
+    if (armed === 'shape') {
+      const width = 160 / cameraRef.current.zoom;
+      const height = 96 / cameraRef.current.zoom;
+      const next = cloneArtifact(artifactRef.current);
+      const id = allocateNodeId(next);
+      next.nodes.push(makeNode(id, 'box', { x: center.x - width / 2, y: center.y - height / 2, width, height }, {
+        role: 'unknown',
+        confidence: 1,
+        snapped: true,
+        sizeQuantum: 24,
+        zIndex: 10 + next.nodes.length,
+        style: { strokeWidth: 2 }
+      }));
+      const created = next.nodes.find((node) => node.id === id);
+      if (created) created.parentId = containingScreenId(next, created.bounds);
+      commitScene(next);
+      setSelection([id]);
+      setFocusedObjectId(id);
+      announce(`Box ${id} inserted at the viewport center and selected.`);
+      return true;
+    }
+    if (armed === 'arrow') {
+      const next = cloneArtifact(artifactRef.current);
+      const id = allocateEdgeId(next);
+      const halfLength = 64 / cameraRef.current.zoom;
+      next.edges.push(makeEdge(id, 'arrow', { x: center.x - halfLength, y: center.y }, { x: center.x + halfLength, y: center.y }, {
+        confidence: 1,
+        role: 'unknown',
+        strokeWidth: 2
+      }));
+      commitScene(next);
+      setSelection([id]);
+      setFocusedObjectId(id);
+      announce(`Arrow ${id} inserted at the viewport center and selected.`);
+      return true;
+    }
+    return false;
+  }
+
+  function isCanvasKeyboardContext(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    return target === viewportRef.current || Boolean(target.closest('[data-lofi-scene], [data-object-navigator]'));
   }
 
 
@@ -720,6 +954,7 @@ export default function App() {
     if (event.button !== 0 || editingLocked()) return;
     const point = toWorld(event);
     if (spaceDown) {
+      spacePanUsedRef.current = true;
       dragRef.current = { type: 'pan', startClient: { x: event.clientX, y: event.clientY }, startCamera: cameraRef.current };
     } else if (tool === 'shape') {
       dragRef.current = { type: 'draw' };
@@ -965,6 +1200,7 @@ export default function App() {
     const targetId = selection[0];
     const target = intentTargetForId(artifactRef.current, targetId);
     if (!target) return false;
+    captureRestoreFocus(composerRestoreFocusRef);
     setIntentComposer({
       noteId: null,
       targetId,
@@ -986,6 +1222,7 @@ export default function App() {
     const target = intentTargetForId(currentArtifact, targetId);
     const point = target?.point ?? note.anchor;
     if (!point) return;
+    captureRestoreFocus(composerRestoreFocusRef);
     setIntentComposer({
       noteId: note.id,
       targetId,
@@ -1025,6 +1262,7 @@ export default function App() {
     }
     setActiveArtifact(next);
     setIntentComposer(null);
+    restoreFocusWhenOrphaned(composerRestoreFocusRef);
   }
 
   function deleteIntentComposerNote(): void {
@@ -1035,10 +1273,12 @@ export default function App() {
     next.intentNotes = remaining.length > 0 ? remaining : undefined;
     setActiveArtifact(next);
     setIntentComposer(null);
+    restoreFocusWhenOrphaned(composerRestoreFocusRef);
   }
 
   function cancelIntentComposer(): void {
     setIntentComposer(null);
+    restoreFocusWhenOrphaned(composerRestoreFocusRef);
   }
 
   function sendOpenIntentNotes(): LofiHostResult {
@@ -1137,6 +1377,7 @@ export default function App() {
   }
 
   function startTextEditing(point: Point, node?: SceneNode): void {
+    captureRestoreFocus(textRestoreFocusRef);
     setTextEditingState({
       id: node?.id ?? null,
       x: node?.bounds.x ?? point.x,
@@ -1148,12 +1389,14 @@ export default function App() {
 
   function cancelTextEditing(): void {
     setTextEditingState(null);
+    restoreFocusWhenOrphaned(textRestoreFocusRef);
   }
 
   function finishTextEditing(): void {
     const edit = editingTextRef.current;
     if (!edit || editingLocked()) return;
     setTextEditingState(null);
+    restoreFocusWhenOrphaned(textRestoreFocusRef);
     const label = edit.value.replace(/\s+$/,'');
     const currentArtifact = artifactRef.current;
     if (!label) {
@@ -1283,6 +1526,11 @@ export default function App() {
   }
 
   function handleEscape(): void {
+    if (creationArmRef.current) {
+      setCreationArm(null);
+      announce('Keyboard creation canceled.');
+      return;
+    }
     if (intentComposerRef.current) {
       cancelIntentComposer();
       return;
@@ -1562,9 +1810,11 @@ export default function App() {
   }
 
   function activatePreview(nextPreview: RefinementPreview, sourceNoteIds: string[] = []): void {
+    if (!previewRef.current) captureRestoreFocus(previewRestoreFocusRef);
     setCompareMode(false);
     setCompareSide('current');
     setPreview(nextPreview);
+    announce('Agent preview ready. Review the recognized input, inferred action, and affected targets; press Enter to apply or Escape to cancel.');
     markIntentNotesPreviewReady(sourceNoteIds);
     nextPreview.coordinationDigest = coordinationDigest(artifactRef.current);
     if (sourceNoteIds.length > 0) {
@@ -1611,7 +1861,7 @@ export default function App() {
       note: explanation.note,
       ...(sourceNoteIds.length > 0 ? { sourceNoteIds } : {}),
       ...(noteGroups.length > 0 ? { noteGroups } : {}),
-      ...(replacement ? { noteChanges: replacementIntentNoteChanges(baseArtifact, stagedResultArtifact) } : {})
+      ...(replacement ? { noteChanges: replacementIntentNoteChanges(baseArtifact, stagedResultArtifact, sourceNoteIds) } : {})
     };
     activatePreview(nextPreview, sourceNoteIds);
     return agentResult(true, 'Patch preview ready. Apply it only if the interpretation is correct.');
@@ -1979,6 +2229,12 @@ export default function App() {
   const openIntentNoteCount = (artifact.intentNotes ?? []).filter((note) => note.status === 'open').length;
   const pendingIntentNoteCount = (artifact.intentNotes ?? []).filter((note) => note.status === 'queued' || note.status === 'interpreting' || note.status === 'preview-ready' || note.status === 'stale').length;
   const showIntentBatch = !compareMode && openIntentNoteCount + pendingIntentNoteCount > 0;
+  const sceneObjectIds = objectIdsForArtifact(artifact);
+  const focusedObjectIndex = focusedObjectId ? sceneObjectIds.indexOf(focusedObjectId) : -1;
+  const focusedObjectName = focusedObjectId && focusedObjectIndex >= 0
+    ? accessibleObjectName(artifact, focusedObjectId, focusedObjectIndex, sceneObjectIds.length)
+    : null;
+  const armedToolLabel = creationArm ? tools.find((entry) => entry.id === creationArm)?.label ?? creationArm : null;
 
   return (
     <div className="app-shell">
@@ -1991,7 +2247,10 @@ export default function App() {
               className={`tool-button ${tool === entry.id ? 'active' : ''}`}
               aria-pressed={tool === entry.id}
               aria-keyshortcuts={entry.shortcut}
-              onClick={() => setTool(entry.id)}
+              onClick={() => {
+                setCreationArm(null);
+                setTool(entry.id);
+              }}
               aria-label={`${entry.label} (${entry.shortcut})`}
               title={`${entry.label} (${entry.shortcut})`}
             >
@@ -2034,8 +2293,11 @@ export default function App() {
           onClick={() => setShowHotkeys((visible) => !visible)}
         >?</button>
         {showHotkeys ? (
-          <div className="hotkey-guide" role="dialog" aria-label="Keyboard shortcuts">
+          <div className="hotkey-guide" role="region" aria-label="Keyboard shortcuts">
             <div className="hotkey-row"><span>Select / Shape / Arrow / Erase / Text</span><kbd>V D A E T</kbd></div>
+            <div className="hotkey-row"><span>Previous / next scene object</span><kbd>[ ]</kbd></div>
+            <div className="hotkey-row"><span>Select focused object / multi-toggle</span><kbd>Enter Space · ⇧Enter</kbd></div>
+            <div className="hotkey-row"><span>Centered Text / Shape / Arrow</span><kbd>T D A then Enter</kbd></div>
             <div className="hotkey-row"><span>Autosnap</span><kbd>S</kbd></div>
             <div className="hotkey-row"><span>Create intent note for selection</span><kbd>C</kbd></div>
             <div className="hotkey-row"><span>Apply agent preview</span><kbd>Enter</kbd></div>
@@ -2054,9 +2316,15 @@ export default function App() {
       <main
         className="canvas-viewport"
         ref={viewportRef}
+        tabIndex={0}
+        aria-label="Drawing canvas. Use left and right bracket to move object focus, Enter or Space to select, and arrow keys to move the selection."
         onPointerDown={(event) => {
           setShowHotkeys(false);
+          if (creationArmRef.current) setCreationArm(null);
+          const chromeTarget = event.target instanceof Element && event.target.closest('button, input, textarea, select, summary, .preview-panel, .selection-context, .version-controls, .intent-batch, .intent-composer, .compare-chrome, .object-navigator, .empty-state');
+          if (!chromeTarget) event.currentTarget.focus({ preventScroll: true });
           if (spaceDown && !dragRef.current) {
+            spacePanUsedRef.current = true;
             dragRef.current = { type: 'pan', startClient: { x: event.clientX, y: event.clientY }, startCamera: cameraRef.current };
           }
         }}
@@ -2068,11 +2336,38 @@ export default function App() {
         }}
         onDrop={onCanvasDrop}
       >
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-live-announcements="true">
+          {liveAnnouncement ? <span key={liveAnnouncement.seq}>{liveAnnouncement.text}</span> : null}
+        </div>
+        <div className="object-navigator" data-object-navigator="true" onPointerDown={(event) => event.stopPropagation()}>
+          <button
+            type="button"
+            className="object-navigator-button"
+            data-focused-object={focusedObjectId ?? ''}
+            data-creation-arm={creationArm ?? ''}
+            disabled={sceneObjectIds.length === 0 && !creationArm}
+            aria-label={focusedObjectName ? `${focusedObjectName}. Press Enter or Space to select it; press Shift Enter to toggle it in the selection.` : 'Scene object cursor. Use left and right bracket to focus previous or next scene objects.'}
+            aria-describedby="object-navigator-help"
+            title="Scene object navigator ([ / ])"
+            onKeyDown={onObjectNavigatorKeyDown}
+            onClick={() => {
+              if (creationArmRef.current) return;
+              if (focusedObjectIdRef.current) activateFocusedObject(false);
+              else navigateFocusedObject('next');
+            }}
+          >
+            {armedToolLabel ? `${armedToolLabel} + Enter` : focusedObjectName ? `Object ${focusedObjectIndex + 1}/${sceneObjectIds.length}` : `${sceneObjectIds.length} objects`}
+          </button>
+          <p id="object-navigator-help" className="sr-only">
+            Use left bracket for the previous object and right bracket for the next object. Enter or Space selects the focused object. Shift Enter toggles it in the current selection. Press T, D, or A and then Enter to create text, a box, or an arrow at the viewport center.
+          </p>
+        </div>
         <SceneSvg
           artifact={renderedArtifact}
           camera={camera}
           viewport={viewportSize}
           selectedIds={compareMode ? [] : selection.filter((id) => id !== editingText?.id)}
+          focusedObjectId={compareMode ? null : focusedObjectId}
           affectedIds={preview?.affectedTargets ?? []}
           replacementArtifact={replacementPreview ? previewPostPatchArtifact : null}
           patchPreviewArtifact={replacementPreview ? null : previewPostPatchArtifact}
@@ -2114,6 +2409,10 @@ export default function App() {
           const open = note.status === 'open' && !note.resolution;
           const number = note.id.replace(/^c/, '') || note.id;
           const targetText = targetId ? ` for ${targetId}` : '';
+          const resolutionText = note.resolution?.summary ? ` Resolution: ${note.resolution.summary}` : '';
+          const accessibleText = open
+            ? `Edit intent note ${note.id}${targetText}: ${note.body}`
+            : `Intent note ${note.id}${targetText}, status ${note.status}: ${note.body}.${resolutionText}`;
           return (
             <button
               key={note.id}
@@ -2122,14 +2421,14 @@ export default function App() {
               style={{ left, top }}
               data-intent-note-pin={note.id}
               data-status={note.status}
-              aria-label={open ? `Edit intent note ${note.id}${targetText}` : `Intent note ${note.id}${targetText}: ${note.body}`}
-              title={note.body}
-              aria-disabled={!open}
-              tabIndex={open ? 0 : -1}
+              aria-label={accessibleText}
+              title={open ? note.body : `${note.body}${resolutionText}`}
+              tabIndex={0}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
                 if (open) openIntentNoteComposer(note.id);
+                else announce(`Intent note ${note.id}, status ${note.status}.${resolutionText || ` ${note.body}`}`);
               }}
             >{number}</button>
           );
@@ -2142,12 +2441,13 @@ export default function App() {
             style={intentComposerPosition}
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <div className="intent-composer-target">
+            <div className="intent-composer-target" id="intent-composer-target-context">
               <span>{intentComposer.targetLabel}</span>
               <span className="intent-composer-id">{intentComposer.targetId}</span>
             </div>
             <textarea
               aria-label="Intent note instruction"
+              aria-describedby="intent-composer-target-context"
               value={intentComposer.value}
               autoFocus
               rows={4}
@@ -2341,7 +2641,13 @@ export default function App() {
         ) : null}
 
         {preview ? (
-          <aside className="preview-panel" aria-label="Agent preview" onPointerDown={(event) => event.stopPropagation()}>
+          <aside
+            className="preview-panel"
+            ref={previewPanelRef}
+            tabIndex={-1}
+            aria-label="Agent preview"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
             <h2>Agent preview</h2>
             <p className="preview-base">
               Base rev {preview.baseRev}
@@ -2450,7 +2756,7 @@ function isBlankString(value: unknown): boolean {
 }
 
 function hasBlankSourceNoteReference(patch: ScenePatch, explanation: LofiHostPatchExplanation): boolean {
-  if (patch.ops.some((op) => isBlankString(op.sourceNoteId))) return true;
+  if (patch.ops.some((op) => op && isBlankString(op.sourceNoteId))) return true;
   if (isBlankString(explanation.sourceNoteId)) return true;
   if ((explanation.sourceNoteIds ?? []).some(isBlankString)) return true;
   if ((explanation.noteIds ?? []).some(isBlankString)) return true;
@@ -2480,15 +2786,24 @@ function validatePreviewCoordination(preview: RefinementPreview, artifact: Artif
       return `Preview is stale: intent note ${snapshot.id} changed after staging. ${recoveryAdvice}`;
     }
   }
-  if (preview.coordinationDigest && preview.coordinationDigest !== coordinationDigest(artifact)) {
+  const replacement = preview.patch.ops.some((op) => op.op === 'replaceArtifact');
+  if (replacement && preview.coordinationDigest && preview.coordinationDigest !== coordinationDigest(artifact)) {
     return `Preview is stale because intent notes changed after staging. ${recoveryAdvice}`;
   }
   return null;
 }
 
-function replacementIntentNoteChanges(before: Artifact, after: Artifact): ReplacementNoteChanges {
+function replacementIntentNoteChanges(before: Artifact, after: Artifact, sourceNoteIds: string[] = []): ReplacementNoteChanges {
+  const sourceIds = new Set(sourceNoteIds);
   const beforeNotes = new Map((before.intentNotes ?? []).map((note) => [note.id, note]));
-  const afterNotes = new Map((after.intentNotes ?? []).map((note) => [note.id, note]));
+  const afterNotes = new Map((after.intentNotes ?? []).map((note) => {
+    if (!sourceIds.has(note.id) || note.status === 'dismissed') return [note.id, note];
+    return [note.id, {
+      ...note,
+      status: 'applied' as const,
+      resolution: note.resolution ?? { summary: 'applied by preview' }
+    }];
+  }));
   const added = [...afterNotes.keys()].filter((id) => !beforeNotes.has(id)).sort();
   const removed = [...beforeNotes.keys()].filter((id) => !afterNotes.has(id)).sort();
   const changed = [...beforeNotes.keys()].filter((id) => {
@@ -2529,7 +2844,7 @@ function collectSourceNoteIds(patch: ScenePatch, explanation: LofiHostPatchExpla
     const id = value.trim();
     if (id && !ids.includes(id)) ids.push(id);
   };
-  for (const op of patch.ops) add(op.sourceNoteId);
+  for (const op of patch.ops) if (op) add(op.sourceNoteId);
   add(explanation.sourceNoteId);
   for (const id of explanation.sourceNoteIds ?? []) add(id);
   for (const id of explanation.noteIds ?? []) add(id);
@@ -2697,8 +3012,50 @@ function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
+function objectIdsForArtifact(artifact: Artifact): string[] {
+  return [...artifact.nodes.map((node) => node.id), ...artifact.edges.map((edge) => edge.id)];
+}
+
+function objectWorldBounds(artifact: Artifact, id: string): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  const node = artifact.nodes.find((entry) => entry.id === id);
+  if (node) {
+    return {
+      minX: node.bounds.x,
+      minY: node.bounds.y,
+      maxX: node.bounds.x + node.bounds.width,
+      maxY: node.bounds.y + node.bounds.height
+    };
+  }
+  const edge = artifact.edges.find((entry) => entry.id === id);
+  if (!edge) return null;
+  const endpoints = edgeEndpoints(artifact, edge);
+  return {
+    minX: Math.min(endpoints.from.x, endpoints.to.x),
+    minY: Math.min(endpoints.from.y, endpoints.to.y),
+    maxX: Math.max(endpoints.from.x, endpoints.to.x),
+    maxY: Math.max(endpoints.from.y, endpoints.to.y)
+  };
+}
+
+function accessibleObjectName(artifact: Artifact, id: string, index = -1, total = 0): string {
+  const position = index >= 0 && total > 0 ? `, object ${index + 1} of ${total}` : '';
+  const node = artifact.nodes.find((entry) => entry.id === id);
+  if (node) {
+    const kind = node.primitive === 'group' && node.role.startsWith('screen.') ? 'screen' : node.primitive;
+    const role = node.role !== 'unknown' && node.role !== node.primitive ? ` ${node.role}` : '';
+    const label = node.label.trim() ? ` “${node.label.trim()}”` : '';
+    return `${kind}${role}${label} ${node.id}${position}`;
+  }
+  const edge = artifact.edges.find((entry) => entry.id === id);
+  if (!edge) return `Scene object ${id}${position}`;
+  const label = edge.label.trim() ? ` “${edge.label.trim()}”` : '';
+  const from = edge.fromId ? ` from ${edge.fromId}` : '';
+  const to = edge.toId ? ` to ${edge.toId}` : '';
+  return `${edge.kind}${label} ${edge.id}${from}${to}${position}`;
+}
+
 function isKeyboardActivationTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest('button, a, input, textarea, select, [role="button"], [contenteditable]'));
+  return target instanceof Element && Boolean(target.closest('button, a, input, textarea, select, summary, [role="button"], [contenteditable]'));
 }
 
 function compareBaseVersion(history: VersionHistory | null): ArtifactVersion | null {
@@ -2800,7 +3157,11 @@ function preserveIdCounters(snapshot: Artifact, current: Artifact, minimumRev = 
   restored.metadata.nextNode = Math.max(Number(restored.metadata.nextNode ?? 1), Number(current.metadata.nextNode ?? 1));
   restored.metadata.nextEdge = Math.max(Number(restored.metadata.nextEdge ?? 1), Number(current.metadata.nextEdge ?? 1));
   if (restored.metadata.nextNote !== undefined || current.metadata.nextNote !== undefined) {
-    restored.metadata.nextNote = Math.max(Number(restored.metadata.nextNote ?? 1), Number(current.metadata.nextNote ?? 1));
+    restored.metadata.nextNote = Math.max(validIdCounter(restored.metadata.nextNote), validIdCounter(current.metadata.nextNote));
   }
   return restored;
+}
+
+function validIdCounter(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : 1;
 }

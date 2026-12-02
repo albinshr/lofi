@@ -1124,3 +1124,94 @@ button.active {
     max-width: none;
   }
 }
+
+.canvas-viewport:focus-visible {
+  outline: 2px solid var(--lf-color-accent, var(--wf-color-accent));
+  outline-offset: -2px;
+}
+
+.object-navigator {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  z-index: 21;
+  transform: translateY(-50%);
+}
+
+.object-navigator-button {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.object-navigator-button:focus-visible {
+  position: static;
+  width: auto;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  clip: auto;
+  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  box-shadow: 0 4px 18px rgb(var(--lf-shadow-rgb) / 0.16);
+}
+
+.preview-panel:focus {
+  outline: 2px solid var(--lf-color-accent, var(--wf-color-accent));
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .toolbar {
+    right: 8px;
+    left: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 16px);
+    white-space: normal;
+    transform: none;
+  }
+
+  .tool-group {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .hotkey-guide {
+    right: 0;
+    width: min(250px, calc(100vw - 32px));
+  }
+
+  .version-controls {
+    right: 8px;
+    left: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 16px);
+    white-space: normal;
+    transform: none;
+  }
+
+  .version-readout {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    min-width: 0;
+    order: -1;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .compare-chrome {
+    right: 8px;
+    left: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    white-space: normal;
+  }
+}

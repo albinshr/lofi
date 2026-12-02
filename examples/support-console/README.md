@@ -2,7 +2,7 @@
 
 This is the canonical beachhead example: a dense internal tool is corrected before implementation instead of being re-prompted from scratch. The scene is a desktop support console/review queue with navigation, a dense queue, ticket detail, customer context, assignment, escalation, and close actions.
 
-The proof intentionally does **not** use intent notes. The correction path uses only direct selection edits, ordinary scene semantics, the host preview boundary, version controls, approval, and implementation handoff.
+The proof intentionally does **not** use intent notes. The correction path uses only direct selection edits, ordinary scene semantics, the host preview boundary, version controls, approval, and implementation handoff. For the companion object-anchored intent-note proof on a reduced version of this scene, see [`../intent-note-correction/README.md`](../intent-note-correction/README.md).
 
 ## Files
 

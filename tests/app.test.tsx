@@ -83,7 +83,7 @@ describe('minimal app shell', () => {
     expect(markup).toContain('data-status="applied"');
     expect(markup).not.toContain('data-intent-note-pin="c3"');
     expect(markup).not.toContain('data-node-id="c1"');
-    expect(markup).toContain('aria-label="Edit intent note c1 for n1"');
+    expect(markup).toContain('aria-label="Edit intent note c1 for n1: make this clearer"');
   });
 
   it('exposes version navigation, compare, and approve controls when version history exists', () => {

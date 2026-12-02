@@ -26,6 +26,7 @@ interface SceneSvgProps {
   camera?: CameraState;
   viewport?: ViewportSize;
   selectedIds: string[];
+  focusedObjectId?: string | null;
   affectedIds?: string[];
   replacementArtifact?: Artifact | null;
   patchPreviewArtifact?: Artifact | null;
@@ -47,6 +48,7 @@ export function SceneSvg({
   camera,
   viewport,
   selectedIds,
+  focusedObjectId = null,
   affectedIds = [],
   replacementArtifact = null,
   patchPreviewArtifact = null,
@@ -189,6 +191,9 @@ export function SceneSvg({
             strokeWidth={1 / renderCamera.zoom}
             pointerEvents="none"
           />
+        ) : null}
+        {focusedObjectId ? (
+          <ObjectFocusHalo artifact={artifact} id={focusedObjectId} zoom={renderCamera.zoom} offsetX={offsetX} offsetY={offsetY} />
         ) : null}
         {selectedIds.map((id) => {
           const node = artifact.nodes.find((entry) => entry.id === id);
@@ -1037,6 +1042,10 @@ function EdgeShape({
       data-role={edge.role}
       data-from={edge.fromId ?? `${Math.round(edge.from.x)},${Math.round(edge.from.y)}`}
       data-to={edge.toId ?? `${Math.round(edge.to.x)},${Math.round(edge.to.y)}`}
+      data-from-x={worldEndpoints.from.x}
+      data-from-y={worldEndpoints.from.y}
+      data-to-x={worldEndpoints.to.x}
+      data-to-y={worldEndpoints.to.y}
       onPointerDown={(event) => onPointerDown?.(event, edge.id)}
     >
       {affected ? (
@@ -1087,6 +1096,67 @@ function EdgeShape({
         </text>
       ) : null}
     </g>
+  );
+}
+
+function ObjectFocusHalo({
+  artifact,
+  id,
+  zoom,
+  offsetX,
+  offsetY
+}: {
+  artifact: Artifact;
+  id: string;
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+}) {
+  const node = artifact.nodes.find((entry) => entry.id === id);
+  const gap = 5 / zoom;
+  if (node) {
+    const shifted = shiftNode(node, offsetX, offsetY);
+    const corners = cornerMetricsForNode(node);
+    return (
+      <path
+        data-object-focus-halo={id}
+        d={continuousSquirclePath(
+          {
+            x: shifted.bounds.x - gap,
+            y: shifted.bounds.y - gap,
+            width: shifted.bounds.width + gap * 2,
+            height: shifted.bounds.height + gap * 2
+          },
+          corners.radius + gap,
+          corners.smoothing
+        )}
+        fill="none"
+        stroke="var(--lf-color-accent, var(--wf-color-accent))"
+        strokeWidth="3"
+        vectorEffect="non-scaling-stroke"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pointerEvents="none"
+      />
+    );
+  }
+  const edge = artifact.edges.find((entry) => entry.id === id);
+  if (!edge) return null;
+  const endpoints = edgeEndpoints(artifact, edge);
+  return (
+    <line
+      data-object-focus-halo={id}
+      x1={endpoints.from.x - offsetX}
+      y1={endpoints.from.y - offsetY}
+      x2={endpoints.to.x - offsetX}
+      y2={endpoints.to.y - offsetY}
+      stroke="var(--lf-color-accent, var(--wf-color-accent))"
+      strokeWidth="5"
+      vectorEffect="non-scaling-stroke"
+      opacity="0.7"
+      strokeLinecap="round"
+      pointerEvents="none"
+    />
   );
 }
 

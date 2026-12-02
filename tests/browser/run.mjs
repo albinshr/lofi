@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
@@ -9,7 +9,7 @@ const root = dirname(dirname(browserDir));
 const requested = process.argv.slice(2);
 const files = requested.length > 0
   ? requested
-  : readdirSync(browserDir).filter((file) => file.endsWith('.js')).sort();
+  : readdirSync(browserDir).filter((file) => file.endsWith('.js') || file.endsWith('.playwright.mjs')).sort();
 
 let server;
 let browser;
@@ -37,7 +37,9 @@ try {
       await page.evaluate(() => localStorage.clear());
       await page.reload();
       await page.waitForFunction(() => window.lofiHost?.format === 'lofi-host-api/v1');
-      const result = await page.evaluate(readFileSync(join(browserDir, file), 'utf8'));
+      const result = file.endsWith('.playwright.mjs')
+        ? await (await import(pathToFileURL(join(browserDir, file)).href)).default(page)
+        : await page.evaluate(readFileSync(join(browserDir, file), 'utf8'));
       if (pageErrors.length > 0) throw new Error(`browser page error(s): ${pageErrors.join(' | ')}`);
       console.log(`PASS ${file}: ${result}`);
     } catch (error) {

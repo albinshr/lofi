@@ -151,6 +151,16 @@
   reopenButton?.click();
   await settle();
   check(noteStatus(raceNote) === 'open', `reopen recovery did not reopen the preview-ready note; status is ${noteStatus(raceNote)}; all notes ${(scene().intentNotes ?? []).map(entry => `${entry.id}:${entry.status}`).join(',')}; seeking ${raceNote}`);
+  document.querySelector(`[data-intent-note-pin="${raceNote}"]`)?.click();
+  await settle();
+  const raceEditor = document.querySelector('.intent-composer textarea');
+  check(Boolean(raceEditor), 'reopened race note did not open for editing');
+  if (raceEditor) {
+    await typeText(raceEditor, 'user edited the note after staging');
+    document.querySelector('[aria-label="Save intent note"]')?.click();
+    await settle();
+  }
+  check(note(raceNote)?.body === 'user edited the note after staging', 'race note body edit did not save');
   check(host.summary().preview?.stale === true, 'note mutation after staging did not mark the replacement preview stale');
   check(Boolean(document.querySelector('[data-preview-stale="true"]')), 'stale replacement warning is not visible before apply');
   const racedApply = await host.applyPreview();
@@ -160,6 +170,21 @@
   check(scene().title === 'Note safety', 'raced replacement apply mutated the artifact title');
   check((await host.cancelPreview()).ok, 'could not cancel stale replacement preview');
   await settle();
+
+  const cleanCompact = host.scene();
+  const cleanReplacement = structuredClone(cleanCompact);
+  cleanReplacement.title = 'Clean replacement applied';
+  cleanReplacement.nodes.find(node => node.id === 'cta').label = 'Clean replacement';
+  const cleanStage = await host.stagePatch({
+    baseRev: cleanCompact.rev,
+    ops: [{ op: 'replaceArtifact', artifact: cleanReplacement, sourceNoteId: raceNote }]
+  }, { inferredActions: ['replace the artifact and resolve the source note'] });
+  check(cleanStage.ok, `unraced replacement with note provenance did not stage: ${cleanStage.message}`);
+  const cleanApply = await host.applyPreview();
+  check(cleanApply.ok, `unraced replacement with note provenance did not apply: ${cleanApply.message}`);
+  await settle();
+  check(scene().title === 'Clean replacement applied', 'unraced replacement did not apply its visual change');
+  check(noteStatus(raceNote) === 'applied' && Boolean(note(raceNote)?.resolution), 'unraced replacement did not resolve its source note');
 
   const movePatch = await host.stagePatch({ baseRev: scene().rev, ops: [{ op: 'move', id: 'cta', x: 120, y: 24 }] }, {});
   check(movePatch.ok, `visual move patch did not stage: ${movePatch.message}`);

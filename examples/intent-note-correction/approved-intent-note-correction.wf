@@ -1,0 +1,38 @@
+!wf 1
+a|a1|ui-wireframe|desktop|ready|1|Support console review queue|createdBy=agent|importedVia=scene-import|nextNote=3|updatedBy=agent
+d|source=agent
+n|screen|group|0|0|1440|900|screen.desktop|Support console||1|confidence=.8
+n|chrome|box|0|0|1440|40|browser.chrome|Support console — operations|screen|2|confidence=.8
+n|header|box|0|40|1440|64|navigation.header||screen|2|confidence=.8
+n|brand|text|24|52|180|32|doc.title|Support console|screen|13|confidence=.8
+n|search|box|264|52|420|40|input|Search tickets, customers, IDs|screen|14|confidence=.8
+n|openCount|box|1216|52|160|40|card|18 open|screen|15|confidence=.8
+n|sidebar|box|0|104|224|716|navigation.sidebar||screen|2|confidence=.8
+n|navAll|box|16|124|192|40|navigation.item|All open|screen|17|confidence=.8
+n|navReview|box|16|172|192|40|navigation.item|Review queue|screen|18|confidence=.8
+n|navEscalations|box|16|220|192|40|navigation.item|Escalations|screen|19|confidence=.8
+n|queuePanel|box|240|120|400|660|list|Review queue|screen|2|confidence=.8
+n|queueTitle|text|256|136|180|24|doc.title|Review queue|screen|21|confidence=.8
+n|ticket1|box|256|168|368|92|card|TCK-1042 · Invoice discrepancy|screen|22|confidence=.8
+n|ticket2|box|256|276|368|92|card|TCK-1043 · SSO login loop|screen|23|confidence=.8
+n|ticket3|box|256|384|368|92|card|TCK-1044 · Export missing rows|screen|24|confidence=.8
+n|detailPanel|box|664|120|456|660|content.panel|Ticket detail|screen|2|confidence=.8
+n|subject|text|688|148|300|32|doc.title|Invoice discrepancy|screen|26|confidence=.8
+n|priority|box|996|148|100|36|dropdown|High|screen|27|confidence=.8
+n|description|text|688|196|408|96|text.block|Customer reports a duplicated invoice line after the annual plan renewal.|screen|28|confidence=.8
+n|ownerSelect|box|688|420|180|40|dropdown|Owner: Unassigned|screen|29|confidence=.8
+n|tier2Target|box|884|420|188|40|card|Tier 2 support|screen|30|confidence=.8
+n|assignBtn|box|688|704|128|44|button|Assign|screen|31|confidence=.8
+n|escalateBtn|box|832|704|176|44|button|Escalate|screen|32|confidence=.8
+n|closeBtn|box|1024|704|72|44|button|Close|screen|33|confidence=.8
+n|contextPanel|box|1144|120|232|660|section|Customer context|screen|2|confidence=.8
+n|customerName|text|1160|148|184|28|doc.title|Acme Manufacturing|screen|35|confidence=.8
+n|customerMeta|text|1160|188|184|80|text.block|Enterprise plan\nUS-East · 14 seats|screen|36|confidence=.8
+n|sla|box|1160|296|184|44|card|SLA 02:14 remaining|screen|37|confidence=.8
+n|historyCard|box|1160|356|184|140|card|Recent tickets\nBilling export · SSO access|screen|38|confidence=.8
+e|selectFlow|arrow|ticket1|detailPanel|ui.selects|opens ticket|confidence=.8
+e|contextFlow|arrow|detailPanel|contextPanel|ui.displays|customer context|confidence=.8
+e|assignFlow|arrow|assignBtn|ownerSelect|ui.assigns|assigns owner|status=refined|confidence=.88
+e|escalateFlow|arrow|escalateBtn|tier2Target|ui.escalates|escalates to tier 2|status=refined|confidence=.9
+c|c1|applied|0|assignBtn|829.4328358208955,690.5671641791045|Connect this action to the owner selector.|resolvedRev=1|version=v3|outcome=add a semantic assignment flow from Assign to Owner: Unassigned|confidence=.88
+c|c2|applied|0|escalateBtn|1021.4328358208955,690.5671641791045|Connect this action to Tier 2 support.|resolvedRev=1|version=v3|outcome=add a semantic assignment flow from Assign to Owner: Unassigned|confidence=.88

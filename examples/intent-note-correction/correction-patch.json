@@ -1,0 +1,87 @@
+{
+  "description": "Example agent patch for the canonical intent-note correction proof. c1/c2 and baseRev 0 are deterministic for the fresh-board sequence in README.md. The host API consumes patch and explanation as separate arguments; this file combines them only for documentation and test reuse.",
+  "patch": {
+    "baseRev": 0,
+    "ops": [
+      {
+        "op": "addEdge",
+        "sourceNoteId": "c1",
+        "edge": {
+          "id": "assignFlow",
+          "kind": "arrow",
+          "role": "ui.assigns",
+          "label": "assigns owner",
+          "fromId": "assignBtn",
+          "toId": "ownerSelect",
+          "from": { "x": 752, "y": 726 },
+          "to": { "x": 778, "y": 440 },
+          "direction": "forward",
+          "source": "agent",
+          "status": "refined",
+          "confidence": 0.88,
+          "intent": "artifact"
+        }
+      },
+      {
+        "op": "addEdge",
+        "sourceNoteId": "c2",
+        "edge": {
+          "id": "escalateFlow",
+          "kind": "arrow",
+          "role": "ui.escalates",
+          "label": "escalates to tier 2",
+          "fromId": "escalateBtn",
+          "toId": "tier2Target",
+          "from": { "x": 920, "y": 726 },
+          "to": { "x": 978, "y": 440 },
+          "direction": "forward",
+          "source": "agent",
+          "status": "refined",
+          "confidence": 0.9,
+          "intent": "artifact"
+        }
+      }
+    ]
+  },
+  "explanation": {
+    "recognizedInput": [
+      "c1 on assignBtn: Connect this action to the owner selector.",
+      "c2 on escalateBtn: Connect this action to Tier 2 support."
+    ],
+    "inferredActions": [
+      "add a semantic assignment flow from Assign to Owner: Unassigned",
+      "add a semantic escalation flow from Escalate to Tier 2 support"
+    ],
+    "affectedTargets": [
+      "assignBtn",
+      "ownerSelect",
+      "assignFlow",
+      "escalateBtn",
+      "tier2Target",
+      "escalateFlow"
+    ],
+    "uncertainty": [
+      "the notes identify destinations but not additional validation or side effects"
+    ],
+    "confidence": 0.88,
+    "note": "apply anchored assignment and escalation intent notes",
+    "notes": [
+      {
+        "noteId": "c1",
+        "recognizedInput": ["c1 on assignBtn: Connect this action to the owner selector."],
+        "inferredActions": ["add assignFlow from assignBtn to ownerSelect with ui.assigns semantics"],
+        "affectedTargets": ["assignBtn", "ownerSelect", "assignFlow"],
+        "uncertainty": ["the exact assignment policy is outside the wireframe"],
+        "rationale": "The note is anchored to assignBtn and explicitly names the owner selector as its destination."
+      },
+      {
+        "noteId": "c2",
+        "recognizedInput": ["c2 on escalateBtn: Connect this action to Tier 2 support."],
+        "inferredActions": ["add escalateFlow from escalateBtn to tier2Target with ui.escalates semantics"],
+        "affectedTargets": ["escalateBtn", "tier2Target", "escalateFlow"],
+        "uncertainty": ["the escalation rules are outside the wireframe"],
+        "rationale": "The note is anchored to escalateBtn and explicitly names Tier 2 support as its destination."
+      }
+    ]
+  }
+}
