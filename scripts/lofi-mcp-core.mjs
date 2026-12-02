@@ -13,7 +13,9 @@ function result(value) {
 }
 
 async function invokeJson(invokeCanvas, method, args = []) {
-  return result(await invokeCanvas(method, args));
+  const compactArgs = [...args];
+  while (compactArgs.length > 0 && compactArgs[compactArgs.length - 1] === undefined) compactArgs.pop();
+  return result(await invokeCanvas(method, compactArgs));
 }
 
 export function createLofiMcpServer(invokeCanvas) {
@@ -60,7 +62,7 @@ export function createLofiMcpServer(invokeCanvas) {
     intent: z.enum(['interpret', 'refine', 'implement', 'review']).optional(),
     projection: z.enum(['summary', 'diff', 'selection', 'viewport', 'full']).optional(),
     options: z.record(z.string(), z.unknown()).optional()
-  }, READ_ONLY, async ({ intent, projection, options }) => invokeJson(invokeCanvas, 'packet', [intent, projection, options]));
+  }, READ_ONLY, async ({ intent, projection, options }) => invokeJson(invokeCanvas, 'packet', [intent ?? 'interpret', projection ?? 'summary', options ?? {}]));
 
   tool('generate', 'Generate the first editable wireframe or AI R&D system diagram from a prompt. On a nonempty board this stages a replacement preview instead of overwriting.', {
     prompt: z.string().min(1)
