@@ -123,12 +123,13 @@ describe('SVG rendering contract', () => {
 
   it('wraps long box labels instead of overflowing the block', () => {
     const artifact = createArtifact('design');
-    artifact.nodes = [makeNode('box1', 'box', { x: 0, y: 0, width: 192, height: 72 }, { label: 'Train a small model and use evaluation feedback to choose the next experiment' })];
+    artifact.nodes = [makeNode('box1', 'box', { x: 0, y: 0, width: 192, height: 120 }, { label: 'Train a small model and use evaluation feedback to choose the next experiment' })];
     const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} />);
 
     expect((markup.match(/<tspan/g) ?? []).length).toBeGreaterThan(1);
-    expect(markup).toContain('Train a small model and');
-    expect(markup).toContain('use evaluation feedback');
+    for (const word of ['Train', 'small', 'model', 'evaluation', 'feedback', 'experiment']) {
+      expect(markup).toContain(word);
+    }
     expect(markup).not.toContain('>Train a small model and use evaluation feedback to choose the next experiment</text>');
   });
 

@@ -11,8 +11,8 @@
   --wf-color-chrome-bg-hover: #eeeeed;
   --wf-color-chrome-border: #d6d6d3;
   --wf-color-chrome-text: #181714;
-  --wf-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   --wf-font-hand: "Noteworthy", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive;
+  --wf-font-family: var(--wf-font-hand);
   --lf-color-paper: var(--wf-color-paper);
   --lf-color-outside: var(--wf-color-outside);
   --lf-color-grid: var(--wf-color-grid);
@@ -604,4 +604,131 @@ button.active {
 .bridge-status.busy,
 .bridge-status.unauthorized {
   color: var(--lf-color-ink, var(--wf-color-ink));
+}
+
+.version-controls {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 17;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border: 1px solid rgb(24 23 20 / 0.075);
+  border-radius: 16px;
+  corner-shape: squircle;
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 92%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.52),
+    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.07),
+    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.06),
+    0 24px 70px rgb(var(--lf-shadow-rgb) / 0.04);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-size: 11px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.version-controls.stale {
+  border-color: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 45%, transparent);
+}
+
+.version-controls button {
+  height: 26px;
+  font-size: 11px;
+}
+
+.version-controls button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.version-controls button:disabled:hover {
+  background: transparent;
+}
+
+.version-nav {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.version-action {
+  padding: 0 9px;
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  background: var(--lf-color-paper, var(--wf-color-paper));
+}
+
+.version-action.active {
+  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  color: var(--lf-color-accent, var(--wf-color-accent));
+}
+
+.version-readout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: 11px;
+}
+
+.version-flag {
+  color: var(--lf-color-accent, var(--wf-color-accent));
+  font-style: normal;
+}
+
+.empty-steps {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: empty-step;
+  text-align: left;
+}
+
+.empty-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  counter-increment: empty-step;
+  color: var(--lf-color-ink, var(--wf-color-ink));
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.empty-steps li::before {
+  content: counter(empty-step);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  border-radius: 7px;
+  corner-shape: squircle;
+  background: var(--lf-color-chrome-bg, var(--wf-color-chrome-bg));
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: 10px;
+  transform: translateY(2px);
+}
+
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.empty-actions button {
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  background: var(--lf-color-paper, var(--wf-color-paper));
 }

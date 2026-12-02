@@ -15,7 +15,7 @@ import {
 } from './spatial';
 import { isScreenNode } from './screens';
 import type { Artifact, Bounds, Point, SceneEdge, SceneNode } from './types';
-import { textFontSize, wrapText } from './text';
+import { textFontSize, truncateLines, wrapText } from './text';
 
 type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 type EdgeEnd = 'from' | 'to';
@@ -78,6 +78,7 @@ export function SceneSvg({
   const offsetX = renderCamera.x;
   const offsetY = renderCamera.y;
   const renderTransform = `translate(${viewportSize.width / 2} ${viewportSize.height / 2}) scale(${renderCamera.zoom})`;
+  const shadowId = `artboard-shadow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   return (
     <svg
@@ -95,6 +96,15 @@ export function SceneSvg({
       aria-label={`${artifact.title} scene`}
     >
       <GridBackground camera={renderCamera} viewport={viewportSize} />
+      <defs>
+        <filter id={shadowId} x="-20%" y="-20%" width="140%" height="160%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="8" />
+          <feOffset dx="0" dy="10" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="0.12" />
+          </feComponentTransfer>
+        </filter>
+      </defs>
       <g transform={renderTransform}>
         <g opacity={dimmed ? 0.45 : 1}>
           {nodes.map((node) => (
@@ -102,6 +112,7 @@ export function SceneSvg({
               key={node.id}
               node={shiftNode(node, offsetX, offsetY)}
               affected={affectedIds.includes(node.id)}
+              shadowId={shadowId}
               onPointerDown={onNodePointerDown}
               onDoubleClick={onNodeDoubleClick}
             />
@@ -121,7 +132,7 @@ export function SceneSvg({
             d={activeStroke.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x - offsetX} ${point.y - offsetY}`).join(' ')}
             fill="none"
             stroke="var(--lf-color-ink, var(--wf-color-ink))"
-            strokeWidth={2 / renderCamera.zoom}
+            strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
             pointerEvents="none"
@@ -145,7 +156,7 @@ export function SceneSvg({
               )}
               fill="none"
               stroke="var(--lf-color-ink, var(--wf-color-ink))"
-              strokeWidth={2 / renderCamera.zoom}
+              strokeWidth={2}
               strokeLinecap="round"
             />
             <path
@@ -156,7 +167,7 @@ export function SceneSvg({
               )}
               fill="none"
               stroke="var(--lf-color-ink, var(--wf-color-ink))"
-              strokeWidth={2 / renderCamera.zoom}
+              strokeWidth={2}
               strokeLinecap="round"
             />
           </g>
@@ -168,7 +179,7 @@ export function SceneSvg({
               6 / renderCamera.zoom,
               62
             )}
-            fill="rgba(37, 99, 235, 0.08)"
+            fill="color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 8%, transparent)"
             stroke="var(--lf-color-accent, var(--wf-color-accent))"
             strokeWidth={1 / renderCamera.zoom}
             pointerEvents="none"
@@ -387,7 +398,7 @@ function GridBackground({ camera, viewport }: { camera: CameraState; viewport: V
 
   return (
     <>
-      <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="var(--lf-color-paper, var(--wf-color-paper))" />
+      <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="var(--lf-color-outside, var(--wf-color-outside))" />
       <defs>
         <pattern
           id={gridId}
@@ -499,11 +510,13 @@ function cornerMetricsForNode(node: SceneNode): { radius: number; smoothing: num
 function NodeShape({
   node,
   affected,
+  shadowId,
   onPointerDown,
   onDoubleClick
 }: {
   node: SceneNode;
   affected: boolean;
+  shadowId: string;
   onPointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
   onDoubleClick?: (event: React.MouseEvent<SVGElement>, id: string) => void;
 }) {
@@ -528,6 +541,14 @@ function NodeShape({
       data-corner-smoothing={corners.smoothing}
       {...common}
     >
+      {screen ? (
+        <path
+          d={continuousSquirclePath(node.bounds, corners.radius, corners.smoothing)}
+          fill="var(--lf-color-ink, var(--wf-color-ink))"
+          filter={`url(#${shadowId})`}
+          pointerEvents="none"
+        />
+      ) : null}
       {affected ? (
         <path
           d={continuousSquirclePath(
@@ -798,8 +819,10 @@ function TextShape({ node }: { node: SceneNode }) {
   if (node.role === 'text.block') return <TextBlockShape node={node} />;
   const title = node.role === 'doc.title';
   const size = textFontSize(node.role);
-  const lines = wrapText(node.label || 'Text', Math.max(1, node.bounds.width), size);
   const lineHeight = size * 1.25;
+  const wrapWidth = Math.max(1, node.bounds.width - size * 0.5);
+  const maxLines = Math.max(1, Math.floor(node.bounds.height / lineHeight));
+  const lines = truncateLines(wrapText(node.label || 'Text', wrapWidth, size), maxLines);
   const centerX = node.bounds.x + node.bounds.width / 2;
   const centerY = node.bounds.y + node.bounds.height / 2;
   const firstY = centerY - ((lines.length - 1) * lineHeight) / 2;

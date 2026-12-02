@@ -8,7 +8,8 @@ const STATUSES = new Set<Status>(['draft', 'proposed', 'refined']);
 const INTENTS = new Set<Intent>(['artifact', 'command', 'parameter', 'target', 'context', 'unknown']);
 const KINDS = new Set<Artifact['kind']>(['ui-wireframe', 'architecture', 'flow', 'design-doc', 'ai-rd-system', 'mixed']);
 const TEMPLATES = new Set<Artifact['template']>(['mobile', 'tablet', 'desktop', 'design']);
-const ALLOCATION_METADATA = new Set(['nextNode', 'nextEdge', 'approvedVersionId']);
+const ALLOCATION_METADATA = new Set(['nextNode', 'nextEdge', 'nextNote', 'approvedVersionId']);
+const NOTE_STATUSES = new Set(['open', 'queued', 'interpreting', 'preview-ready', 'applied', 'dismissed', 'stale']);
 
 type OptionEntries = Array<[string, string]>;
 
@@ -62,6 +63,24 @@ export function serializeWf(artifact: Artifact): string {
     ].map(escapeField).join('|'));
   }
 
+  for (const note of artifact.intentNotes ?? []) {
+    const options: string[] = [];
+    if (note.resolution?.rev !== undefined) options.push(option('resolvedRev', formatNumber(note.resolution.rev)));
+    if (note.resolution?.versionId !== undefined) options.push(option('version', note.resolution.versionId));
+    if (note.resolution?.summary !== undefined) options.push(option('outcome', note.resolution.summary));
+    if (note.resolution?.confidence !== undefined) options.push(option('confidence', formatNumber(note.resolution.confidence)));
+    lines.push([
+      'c',
+      note.id,
+      note.status,
+      formatNumber(note.createdRev),
+      note.targetIds.join(','),
+      note.anchor ? anchorText(note.anchor) : '',
+      note.body,
+      ...options
+    ].map(escapeField).join('|'));
+  }
+
   return `${lines.join('\n')}\n`;
 }
 
@@ -72,6 +91,7 @@ export function parseWf(input: string): Artifact {
   const defaultOptionFields: string[] = [];
   const nodeLines: Array<{ parts: string[]; line: number }> = [];
   const edgeLines: Array<{ parts: string[]; line: number }> = [];
+  const noteLines: Array<{ parts: string[]; line: number }> = [];
 
   for (const [index, rawLine] of lines.entries()) {
     const lineNumber = index + 1;
@@ -91,6 +111,8 @@ export function parseWf(input: string): Artifact {
       nodeLines.push({ parts, line: lineNumber });
     } else if (parts[0] === 'e') {
       edgeLines.push({ parts, line: lineNumber });
+    } else if (parts[0] === 'c') {
+      noteLines.push({ parts, line: lineNumber });
     } else {
       throw new Error(`.wf line ${lineNumber}: unknown record type ${parts[0]}`);
     }
@@ -122,6 +144,7 @@ export function parseWf(input: string): Artifact {
     edges: edgeLines.map(({ parts, line }) => parseEdge(parts, defaults, line)),
     metadata
   };
+  if (noteLines.length > 0) compact.intentNotes = noteLines.map(({ parts, line }) => parseNote(parts, line));
   const artifact = hydrateCompactArtifact(compact);
   validateWfArtifact(artifact);
   return artifact;
@@ -169,6 +192,39 @@ function parseEdge(parts: string[], defaults: OptionEntries, line: number): Comp
   if (label) edge.label = label;
   applyObjectOptions(edge, [...defaults, ...parseOptions(optionFields, `.wf line ${line}`)], false, line);
   return edge;
+}
+
+function parseNote(parts: string[], line: number): Record<string, unknown> {
+  if (parts.length < 7) throw new Error(`.wf line ${line}: intent note record is incomplete`);
+  const [, id, statusText, createdRevText, targetIdsText, anchorText2, body, ...optionFields] = parts;
+  if (!id) throw new Error(`.wf line ${line}: intent note id is empty`);
+  const status = statusText || 'open';
+  if (!NOTE_STATUSES.has(status)) throw new Error(`.wf line ${line}: invalid intent note status ${statusText}`);
+  const createdRev = createdRevText ? finiteNumber(createdRevText, `.wf line ${line} createdRev`) : 0;
+  const note: Record<string, unknown> = {
+    id,
+    body,
+    createdRev,
+    targetIds: targetIdsText ? targetIdsText.split(',').filter(Boolean) : []
+  };
+  if (status !== 'open') note.status = status;
+  if (anchorText2) note.anchor = parseAnchorPoint(anchorText2, line);
+  const resolution: Record<string, unknown> = {};
+  for (const [key, value] of parseOptions(optionFields, `.wf line ${line}`)) {
+    if (key === 'resolvedRev') {
+      resolution.rev = finiteNumber(value, `.wf line ${line} resolvedRev`);
+    } else if (key === 'version') {
+      resolution.versionId = value;
+    } else if (key === 'outcome') {
+      resolution.summary = value;
+    } else if (key === 'confidence') {
+      resolution.confidence = finiteNumber(value, `.wf line ${line} confidence`);
+    } else {
+      throw new Error(`.wf line ${line}: unknown option ${key}`);
+    }
+  }
+  if (Object.keys(resolution).length > 0) note.resolution = resolution;
+  return note;
 }
 
 function applyObjectOptions(target: CompactNode | CompactEdge, entries: OptionEntries, isNode: boolean, line: number): void {
@@ -332,6 +388,10 @@ function validateWfArtifact(artifact: Artifact): void {
   for (const edge of artifact.edges) {
     if (objectIds.has(edge.id)) throw new Error(`.wf artifact has duplicate object id ${edge.id}`);
     objectIds.add(edge.id);
+  }
+  for (const note of artifact.intentNotes ?? []) {
+    if (objectIds.has(note.id)) throw new Error(`.wf artifact has duplicate intent note id ${note.id}`);
+    objectIds.add(note.id);
   }
   const nodeIds = new Set(artifact.nodes.map((node) => node.id));
   for (const node of artifact.nodes) {

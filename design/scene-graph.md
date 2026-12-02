@@ -22,6 +22,7 @@ The source of truth is a structured scene graph. Rendering uses web-standard HTM
   "rev": 3,
   "nodes": [],
   "edges": [],
+  "intentNotes": [],
   "metadata": {
     "createdBy": "user",
     "updatedBy": "agent"
@@ -39,6 +40,49 @@ Artifact kinds:
 - `mixed`
 
 The kind may be inferred from the template and content, but the user or agent can correct it.
+
+### Intent notes
+
+Intent notes are structured correction instructions anchored to objects, edges, or world-space positions. They are coordination and provenance metadata, not artifact content. They must not render as boxes, text, or other design objects and must not affect layout, hit-testing, or visual scene equivalence.
+
+```json
+{
+  "id": "c1",
+  "body": "make it light blue",
+  "targetIds": ["n7"],
+  "anchor": { "x": 320, "y": 240 },
+  "createdRev": 12,
+  "status": "queued",
+  "resolution": {
+    "rev": 13,
+    "versionId": "v4",
+    "summary": "changed the fill token",
+    "confidence": 0.86
+  }
+}
+```
+
+Fields:
+
+- `id`: short stable note id such as `c1`.
+- `body`: user-written instruction or question.
+- `targetIds`: explicit node or edge ids. Empty means the note is spatial or ambiguous.
+- `anchor`: optional world-space pin position.
+- `createdRev`: visual scene revision when the note was created.
+- `status`: `open`, `queued`, `interpreting`, `preview-ready`, `applied`, `dismissed`, or `stale`.
+- `resolution`: optional applied revision, version, concise outcome, and confidence.
+
+Revision rules:
+
+- `rev` tracks semantic visual scene content: nodes, edges, artifact type, template, title, and visual provenance.
+- Creating or editing an open note does not increment `rev` because the visual artifact has not changed.
+- Sending locks the included notes so their text cannot race agent interpretation.
+- Applying a note-driven patch increments `rev` as part of the user-confirmed scene mutation and writes resolution metadata to the included notes.
+- Canceling a preview returns included notes to `open` without changing `rev`.
+- Independent notes created while another batch is being interpreted do not invalidate that batch; the batch is bound to the locked note ids and the visual `baseRev`.
+- Unresolved instruction notes must be resolved, dismissed, or explicitly carried into `unresolvedQuestions` before implementation handoff.
+
+Intent notes are not chat threads. They may store one concise outcome summary, but open-ended conversation stays in the host agent conversation.
 
 ### Node model
 

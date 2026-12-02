@@ -18,6 +18,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - AI R&D system diagrams using simple semantic blocks and typed edges.
 - Screen duplication for fast iteration.
 - Semantic roles and editable labels.
+- Targeted intent notes for object and edge correction instructions, including batching, status, persistence, and resolution provenance.
 - Design-doc text blocks and notes.
 - Website HTML import into an editable low-fidelity desktop wireframe through the host agent bridge.
 - Reference-image reconstruction through agent-authored compact scene import; the canvas does not interpret pixels.
@@ -27,7 +28,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Diff-based revision sync.
 - MCP pull/push interface where host support exists.
 - Versioned agent refinement loop.
-- Interpretation preview before agent mutation.
+- Interpretation preview before agent mutation, grouped by intent note when note provenance is available.
 - Staged MCP patch application after user confirmation.
 - Compare previous/refined version.
 - Backward and forward navigation through version snapshots.
@@ -47,6 +48,11 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Real image assets.
 - Pixel-perfect website cloning, JavaScript execution during website import, or bypassing authentication and paywalls.
 - Collaboration between multiple people.
+- Embedded agent chat, threaded comment conversations, reactions, or a persistent comment sidebar.
+- Untargeted canvas-region intent notes; the first implementation requires an explicit object or edge target.
+- Selective per-note application inside one batch. MVP batches apply atomically.
+- Live-browser feedback overlays on running applications.
+- Runtime dynamic interface generation or adaptation.
 - Hand-drawn rendering filters.
 - Automatic background sending to agents.
 - Executable visual logic, experiment orchestration, or infrastructure provisioning.
@@ -86,3 +92,14 @@ The design is working when:
 28. Shape recognition distinguishes screen frames, rectangles, squares, circles, lines, image placeholders, text blocks, buttons, text inputs, dropdowns, checkboxes, radio buttons, toggle switches, menu icons, and arrows using the documented size, aspect, and composition rules.
 29. Checkbox, radio, and toggle controls expose durable state, render checked/selected/on affordances, and change state when clicked with Select.
 30. Button, input, and dropdown labels can be edited by double-clicking; control state survives compact scene serialization and `.wf` export/import.
+31. With one object or edge selected, pressing `C` opens an adjacent intent-note composer that captures the explicit target ID without requiring the user to describe the target in prose.
+32. Intent notes render as canvas chrome pins, never as artifact content, and do not affect layout, hit-testing, or visual scene equivalence.
+33. The user can edit or delete open notes, queue multiple notes, and send one locked batch through the best available host transport.
+34. Agent packets include queued note IDs, bodies, target IDs, creation revisions, and the smallest useful target context rather than defaulting to full-scene payloads.
+35. A note-driven staged patch appears as the normal preview, groups interpretation by note when provenance exists, and never mutates the working scene before Apply.
+36. Applying a note-driven preview marks included notes applied with revision/version provenance; canceling returns them to open without changing `rev`.
+37. Creating or editing an open note does not increment the visual scene `rev`, while applying the corresponding scene patch does.
+38. Intent notes survive local persistence, compact serialization, and `.wf` export/import when present.
+39. Open, queued, interpreting, preview-ready, or stale instruction notes block implementation handoff unless dismissed or explicitly carried into unresolved questions.
+40. First-run canvas copy tells a technical non-designer to describe the project or draw rough boxes, arrows, and text without requiring scene-graph, `.wf`, or design-tool knowledge.
+41. A user can complete the draw-review-refine loop without reading or writing `.wf`; `.wf` remains optional export and agent interchange.

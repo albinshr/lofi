@@ -1,0 +1,31 @@
+!wf 1
+a|a1|ui-wireframe|desktop|draft|0|Send to Kindle|createdBy=agent|importedVia=website-html|prompt=https://www.amazon.com/sendtokindle|sourceUrl=https://www.amazon.com/sendtokindle|updatedBy=agent
+d|source=agent|confidence=.86
+n|n1|box|0|0|1440|60|browser.chrome|||0|fill=grid|strokeWidth=1
+n|n2|text|20|14|110|32|navigation.brand|amazon||1
+n|n3|box|320|12|680|36|input|Search Amazon||2|fill=paper|strokeWidth=1
+n|n4|box|1000|12|52|36|button|Search||3|fill=placeholder|strokeWidth=1
+n|n5|text|1090|14|320|32|navigation|Sign in   Returns & Orders   Cart||4
+n|n6|box|0|60|1440|40|navigation.header|||5|fill=paper|strokeWidth=1
+n|n7|text|24|66|980|28|navigation|All   Holiday Deals   Prime   Whole Foods   Today's Deals   Pharmacy   Music   Audible   Registry   Groceries||6
+n|n8|box|0|100|1440|248|section.hero|||7|fill=grid|strokeWidth=1
+n|n9|text|72|145|390|72|doc.title|Send to Kindle||8
+n|n10|text|72|232|310|34|doc.paragraph|Send once, read anywhere||9
+n|n11|image|850|142|500|170|image|Kindle devices and paper airplane||10
+n|n12|box|0|348|1440|552|content.main|||11|fill=paper|strokeWidth=1
+n|n13|text|72|386|160|34|doc.section|File Upload||12
+n|n14|box|72|438|964|444|input.file|||13|fill=grid|strokeWidth=1
+n|n15|text|292|520|520|36|doc.section|Sign in to send files to your Kindle library||14
+n|n16|text|330|560|444|30|doc.paragraph|Or to specific devices linked to your account||15
+n|n17|box|492|610|124|48|button|Sign in||16|fill=paper
+n|n18|text|300|686|520|30|doc.paragraph|By using Send to Kindle, you agree to the terms here.||17
+n|n19|text|250|742|620|54|doc.paragraph|Supported File Types: PDF, DOC, DOCX, TXT, RTF, HTM, HTML, PNG, GIF, JPG, JPEG, BMP, EPUB||18
+n|n20|text|430|814|320|30|doc.paragraph|Max File Size: 200 MB||19
+n|n21|text|1070|386|298|34|doc.section|Other ways to send||20
+n|n22|box|1070|438|298|62|button|Web||21|fill=grid
+n|n23|box|1070|514|298|62|button|iOS||22|fill=paper
+n|n24|box|1070|590|298|62|button|Android||23|fill=paper
+n|n25|box|1070|666|298|62|button|Email||24|fill=paper
+n|n26|box|1070|742|298|62|button|Chrome Extension||25|fill=paper
+n|n27|box|1070|818|298|62|button|Windows App||26|fill=paper
+n|n28|box|1070|894|298|62|button|Mac App||27|fill=paper

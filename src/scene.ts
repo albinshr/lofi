@@ -1,6 +1,6 @@
 import { edgeEndpoints } from './geometry';
 import { DEFAULT_NODE_LAYOUT, DEFAULT_NODE_STYLE, TEMPLATES } from './types';
-import type { Artifact, ArtifactKind, Bounds, Point, Primitive, SceneEdge, SceneNode, Source, TemplateKind } from './types';
+import type { Artifact, ArtifactKind, Bounds, IntentNote, Point, Primitive, SceneEdge, SceneNode, Source, TemplateKind } from './types';
 
 export function cloneArtifact(artifact: Artifact): Artifact {
   return structuredClone(artifact);
@@ -60,6 +60,36 @@ export function allocateEdgeId(artifact: Artifact): string {
   const id = `e${artifact.metadata.nextEdge ?? artifact.edges.length + 1}`;
   artifact.metadata.nextEdge = (artifact.metadata.nextEdge ?? artifact.edges.length + 1) + 1;
   return id;
+}
+
+export function allocateIntentNoteId(artifact: Artifact): string {
+  const existing = (artifact.intentNotes ?? []).map((note) => note.id);
+  const highest = existing.reduce((max, id) => {
+    if (!/^c\d+$/.test(id)) return max;
+    return Math.max(max, Number(id.slice(1)));
+  }, 0);
+  const next = Math.max(Number(artifact.metadata.nextNote ?? 1), highest + 1);
+  artifact.metadata.nextNote = next + 1;
+  return `c${next}`;
+}
+
+interface IntentNoteOptions {
+  targetIds?: string[];
+  anchor?: Point;
+  status?: IntentNote['status'];
+  resolution?: IntentNote['resolution'];
+}
+
+export function makeIntentNote(id: string, body: string, createdRev: number, options: IntentNoteOptions = {}): IntentNote {
+  return {
+    id,
+    body,
+    targetIds: options.targetIds ? [...options.targetIds] : [],
+    anchor: options.anchor ? { x: options.anchor.x, y: options.anchor.y } : undefined,
+    createdRev,
+    status: options.status ?? 'open',
+    resolution: options.resolution ? { ...options.resolution } : undefined
+  };
 }
 
 interface NodeOptions {

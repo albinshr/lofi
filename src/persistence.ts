@@ -1,5 +1,6 @@
 import { parseArtifact, serializeArtifact, toCompactArtifact } from './serialization';
 import { serializeWf } from './wf';
+import { HAND_FONT_STACK } from './text';
 import { flattenPagesState, type PagesState, type LofiPage } from './pages';
 import { parseVersionHistory, serializeVersionHistory, type VersionHistory } from './versions';
 import type { Artifact } from './types';
@@ -144,7 +145,7 @@ export function exportRenderedSvg(): void {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  style.textContent = `:root{--wf-color-paper:#fff;--wf-color-outside:#e5e5e5;--wf-color-grid:#e5e5e5;--wf-color-ink:#171717;--wf-color-ink-muted:#737373;--wf-color-placeholder:#d4d4d4;--wf-color-accent:#2563eb;}text{font-family:"Noteworthy","Marker Felt","Segoe Print","Comic Sans MS",cursive}`;
+  style.textContent = `:root{--wf-color-paper:#fff;--wf-color-outside:#e5e5e5;--wf-color-grid:#e5e5e5;--wf-color-ink:#171717;--wf-color-ink-muted:#737373;--wf-color-placeholder:#d4d4d4;--wf-color-accent:#2563eb;}text{font-family:${HAND_FONT_STACK}}`;
   clone.insertBefore(style, clone.firstChild);
   downloadText('lofi.svg', clone.outerHTML, 'image/svg+xml');
 }

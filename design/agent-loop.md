@@ -38,6 +38,15 @@ Packet format:
     "approvedVersionId": "v3",
     "pendingFeedback": "close the feedback loop"
   },
+  "intentNotes": [
+    {
+      "id": "c1",
+      "body": "close the feedback loop",
+      "targetIds": ["n7"],
+      "createdRev": 12,
+      "status": "queued"
+    }
+  ],
   "openQuestions": []
 }
 ```
@@ -76,6 +85,39 @@ The agent must not:
 - Change project naming, casing, formatting, or style conventions.
 - Treat low-confidence inference as fact.
 
+### Intent-note refinement
+
+Intent notes are the pointed-correction path into the same Refine operation. They are not a separate chat channel and must not bypass the interpretation preview boundary.
+
+Workflow:
+
+1. User selects an object or edge, writes an intent note, and optionally queues more notes.
+2. Sending locks the included notes and packages their ids, bodies, explicit `targetIds`, creation revisions, and the smallest useful target context.
+3. The host agent receives the batch through the best available transport. If the host supports notifications or subscriptions, LoFi emits a compact `intentNotesQueued` event. If push is unavailable, the notes remain discoverable through MCP polling or a copied host-conversation prompt. LoFi must not claim the agent was triggered when the transport cannot trigger it.
+4. Agent treats `targetIds` as authoritative. It does not infer a different target unless a target id is missing.
+5. Agent interprets each note as a proposed mutation, parameter, question, or context. Ambiguous notes produce uncertainty or questions, not guessed mutations.
+6. Agent stages one patch against the current visual `baseRev`. Patch operations should carry optional `sourceNoteId` provenance when the implementation supports it.
+7. The explanation groups recognized input, inferred action, affected targets, uncertainty, and rationale by note whenever possible.
+8. Applying the preview resolves included notes with the resulting revision/version. Canceling returns them to `open` without mutation.
+9. Unresolved instruction notes block implementation handoff unless the user dismisses them or explicitly carries them into unresolved questions.
+
+Runtime agent protocol:
+
+```text
+When the user asks you to process LoFi intent notes, or when LoFi reports queued intent notes:
+
+1. Read the smallest useful packet or projection.
+2. Treat each note's targetIds as authoritative. Do not infer a different target unless the target is missing.
+3. Interpret every note as a proposed scene mutation, question, parameter, or context.
+4. Preserve user labels, naming conventions, formatting conventions, and low-fi visual constraints.
+5. If a color or high-fidelity style is requested, prefer imported semantic tokens or implementation intent. Do not introduce arbitrary raw colors into the low-fi artifact unless the user explicitly raises fidelity.
+6. If interpretation is uncertain, do not guess. Put the uncertainty in the preview and omit that mutation.
+7. Stage one patch with the current baseRev. When possible, annotate patch operations with the source note id.
+8. The explanation must map each note to recognized input, inferred action, affected targets, uncertainty, and a short rationale.
+9. Never mutate the working scene directly. The user must apply the preview in the canvas.
+10. After the user applies or cancels, continue from the resulting revision. Do not reuse stale baseRev.
+```
+
 ### Interpretation preview
 
 Before any agent mutation is applied, show a compact preview inside the same canvas surface. Do not require a separate prompt editor or modal workflow.
@@ -112,7 +154,7 @@ Send is an action available in any state, not a lifecycle state by itself. Cance
 
 ### Project creation versions
 
-Project creation starts when the user prompts the agent with the LoFi skill. The agent creates a simple editable wireframe before implementation. The user can view the artifact, move or edit objects, draw additional intent, and respond with feedback in the normal conversation.
+Project creation starts when the user prompts the agent with the LoFi skill. The agent creates a simple editable wireframe before implementation. The user can view the artifact, move or edit objects, draw additional intent, add targeted intent notes, and respond with feedback in the normal conversation.
 
 Every applied agent update creates an immutable version snapshot. Version navigation must let the user move backward and forward through snapshots without losing the working artifact. Feedback applies to the currently viewed or explicitly selected version. If the user gives feedback while viewing an older version, the agent must treat that version as the base and say so before applying changes.
 
@@ -139,6 +181,8 @@ Implementation handoff packet:
 ```
 
 The handoff scene is the full compact scene from the approved immutable version, not the mutable working copy. Approval metadata does not rewrite the stored scene snapshot. `agentBriefMarkdown` is the copyable no-reprompt brief: it instructs the implementation agent to use the approved scene as the source of truth, includes the handoff metadata, summary, unresolved questions, and embeds the scene as `.wf` text. The structured handoff object still carries the compact JSON `scene` for backward compatibility. The host must not hand off while the working copy has unapproved node, edge, title, kind, template, or provenance changes; the user approves the current version again or restores the approved version first.
+
+Open, queued, interpreting, preview-ready, or stale instruction notes are unapproved intent. They block implementation handoff unless the user applies or dismisses them, or explicitly carries their substance into `unresolvedQuestions` as accepted risk.
 
 ### Review behavior
 
@@ -197,6 +241,7 @@ The agent returns:
 
 - Interpretation preview with recognized input, inferred action, affected targets, and uncertainty.
 - Pending scene patch with `baseRev` when editing.
+- Optional per-operation `sourceNoteId` and per-note result mapping when processing intent notes.
 - Change list.
 - Short rationale per meaningful change.
 - Confidence per inferred role, edge, or sketch intent.

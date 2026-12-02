@@ -1573,6 +1573,12 @@ export default function App() {
   const renderedArtifact = compareMode && compareSide === 'previous' && compareBase ? compareBase.artifact : artifact;
   const viewingOlderVersion = Boolean(versionHistory && activeVersionIndex >= 0 && activeVersionIndex < versionHistory.versions.length - 1);
   const hasContent = artifact.nodes.length > 0 || artifact.edges.length > 0;
+  const versionCount = versionHistory?.versions.length ?? 0;
+  const hasPreviousVersion = activeVersionIndex > 0;
+  const hasNextVersion = activeVersionIndex >= 0 && activeVersionIndex < versionCount - 1;
+  const approvedVersion = versionHistory?.approvedVersionId ? getVersion(versionHistory, versionHistory.approvedVersionId) : undefined;
+  const workingCopyApproved = Boolean(approvedVersion && scenesEquivalent(approvedVersion.artifact, artifact));
+  const showVersionControls = Boolean(versionHistory && versionCount > 0 && hasContent);
   const editorMetrics = editingText ? measureTextEditor(editingText, camera, viewportSize) : null;
   const selectedNode = selection.length === 1 ? artifact.nodes.find((node) => node.id === selection[0]) : undefined;
   const selectedParent = selectedNode?.parentId ? artifact.nodes.find((node) => node.id === selectedNode.parentId) : undefined;
@@ -1694,6 +1700,53 @@ export default function App() {
             {bridgeActivity ? `Agent ${bridgeActivity}` : bridgeStatus.message}
           </div>
         ) : null}
+        {showVersionControls && versionHistory && activeVersion ? (
+          <div
+            className={`version-controls${viewingOlderVersion ? ' stale' : ''}`}
+            role="group"
+            aria-label="Version history"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="version-nav"
+              aria-label="Previous version"
+              title="Previous version"
+              disabled={!hasPreviousVersion}
+              onClick={() => navigateVersions('previous')}
+            >‹</button>
+            <span className="version-readout" aria-live="polite">
+              {`${activeVersion.id} · ${activeVersionIndex + 1}/${versionCount}`}
+              {viewingOlderVersion ? <em className="version-flag">older version</em> : null}
+              {workingCopyApproved ? <em className="version-flag approved">✓ approved</em> : null}
+            </span>
+            <button
+              type="button"
+              className="version-nav"
+              aria-label="Next version"
+              title="Next version"
+              disabled={!hasNextVersion}
+              onClick={() => navigateVersions('next')}
+            >›</button>
+            <button
+              type="button"
+              className={`version-action${compareMode ? ' active' : ''}`}
+              aria-label="Compare with previous version"
+              aria-pressed={compareMode}
+              title="Compare current with previous version"
+              disabled={!compareBase}
+              onClick={cycleCompare}
+            >Compare</button>
+            <button
+              type="button"
+              className="version-action"
+              aria-label="Approve version"
+              title="Approve this version for implementation"
+              disabled={workingCopyApproved}
+              onClick={approveCurrentVersion}
+            >{workingCopyApproved ? 'Approved' : 'Approve'}</button>
+          </div>
+        ) : null}
         {editingText && editorMetrics ? (
           <div
             className="text-editor-shell"
@@ -1732,9 +1785,17 @@ export default function App() {
               <BrandMark size={36} decorative />
               <span>LoFi</span>
             </div>
-            <h1>Ask your agent for a wireframe</h1>
-            <p>Describe the project in the host agent conversation. The agent stages previews here; this canvas stays for drawing, review, and correction.</p>
-            <p className="empty-hints">Draw shapes with D, arrows with A, edit with T. Cmd/Ctrl+0 fits the board.</p>
+            <h1>Sketch the idea. Let the agent structure it.</h1>
+            <ol className="empty-steps">
+              <li>Describe the project to your agent, or draw it here.</li>
+              <li>Correct the sketch — move, relabel, erase.</li>
+              <li>Review each agent preview, then approve the version.</li>
+            </ol>
+            <div className="empty-actions">
+              <button type="button" onClick={() => insertScreen('mobile')}>Start mobile screen</button>
+              <button type="button" onClick={() => setTool('shape')}>Draw with Shape</button>
+            </div>
+            <p className="empty-hints">No design-tool knowledge required. Draw shapes with D, arrows with A, edit with T. Cmd/Ctrl+0 fits the board.</p>
           </section>
         ) : null}
 

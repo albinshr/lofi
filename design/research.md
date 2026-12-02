@@ -60,3 +60,53 @@ The paper shows value in always-on AI interpretation. LoFi also requires strict 
 2. Agent interpretation is explicit or revision-scoped, not continuous full-scene prompting.
 3. Any agent mutation shows a compact preview before application.
 4. Richer ambient feedforward can be added later only if it remains incremental and token-efficient.
+
+## Diagram Design repository
+
+Source: [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design), examined 2026-12-02. Observed adoption signal: about 77k GitHub stars and 5.4k forks within months of publication. Stars prove distribution attention, not retention or correctness.
+
+Diagram Design is an agent skill that produces branded editorial diagrams as self-contained HTML/SVG. It is useful research because it shows how an agent-native visual artifact becomes broadly adoptable: strong constraints, host-native packaging, imports, examples, and automated verification.
+
+### Evidence worth carrying forward
+
+1. **Distribution follows host workflows.** The project meets users inside Claude Code, Codex, Copilot, Cursor-like hosts, MCP, CI, and plugin marketplaces instead of asking them to adopt a separate destination first.
+2. **The first screen sells the outcome.** Its README leads with the finished artifact, a one-command install, direct example prompts, and a gallery before architecture.
+3. **Constraints create recognizable quality.** A small design system, semantic color roles, a 4px grid, connector rules, complexity budgets, and explicit anti-patterns make output consistent across many artifact types.
+4. **Verification is part of the product.** Geometry checks, accessibility checks, contrast checks, skin linting, render checks, type-specific semantic verifiers, adversarial fixtures, and CI annotations turn taste and correctness into repeatable gates.
+5. **Machine checks do not replace looking.** The workflow pairs deterministic validation with a rendered visual review, then requires named defects or explicit reasons none apply.
+6. **Import is an adoption multiplier.** Users can bring existing Mermaid, draw.io, Excalidraw, and PlantUML artifacts instead of starting from a blank canvas.
+7. **Output dials make one input fit many contexts.** Format, size, detail, and audience are explicit bounded choices rather than open-ended prompt folklore.
+8. **A fidelity ledger builds trust.** Import reports what was kept, collapsed, merged, or dropped. Users can audit transformation instead of guessing.
+9. **Honest limitations increase credibility.** The documentation states where the tool is worse than alternatives instead of claiming universal superiority.
+10. **Router documentation controls token cost.** The main skill routes to small references instead of loading every type specification at once.
+11. **Profiles support repeated real work.** Saved project/client configuration prevents users from redoing setup while preserving local control.
+12. **Diagnostics and reporting reduce friction.** Doctor commands, issue drafting, privacy documentation, and security boundaries treat operations as part of the product.
+13. **Breadth follows a stable kernel.** Many diagram types share one design system, validation model, output contract, and packaging surface.
+
+### Translation into LoFi
+
+| Diagram Design lesson | LoFi response |
+|---|---|
+| Meet users inside agent hosts | Keep MCP, IDE panel, portable HTML, and host-agent ownership of conversation; add doctor-style diagnostics when the packaging surface stabilizes |
+| Lead with outcome and examples | Show the full prompt → correction → preview → approval → implementation handoff loop, not only the canvas |
+| Constraints create quality | Preserve grayscale plus one accent, minimal tools, exact geometry, semantic roles, and conservative recognition |
+| Verification creates trust | Build correction regression tests and adversarial cases for target selection, stale writes, no-effect patches, intent-note provenance, edge connectivity, and implementation fidelity before expanding artifact types |
+| Fidelity ledger | Extend import and refine previews with a compact ledger of recognized, inferred, changed, uncertain, omitted, and preserved user intent |
+| Bounded output dials | Keep only workflow-relevant dials: artifact kind, template/device, density, and implementation target; do not expose open-ended design-system configuration in the MVP |
+| Semantic pattern routing | Infer recurring interface/system patterns such as CRUD, review queue, dashboard, approval flow, onboarding flow, and AI feedback loop without adding specialized drawing tools |
+| Profiles enable repeated work | Store project profiles for framework, component conventions, naming preferences, tokens, and host capabilities; profiles must not turn the low-fi artifact into brand design by default |
+| Gallery drives understanding | Maintain canonical examples for internal tools and AI R&D loops, each showing input, correction, approved contract, and handoff |
+| Honest boundaries | Position `.wf` as a diffable editable source of truth; do not compete with publishing-polish diagram tools |
+| CI is product surface | Later validate approved `.wf` contracts in CI and detect implementation drift against them |
+
+### Explicitly not copied
+
+- Do not copy its editorial visual identity, diagram catalog, layout algorithms, examples, commands, prompts, verifier implementation, or documentation structure verbatim.
+- Do not expand into a general diagram-type library before the correction loop wins.
+- Do not make polished publishing output the goal; LoFi's artifact is an approved semantic interface or system contract.
+- Do not copy the static-output model. Diagram Design itself acknowledges that generated HTML is not an editable canvas or diff-friendly source format. LoFi's `.wf`, live canvas, version history, and correction provenance are the differentiating answer to that gap.
+- Do not make brand onboarding the first-run gate. LoFi's first-run gate should be successful correction, with project tokens and conventions optional.
+
+### Strategic conclusion
+
+Diagram Design validates demand for agent-native visual artifacts when output quality, packaging, examples, and verification are treated as one product. It does not weaken LoFi's position. Its center of gravity is final presentation; LoFi's center of gravity is live correction, transparent interpretation, approval, and implementation fidelity. The durable lesson is operational: encode the correctness standard in tests and user-visible ledgers, then distribute the loop everywhere agents already work.

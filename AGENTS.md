@@ -8,6 +8,7 @@ Start with the row matching the task. Do not read every design file by default.
 
 | Task | Required reading |
 |---|---|
+| Positioning, niche, moat, expansion strategy | `design/positioning.md` |
 | Product direction, artifact types, templates | `design/product.md` |
 | Research evidence or design rationale | `design/research.md` |
 | Drawing input, shape recognition, snapping, sizing | `design/sketch-recognition.md` |
@@ -36,6 +37,7 @@ Start with the row matching the task. Do not read every design file by default.
 12. Do not add command brushes or special intent tools. Use ordinary shape drawing, arrows, selection, erase, and edge semantics.
 13. Agent mutations require preview before application: recognized input, inferred action, and affected targets.
 14. Do not embed agent conversation in LoFi. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
+15. Intent notes are structured object-anchored correction metadata with explicit targets, status, provenance, and resolution. They are not chat comments, threaded conversations, or a new drawing tool.
 
 ## User-facing tool principles
 
@@ -53,7 +55,7 @@ When a user asks to create a project with LoFi:
 
 1. Infer the project type and desired outcome from the prompt. Ask only blocking questions.
 2. Generate a simple editable wireframe or system diagram first. Do not start with application implementation.
-3. Let the user view the artifact, move or edit objects, draw extra intent, and give feedback in the normal conversation.
+3. Let the user view the artifact, move or edit objects, draw extra intent, add targeted intent notes when available, and give feedback in the normal conversation.
 4. Apply feedback through the agent preview boundary and commit each applied update as a new version.
 5. Preserve backward and forward navigation through versions. Use the currently viewed or explicitly selected version as the base for new feedback.
 6. Repeat the feedback loop until the user explicitly approves the artifact or asks for implementation.

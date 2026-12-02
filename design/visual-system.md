@@ -117,7 +117,7 @@ Chrome surfaces use continuous corners where the rendering engine supports them.
 ### Color rules
 
 - Default sketch content is grayscale.
-- Accent blue is functional only: selection, focus, and agent additions.
+- Accent blue is functional only: selection, focus, intent-note chrome, and agent additions.
 - No gradients.
 - No decorative shadows or gloss on artifact objects. Drawn controls read as ink on paper. Depth is reserved for artboards, floating chrome, popovers, and modals.
 - Imported project colors remain available as tokens but are not applied unless the user or agent intentionally raises fidelity.
@@ -125,14 +125,14 @@ Chrome surfaces use continuous corners where the rendering engine supports them.
 
 ## Typography
 
-Chrome uses the host/system font. Artifact labels use a legible hand-print font stack so the board reads as a paper sketch while remaining editable text. Snapped geometry stays exact in the scene graph; only rendered strokes and lettering carry the hand-drawn character.
+LoFi uses one legible hand-print font stack across toolbar chrome, menus, canvas text, editing overlays, and exports. The whole application should read as one paper surface. Snapped geometry stays exact in the scene graph; only rendered strokes and lettering carry the hand-drawn character. The stack is consistent, but the exact fallback font file can still vary by platform because LoFi does not bundle a font yet.
 
 Use one shared semantic ink width for screen frames, recognized shapes, paths, lines, and arrows. Camera zoom scales those strokes together so their relative thickness stays consistent. Interface overlays such as selection handles and grid lines may use zoom-compensated widths because they are chrome, not artifact ink.
 
 | Token | Value | Use |
 |---|---|---|
-| `font.family` | `system-ui, -apple-system, "Segoe UI", sans-serif` | Toolbar, menus, and host chrome |
-| `font.family.hand` | `"Noteworthy", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive` | Artifact labels and canvas text |
+| `font.family` | `"Noteworthy", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive` | All application text |
+| `font.family.hand` | Alias of `font.family` | Compatibility for artifact-label and canvas-text references |
 | `font.size.ui` | `12px` | Toolbar and status text |
 | `font.size.body` | `13px` | Menus and popovers |
 | `font.size.canvas` | `16px` | Default canvas text |
@@ -180,8 +180,17 @@ When one object is selected, show a compact context bar or popover with:
 - Editable label.
 - Dimensions or edge endpoints.
 - Parent/container when relevant.
+- A compact intent-note action for sending targeted correction instructions to the host agent flow.
 
 This is the only semantic editing surface needed for the MVP.
+
+### Intent-note chrome
+
+- Notes render as small numbered pins in the accent color, with muted ink for resolved or dismissed states.
+- Pins are canvas chrome, not artifact ink. They do not cast artifact shadows, participate in layout, or appear as design content.
+- The composer is a compact adjacent popover with the target label/id, one textarea, and explicit save/cancel affordances.
+- Queued notes may use a small batch count in chrome. Do not add a persistent comment sidebar in the MVP.
+- Preview-ready notes use the same accent halo language as other affected targets; applied notes become muted markers with resolution provenance available on demand.
 
 ## Motion and feedback
 

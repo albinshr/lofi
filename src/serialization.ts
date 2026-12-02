@@ -1,6 +1,8 @@
 import { boundsIntersect, edgeEndpoints } from './geometry';
 import { DEFAULT_NODE_LAYOUT, DEFAULT_NODE_STYLE } from './types';
-import type { Artifact, Bounds, Point, SceneEdge, SceneNode, StrokePoint } from './types';
+import type { Artifact, Bounds, IntentNote, Point, SceneEdge, SceneNode, StrokePoint } from './types';
+
+const INTENT_NOTE_STATUSES = new Set<IntentNote['status']>(['open', 'queued', 'interpreting', 'preview-ready', 'applied', 'dismissed', 'stale']);
 
 export type ProjectionMode = 'summary' | 'diff' | 'selection' | 'viewport' | 'full';
 
@@ -35,7 +37,74 @@ export function toCompactArtifact(artifact: Artifact): CompactArtifact {
     metadata: compactMetadata(artifact)
   };
   if (artifact.status !== 'draft') compact.status = artifact.status;
+  if (artifact.intentNotes && artifact.intentNotes.length > 0) compact.intentNotes = artifact.intentNotes.map(compactIntentNote);
   return compact;
+}
+
+function compactIntentNote(note: IntentNote): Record<string, unknown> {
+  const output: Record<string, unknown> = { id: note.id, body: note.body, createdRev: note.createdRev };
+  if (note.targetIds.length > 0) output.targetIds = [...note.targetIds];
+  if (note.anchor) output.anchor = exactPoint(note.anchor);
+  if (note.status !== 'open') output.status = note.status;
+  if (note.resolution) {
+    const resolution: Record<string, unknown> = {};
+    if (note.resolution.rev !== undefined) resolution.rev = note.resolution.rev;
+    if (note.resolution.versionId !== undefined) resolution.versionId = note.resolution.versionId;
+    if (note.resolution.summary !== undefined) resolution.summary = note.resolution.summary;
+    if (note.resolution.confidence !== undefined) resolution.confidence = roundConfidence(note.resolution.confidence);
+    if (Object.keys(resolution).length > 0) output.resolution = resolution;
+  }
+  return output;
+}
+
+export function parseIntentNote(input: unknown): IntentNote {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('intent note must be an object');
+  const candidate = input as Record<string, unknown>;
+  if (typeof candidate.id !== 'string' || candidate.id === '') throw new Error('intent note id must be a nonempty string');
+  if (typeof candidate.body !== 'string') throw new Error(`intent note ${candidate.id} body must be a string`);
+  if (!Number.isFinite(candidate.createdRev)) throw new Error(`intent note ${candidate.id} createdRev must be a finite number`);
+  const targetIds = candidate.targetIds ?? [];
+  if (!Array.isArray(targetIds) || targetIds.some((id) => typeof id !== 'string' || id === '')) throw new Error(`intent note ${candidate.id} targetIds must be an array of nonempty strings`);
+  const status = candidate.status ?? 'open';
+  if (!INTENT_NOTE_STATUSES.has(status as IntentNote['status'])) throw new Error(`intent note ${candidate.id} status is invalid: ${String(status)}`);
+  let anchor: Point | undefined;
+  if (candidate.anchor !== undefined) {
+    const point = candidate.anchor as Point;
+    if (!point || typeof point !== 'object' || !Number.isFinite(point.x) || !Number.isFinite(point.y)) throw new Error(`intent note ${candidate.id} anchor is malformed`);
+    anchor = exactPoint(point);
+  }
+  let resolution: IntentNote['resolution'];
+  if (candidate.resolution !== undefined) {
+    const input2 = candidate.resolution as Record<string, unknown>;
+    if (!input2 || typeof input2 !== 'object' || Array.isArray(input2)) throw new Error(`intent note ${candidate.id} resolution is malformed`);
+    resolution = {};
+    if (input2.rev !== undefined) {
+      if (!Number.isFinite(input2.rev)) throw new Error(`intent note ${candidate.id} resolution rev must be a finite number`);
+      resolution.rev = Number(input2.rev);
+    }
+    if (input2.versionId !== undefined) {
+      if (typeof input2.versionId !== 'string') throw new Error(`intent note ${candidate.id} resolution versionId must be a string`);
+      resolution.versionId = input2.versionId;
+    }
+    if (input2.summary !== undefined) {
+      if (typeof input2.summary !== 'string') throw new Error(`intent note ${candidate.id} resolution summary must be a string`);
+      resolution.summary = input2.summary;
+    }
+    if (input2.confidence !== undefined) {
+      if (!Number.isFinite(input2.confidence)) throw new Error(`intent note ${candidate.id} resolution confidence must be a finite number`);
+      resolution.confidence = Number(input2.confidence);
+    }
+    if (Object.keys(resolution).length === 0) resolution = undefined;
+  }
+  return {
+    id: candidate.id,
+    body: candidate.body,
+    targetIds: [...targetIds],
+    anchor,
+    createdRev: Number(candidate.createdRev),
+    status: status as IntentNote['status'],
+    resolution
+  };
 }
 
 function compactMetadata(artifact: Artifact): Record<string, unknown> {
@@ -124,6 +193,17 @@ export function hydrateCompactArtifact(compact: Partial<CompactArtifact>): Artif
   };
   artifact.metadata.nextNode = Math.max(Number(artifact.metadata.nextNode ?? 1), nextCounter(artifact.nodes.map((node) => node.id), 'n'));
   artifact.metadata.nextEdge = Math.max(Number(artifact.metadata.nextEdge ?? 1), nextCounter(artifact.edges.map((edge) => edge.id), 'e'));
+  if (Array.isArray(compact.intentNotes)) {
+    if (compact.intentNotes.length > 0) artifact.intentNotes = compact.intentNotes.map(parseIntentNote);
+    const seen = new Set<string>();
+    for (const note of artifact.intentNotes ?? []) {
+      if (seen.has(note.id)) throw new Error(`duplicate intent note id ${note.id}`);
+      seen.add(note.id);
+    }
+  }
+  if ((artifact.intentNotes?.length ?? 0) > 0 || artifact.metadata.nextNote !== undefined) {
+    artifact.metadata.nextNote = Math.max(Number(artifact.metadata.nextNote ?? 1), nextCounter((artifact.intentNotes ?? []).map((note) => note.id), 'c'));
+  }
   return artifact;
 }
 

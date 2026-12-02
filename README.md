@@ -4,17 +4,25 @@
 
 [![CI](https://github.com/albinshr/lofi/actions/workflows/ci.yml/badge.svg)](https://github.com/albinshr/lofi/actions/workflows/ci.yml)
 
-LoFi is a semantic sketchpad for low-fidelity wireframes, flows, and system diagrams. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and implementation ideas, then send structured artifacts to coding agents.
+LoFi is a simple design workspace for technical people who do not work as designers. Its first use is pre-implementation correction of internal tools built with coding agents. Users draw and edit low-fidelity interface structure, workflows, diagrams, and implementation ideas. Then they hand agents approved semantic artifacts to build from.
+
+## Who it is for
+
+LoFi is for technical founders, indie hackers, forward-deployed engineers, developers, and small teams building custom internal tools with Claude Code, Cursor, Codex, Devin, or similar agents. Most users will have little formal design experience. It favors rough intent, semantic structure, versioning, and agent review over visual polish. It is not a high-fidelity design suite for brand exploration, pixel-perfect comps, production visual assets, or general-purpose whiteboarding.
+
+The beachhead niche, moat strategy, validation metrics, and expansion path are documented in [Positioning and moat](design/positioning.md).
 
 ## Core ideas
 
 - Draw rough shapes; the system snaps each stroke into one clean primitive or recognized low-fidelity control.
+- Think in boxes, arrows, labels, versions, and flows instead of design-tool panels.
 - Correct recognition without redrawing: select a sketched object to change box, ellipse, image, or annotation intent and edit its label or role.
 - Use mobile, tablet, desktop, or open design-canvas templates.
 - Start from a written prompt, website URL, or reference image; imports become editable semantic wireframes, not screenshots.
 - Compose AI R&D systems from simple semantic blocks for hypotheses, datasets, training, models, evaluation, agents, compute, and feedback loops.
 - Keep visual output minimal: black, white, gray, and one functional accent.
 - Store artifacts as agent-readable scene graphs, not pixels.
+- Treat `.wf` as optional readable text interchange for agents, diffs, export, and version control; drawing never requires it.
 - Render with web-standard HTML/CSS/SVG.
 - Sync with agents through compact diffs and direct MCP where available.
 
@@ -46,6 +54,7 @@ LoFi is a tool for other people, not only a demo. Documentation and implementati
 ## Documentation
 
 - [Design system index](design/README.md)
+- [Positioning and moat](design/positioning.md)
 - [Product and templates](design/product.md)
 - [Research learnings](design/research.md)
 - [Sketch recognition and snapping](design/sketch-recognition.md)

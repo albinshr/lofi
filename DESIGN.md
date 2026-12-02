@@ -5,6 +5,7 @@ The design system lives in [`design/`](design/README.md), split by work area for
 ## Start here
 
 - [Design system index](design/README.md)
+- [Positioning and moat](design/positioning.md)
 - [Product and templates](design/product.md)
 - [Research learnings](design/research.md)
 - [Sketch recognition and snapping](design/sketch-recognition.md)

@@ -14,8 +14,12 @@ export const EmptyCanvas: Story = {
   play: async ({ canvas }) => {
     const shapeTool = canvas.getByRole('button', { name: /shape \(d\)/i });
     await expect(shapeTool).toHaveAttribute('aria-pressed', 'true');
-    await expect(canvas.getByText(/ask your agent for a wireframe/i)).toBeVisible();
-    await expect(canvas.getByText(/host agent conversation/i)).toBeVisible();
+    await expect(canvas.getByText(/sketch the idea/i)).toBeVisible();
+    await expect(canvas.getByText(/no design-tool knowledge required/i)).toBeVisible();
+    await expect(canvas.getByText(/describe the project to your agent/i)).toBeVisible();
+    await expect(canvas.getByText(/review each agent preview, then approve the version/i)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /start mobile screen/i })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /draw with shape/i })).toBeVisible();
   }
 };
 

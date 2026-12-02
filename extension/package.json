@@ -1,7 +1,7 @@
 {
   "name": "lofi-canvas",
   "displayName": "LoFi Canvas",
-  "description": "Open the LoFi semantic sketchpad in an editor panel beside your agent chat.",
+  "description": "Open LoFi, a simple design workspace for technical non-designers, beside your agent chat.",
   "version": "0.1.0",
   "publisher": "lofi",
   "license": "MIT",

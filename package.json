@@ -2,7 +2,7 @@
   "name": "lofi",
   "private": true,
   "version": "0.1.0",
-  "description": "Semantic sketchpad for software and AI system design inside agentic development tools.",
+  "description": "Simple semantic design workspace for technical non-designers inside agentic development tools.",
   "license": "MIT",
   "repository": {
     "type": "git",

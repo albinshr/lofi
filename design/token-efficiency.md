@@ -32,6 +32,7 @@ This keeps the canvas inspectable with normal browser DOM/CSS knowledge. Agents 
 - Store object references for connected edges, not duplicate endpoint geometry. Normalized endpoint anchors are allowed because they are relative attachment semantics, not world-space duplicates.
 - `replaceArtifact` may carry the compact serialized shape. The patch boundary rehydrates omitted defaults before comparison or application.
 - `rawStroke` is local correction provenance and stays out of normal compact payloads. When a compact replacement omits it, patch application carries it forward on matching node IDs.
+- Intent notes are coordination/provenance metadata, not visual scene objects. Omit the collection when empty, include only notes relevant to the current intent in iterative payloads, and do not let note-only edits invalidate a visual-scene `baseRev`.
 - Do not embed base64 PNGs in normal agent payloads.
 - Prefer SVG references or generated snapshots over inline rendered markup.
 - Group repeated structure instead of expanding it when repetition is semantically exact.
@@ -47,6 +48,7 @@ a|id|kind|template|status|rev|title|metadata-key=value...
 d|source=agent|confidence=.8
 n|id|primitive|x|y|width|height|role|label|parentId|zIndex|key=value...
 e|id|kind|from|to|role|label|key=value...
+c|id|status|createdRev|targetIds|anchor|body|key=value...
 ```
 
 Rules:
@@ -58,8 +60,9 @@ Rules:
 - Default object fields are omitted. When every object shares the same nondefault `source`, `status`, `confidence`, or `intent`, the optional `d|` record stores it once.
 - Node options include `stroke`, `fill`, `strokeWidth`, `cornerRadius`, `cornerSmoothing`, `snapped`, `snapTarget`, `sizeQuantum`, repeated `constraint`, and `points=x,y;x,y` when nondefault.
 - Edge options include `strokeWidth` when nondefault. Connected edges include `fromAnchor=x,y` and `toAnchor=x,y` when the user chose a specific normalized attachment point. Meaningful provenance such as `source=agent` is preserved; `rawStroke` and ID-allocation metadata stay out of the interchange format.
+- Intent-note `c|` records are optional. `targetIds` is a comma-separated list and may be empty; `anchor` is `x,y` or empty. Resolution metadata uses optional keys such as `resolvedRev`, `version`, `outcome`, and `confidence`. Notes are coordination metadata, not visual objects, and do not affect the artifact `rev` embedded in the `a|` record.
 - Escape `\` as `\\`, `|` as `\|`, newline as `\n`, and carriage return as `\r` inside fields.
-- Importers must reject duplicate object IDs, dangling parents, dangling edge endpoints, malformed endpoints, and invalid enum values.
+- Importers must reject duplicate object or note IDs, dangling parents, dangling edge endpoints, malformed endpoints, malformed note anchors, and invalid enum values.
 
 `Cmd/Ctrl+S` exports the current scene as `.wf`. Dragging a `.wf` file onto the canvas imports it through the same replacement-preview boundary as other generated input. `host.sceneWf()` exposes the text to agents; `host.replaceWf(text)` stages an edited round-trip as a `replaceArtifact` patch using the embedded `rev` as `baseRev`, preserving object IDs and matching `rawStroke` provenance. `host.importWf(text)` is for importing a separate `.wf` file or initial scene. On the Amazon Send to Kindle reconstruction, the `.wf` scene measured 1,063 tokens versus 2,179 tokens for minified compact JSON with the same tokenizer, a 51% reduction while remaining line-editable.
 
@@ -75,7 +78,7 @@ Agents should request the smallest useful projection:
 | `viewport` | Nodes/edges intersecting a bounds rectangle, required endpoint/parent context, and omitted counts | Large canvas navigation |
 | `full` | Complete scene graph | Export, final handoff, or first load |
 
-`full` should not be the default iterative payload. In send packets, the narrative summary lives once in top-level `summaryMarkdown`; non-`summary` projections carry machine-readable detail, so their summaries stay at metadata and counts instead of duplicating object lists.
+`full` should not be the default iterative payload. In send packets, the narrative summary lives once in top-level `summaryMarkdown`; non-`summary` projections carry machine-readable detail, so their summaries stay at metadata and counts instead of duplicating object lists. Intent notes follow the same rule: include the active or requested notes plus required target context, not every historical note. `full` may include all notes for export, audit, or final handoff.
 
 Viewport reads are spatially scoped. When the host supplies the live viewport, summary detail and open questions include only objects intersecting that region plus the minimum endpoint or parent context needed to interpret references. Projections report `total*`, `omitted*`, and `contextNodes` counts so agents know offscreen content exists without paying tokens for it. Agents request another explicit viewport or `full` only when they need offscreen detail.
 
@@ -129,7 +132,7 @@ Current resources use the connected artifact:
 - `lofi://artifact/current/viewport`
 - `lofi://artifact/current/selection`
 
-Planned resources remain `lofi://artifact/{id}/tokens`. There is no `render.svg` resource: SVG is the most token-expensive scene representation, while `.wf` covers structure and editing and `render_snapshot` covers visual verification.
+Planned intent-note support adds `lofi://artifact/current/intent-notes`. Planned token resources remain `lofi://artifact/{id}/tokens`. There is no `render.svg` resource: SVG is the most token-expensive scene representation, while `.wf` covers structure and editing and `render_snapshot` covers visual verification.
 
 Core read tools:
 
@@ -141,6 +144,8 @@ Core read tools:
 - `get_selection`
 - `get_viewport`
 - `get_packet`
+
+Planned intent-note read tools are `get_intent_notes` and `get_pending_intent_notes`; implement them with the intent-note MVP rather than exposing placeholder responses.
 
 Core creation and review tools:
 

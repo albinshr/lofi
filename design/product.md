@@ -2,48 +2,63 @@
 
 Product frame, design principles, user experience, artifact types, and starter templates.
 
-[Design index](README.md) · [Next: Research learnings](research.md)
+[Design index](README.md) · [Previous: Positioning and moat](positioning.md) · [Next: Research learnings](research.md)
 
 ---
 
 ## Product frame
 
-LoFi is a semantic sketchpad for low-fidelity wireframes, flows, and system diagrams. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and rough implementation ideas, then send those drawings to an agent as structured context.
+LoFi is the **pre-implementation correction canvas for coding-agent-built internal tools**. It turns rough drawing, direct visual edits, and pointed instructions into an approved semantic interface contract that coding agents can implement with less prompt ambiguity and less rework.
 
-It is not only a UI wireframing tool. It is a shared visual thinking surface for people and coding agents. The canvas is code-native: agents can inspect the same HTML/CSS/SVG structure and tokens that render the artifact.
+For the user, LoFi should feel like a simple design workspace for technical non-designers. They correct structure and intent by moving objects, drawing boxes and arrows, editing labels, and reviewing previews. They should not need design-tool vocabulary or visual craft.
+
+The detailed market position, first niche, moat strategy, validation metrics, and expansion path live in [Positioning and moat](positioning.md). This file owns artifact types, templates, and product behavior.
+
+LoFi still supports UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and rough implementation ideas in one semantic scene graph. That breadth is the technical foundation. The market-facing proof loop is narrower: help developers correct what a coding agent is about to build before implementation.
+
+The canvas is code-native: agents can inspect the same HTML/CSS/SVG structure and tokens that render the artifact.
 
 ### Primary loop
 
 ```text
 user prompts agent with the LoFi skill
-  -> agent generates a simple editable wireframe
-  -> user views it, moves or edits objects, and gives feedback
-  -> agent updates the wireframe as a new version
-  -> user navigates backward and forward through versions
-  -> repeat until the user approves the wireframe
+  -> agent generates or reconstructs a simple editable interface structure
+  -> user views it, moves or edits objects, draws missing intent, and adds pointed instructions
+  -> agent interprets the correction and previews recognized input, action, targets, and uncertainty
+  -> user applies or cancels the preview
+  -> applied updates become immutable versions
+  -> repeat until the user approves the semantic contract
   -> agent builds the application from the approved scene
 ```
 
 ### Audience
 
-- Developers sketching UI before asking an agent to build it.
+Primary beachhead:
+
+- Technical founders, indie hackers, forward-deployed engineers, and small teams with little design experience building custom internal tools with coding agents.
+- Developers correcting agent-proposed UI before implementation.
+- People working inside VS Code, Cursor, Claude Code, Codex, Devin, or similar tools.
+
+Secondary and expansion audiences:
+
 - Developers drawing architecture, data flow, or logic before implementation.
 - AI researchers and small teams designing training, evaluation, experiment, and agentic research systems without large-lab infrastructure.
 - Agents interpreting visual intent and editing structured diagrams.
-- People working inside VS Code, Cursor, Claude Code, Codex, Devin, or similar tools.
 
 ## Non-negotiables
 
-1. **Minimal tools.** Shape and Arrow cover drawing; do not expose one tool per shape or diagram type.
-2. **Minimal styling.** Black, white, gray, and one functional accent color.
-3. **Sketch-first input.** The user draws approximately; the system normalizes geometry.
-4. **One primary object per stroke.** A stroke creates at most one primary object. Narrow deterministic composition is allowed for wireframe controls: an X inside a rectangle, a caret inside an input, a knob inside a pill, and exactly three aligned divider lines forming a menu icon.
-5. **Software and AI-system scope.** UI wireframes, AI R&D system diagrams, architecture, flows, notes, and design docs share one model.
-6. **Semantics first.** Every object has structure an agent can inspect without image recognition.
-7. **Agent handoff is core.** The user can always send the current drawing to an agent.
-8. **Shared scene graph.** People edit visually; agents edit structurally; both edit the same artifact.
-9. **Token efficiency is architecture.** Use web-standard structure, compact diffs, token references, and direct MCP sync instead of repeated full-state descriptions.
-10. **User intent wins.** Agents may clean up and infer, but must not silently rewrite meaning.
+1. **Non-designer first.** Users express intent with boxes, arrows, labels, versions, and feedback. Visual design expertise is never required.
+2. **Minimal tools.** Shape and Arrow cover drawing; do not expose one tool per shape or diagram type.
+3. **Minimal styling.** Black, white, gray, and one functional accent color.
+4. **Sketch-first input.** The user draws approximately; the system normalizes geometry.
+5. **One primary object per stroke.** A stroke creates at most one primary object. Narrow deterministic composition is allowed for wireframe controls: an X inside a rectangle, a caret inside an input, a knob inside a pill, and exactly three aligned divider lines forming a menu icon.
+6. **Software and AI-system scope.** UI wireframes, AI R&D system diagrams, architecture, flows, notes, and design docs share one model.
+7. **Semantics first.** Every object has structure an agent can inspect without image recognition.
+8. **Correction before implementation is core.** The user can always correct the current drawing, review the agent's interpretation, and approve the resulting contract before implementation.
+9. **Shared scene graph.** People edit visually; agents edit structurally; both edit the same artifact.
+10. **Token efficiency is architecture.** Use web-standard structure, compact diffs, token references, and direct MCP sync instead of repeated full-state descriptions.
+11. **User intent wins.** Agents may clean up and infer, but must not silently rewrite meaning.
+12. **Pointed instructions are structured intent, not chat.** Object-anchored notes carry targets, status, provenance, and resolution; the host conversation remains the place for open-ended dialogue.
 
 ## Core user experience
 
@@ -51,16 +66,16 @@ user prompts agent with the LoFi skill
 
 1. User prompts the agent with the LoFi skill and describes the project, sends a website URL, or provides a reference image to use as a starting point.
 2. Agent creates or opens a wireframe artifact and generates a simple first version. Website and image starts are semantic, editable low-fidelity structure rather than screenshots or pixel-perfect copies.
-3. User views the wireframe, moves or edits objects, changes text, and draws extra intent.
-4. User gives feedback to the agent in the normal conversation.
+3. User views the wireframe, moves or edits objects, changes text, draws extra intent, and adds object-anchored instructions where pointing is clearer than prose.
+4. User sends corrections through the host agent flow rather than an embedded canvas chat.
 5. Agent updates the artifact through the preview boundary and commits the applied result as a new version.
 6. User navigates backward and forward through versions or compares versions while deciding.
-7. User repeats feedback until satisfied, then explicitly approves the wireframe.
+7. User repeats corrections until satisfied, then explicitly approves the semantic interface contract.
 8. Agent uses the approved semantic scene as implementation context and starts building the application.
 
 ### Main rule
 
-The user should never need to understand the object model. The object model exists so the agent can understand the user.
+The user should never need to understand the object model or `.wf`. Those representations exist so agents, exports, diffs, and version control can understand the user. The canvas remains the primary interface.
 
 ## Artifact types and templates
 

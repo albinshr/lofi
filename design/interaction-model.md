@@ -12,6 +12,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 
 - Let users finish a batch of sketching before the host agent interprets or refines the artifact.
 - Keep interpretation, preview, correction, and review inside the same canvas surface. Keep agent conversation in the host chat, not in a separate embedded panel.
+- Treat object-anchored instructions as structured intent notes with explicit targets, not as chat comments.
 - Do not introduce command brushes or separate modes for add, delete, replace, or reference.
 - Do not assign commit or destructive behavior to common marks such as X, checkmarks, or letters.
 - Prefer repair through redrawing, short labels, target references, and object correction over mode switching.
@@ -53,6 +54,21 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - `Cmd/Ctrl+V` pastes the fragment with fresh IDs. Visible source content pastes with a cascading offset; offscreen or cross-board content pastes into the current viewport.
 - `Cmd/Ctrl+D` duplicates the selected screen frame and its contained objects.
 - `Escape` cancels current input, exits text editing, then clears selection.
+
+### Intent notes
+
+Intent notes let the user point at exactly what an agent should interpret. They are correction instructions, not a comment system or embedded conversation.
+
+- Select one object or edge with Select, then press `C` or use the selection-context note action.
+- The composer appears adjacent to the target. The target id is captured explicitly, so instructions such as “make this lighter” do not require the agent to infer what “this” means.
+- `Cmd/Ctrl+Enter` saves the note as open. `Escape` cancels the composer.
+- Open notes can be edited or deleted before they are sent.
+- Notes render as small numbered pins in canvas chrome. They are not artifact nodes and do not affect layout, selection hit-testing, or exports of the visual design itself.
+- The user may queue multiple open notes and send them as one batch. Sending locks the included notes until the resulting preview is applied or canceled.
+- The preview groups recognized input, inferred action, affected targets, and uncertainty by note when the agent supplies note provenance.
+- Applying the preview marks included notes applied and links them to the resulting revision/version. Canceling returns them to open.
+- The first implementation scope requires a selected object or edge. Untargeted canvas-region notes may be added later when target inference is reliable.
+- Notes do not support threaded replies. A note may store one concise outcome after apply or dismissal; follow-up correction happens by editing the note, creating another note, or using the host conversation.
 
 ### Agent preview
 
@@ -97,6 +113,7 @@ Tool and autosnap buttons carry a tiny corner letter showing their key, so short
 | Arrow | `A` |
 | Erase | `E` |
 | Text | `T` |
+| Create intent note for selection | `C` |
 | Toggle autosnap | `S` |
 | Apply active preview | `Enter` when not editing text |
 | Zoom in | `Cmd/Ctrl+=` |

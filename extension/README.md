@@ -1,6 +1,6 @@
 # LoFi Canvas
 
-Opens the LoFi semantic sketchpad in an editor panel beside your agent chat.
+Opens LoFi, a simple design workspace for technical non-designers, in an editor panel beside your agent chat.
 
 ## Usage
 

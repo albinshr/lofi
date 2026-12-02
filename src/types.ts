@@ -77,6 +77,25 @@ export interface SceneEdge {
   strokeWidth?: number;
 }
 
+export type IntentNoteStatus = 'open' | 'queued' | 'interpreting' | 'preview-ready' | 'applied' | 'dismissed' | 'stale';
+
+export interface IntentNoteResolution {
+  rev?: number;
+  versionId?: string;
+  summary?: string;
+  confidence?: number;
+}
+
+export interface IntentNote {
+  id: string;
+  body: string;
+  targetIds: string[];
+  anchor?: Point;
+  createdRev: number;
+  status: IntentNoteStatus;
+  resolution?: IntentNoteResolution;
+}
+
 export interface ArtifactMetadata {
   createdBy: Source;
   updatedBy: Source;
@@ -94,6 +113,7 @@ export interface Artifact {
   rev: number;
   nodes: SceneNode[];
   edges: SceneEdge[];
+  intentNotes?: IntentNote[];
   metadata: ArtifactMetadata;
 }
 

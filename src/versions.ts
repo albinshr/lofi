@@ -147,7 +147,7 @@ export function scenesEquivalent(a: Artifact, b: Artifact): boolean {
 }
 
 function semanticMetadata(artifact: Artifact): Record<string, string | number | undefined> {
-  const ignored = new Set(['updatedBy', 'nextNode', 'nextEdge', 'approvedVersionId']);
+  const ignored = new Set(['updatedBy', 'nextNode', 'nextEdge', 'nextNote', 'approvedVersionId']);
   return Object.fromEntries(
     Object.entries(artifact.metadata)
       .filter(([key]) => !ignored.has(key))
@@ -189,6 +189,10 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
   const unresolvedQuestions = artifact.nodes
     .filter((node) => node.role === 'doc.question' && node.label.trim())
     .map((node) => ({ id: node.id, question: node.label.trim() }));
+  const unresolvedNotes = (artifact.intentNotes ?? []).filter((note) => note.status !== 'applied' && note.status !== 'dismissed' && !note.resolution);
+  for (const note of unresolvedNotes) {
+    unresolvedQuestions.push({ id: note.id, question: `intent note: ${note.body}` });
+  }
   const brief = [
     `# Implementation handoff: ${artifact.title}`,
     '',

@@ -28,6 +28,17 @@ LoFi renders inside a host-provided tab, panel, webview, or companion window. It
 - Without MCP, use the smallest portable send packet the host can transport.
 - Use the best available host mechanism for sending context to the active agent.
 
+### Intent-note transport
+
+Intent notes use capability-dependent activation because a passive MCP server cannot always wake the host agent:
+
+1. **Notification-capable host:** emit a compact `intentNotesQueued` notification with artifact id, visual scene revision, note ids, and count.
+2. **Bridge-connected host without notifications:** forward the same event over the local canvas bridge when the bridge supports events; otherwise keep it queued for polling.
+3. **MCP polling host:** expose pending notes through `get_pending_intent_notes`, `get_intent_notes`, packet projections, or the `lofi://artifact/current/intent-notes` resource.
+4. **Manual fallback:** copy or display a concise host-conversation prompt: “Process the queued LoFi intent notes. Read the current packet, interpret each note against its explicit targetIds, stage a preview patch, and do not mutate the scene directly.”
+
+Never claim the agent was triggered when only a queue event was stored. Open-ended conversation remains in the host chat; intent notes carry structured correction intent and review status.
+
 ### Cross-agent MCP bridge
 
 `npm run agent-space` builds the standalone canvas, serves it from `127.0.0.1` (default port `4174`), and exposes a tokenized Streamable HTTP MCP endpoint from the same process. The browser canvas remains the scene authority. MCP calls are forwarded to the open canvas over a tokenized WebSocket control channel and execute through the normal `window.lofiHost` implementation, so recognition, patch validation, revision checks, previews, versions, and persistence are not duplicated in the server.
@@ -59,6 +70,7 @@ Read methods:
 - `sceneWf()` returns the full scene in the line-oriented `.wf` format when the agent will read or edit the whole scene as text.
 - `sceneDiff(sinceRev)` returns unchanged-object-free changes since a known immutable version revision, or fails when that revision is unavailable.
 - `selection()` returns the current selected object IDs.
+- `intentNotes()` is the planned intent-note MVP read method; it returns open and queued notes with explicit target ids. Do not advertise it in user-facing quickstarts until implemented.
 - `packet(intent, projection, options?)` returns the standard `lofi-agent-packet/v1` payload. `summary` and `viewport` packets default to the live viewport unless `options.viewport` supplies another world-space rectangle.
 
 Mutation and review methods return promises. Await them before reading dependent state:
