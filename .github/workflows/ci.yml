@@ -38,14 +38,14 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
       - name: Run unit tests
         run: npm test
 
       - name: Build
         run: npm run build
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
 
       - name: Run browser regressions
         run: npm run test:browser
