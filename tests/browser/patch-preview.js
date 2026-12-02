@@ -124,8 +124,7 @@
   const restaged = await host.stagePatch(patch, {});
   check(restaged.ok, `restaging after cancel failed: ${restaged.message}`);
   await settle();
-  const applied = await host.applyPreview();
-  check(applied.ok, `incremental patch preview did not apply: ${applied.message}`);
+  button('Apply preview')?.click();
   await settle();
   const after = scene();
   const cta = after.nodes.find(node => node.id === 'cta');
@@ -143,14 +142,20 @@
   check(compared.ok, `compare did not open: ${compared.message}`);
   await settle();
   check(host.summary().compare.side === 'previous', 'compare did not show the previous side first');
-  const hiddenApprove = await host.approve();
-  check(!hiddenApprove.ok && hiddenApprove.message.includes('compare'), `programmatic approve was not blocked while previous compare was visible: ${hiddenApprove.message}`);
-  check(history()?.approvedVersionId == null, 'hidden compare approve changed approval state');
+  const hiddenApproveButton = document.querySelector('[aria-label="Approve version"]');
+  check(hiddenApproveButton?.disabled, 'canvas approve was not disabled while previous compare was visible');
+  hiddenApproveButton?.click();
+  await settle();
+  check(history()?.approvedVersionId == null, 'disabled compare approve changed approval state');
+  check(typeof host.approve === 'undefined', 'public host API exposes remote approval while compare is visible');
   await host.compare();
   await settle();
   check(host.summary().compare.side === 'current', 'compare did not cycle to the current side');
-  const visibleApprove = await host.approve();
-  check(visibleApprove.ok, `approve failed when the current compare side was visible: ${visibleApprove.message}`);
+  const visibleApproveButton = document.querySelector('[aria-label="Approve version"]');
+  check(!visibleApproveButton?.disabled, 'canvas approve is not enabled when the current compare side is visible');
+  visibleApproveButton?.click();
+  await settle();
+  check(Boolean(history()?.approvedVersionId), 'canvas approve did not approve the current compare side');
 
   if (failures.length) throw new Error(failures.join('; '));
   return 'patch-preview visual correctness and safety checks passed';

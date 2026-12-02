@@ -162,7 +162,6 @@ Core creation and review tools:
 - `next_version`
 - `compare`
 - `revert`
-- `approve`
 - `implementation_handoff`
 
 Planned token and rendering tools remain `get_tokens`, `upsert_tokens`, `import_codebase_tokens`, and `render_snapshot`; they are not part of the current MCP MVP.
@@ -171,7 +170,7 @@ MCP rules:
 
 - `get_scene_diff` requires `sinceRev` when the agent has prior state; treat its `replaceIntentNotes` array as authoritative even when empty, unchanged, or returned for an unchanged visual revision.
 - `stage_scene_patch` requires `baseRev` and does not mutate the working scene.
-- Do not expose staged-patch application over MCP unless the transport can prove user confirmation. The current MCP server intentionally omits it; the user applies previews through the visible canvas control.
+- Do not expose staged-patch application or artifact approval over MCP unless the transport can prove user confirmation. The current MCP server intentionally omits both; the user applies previews and approves versions through visible canvas controls.
 - `discard_staged_patch` drops a rejected proposal without changing `rev`.
 - Reads default to `summary`; agents explicitly opt into heavier projections.
 - Subscriptions or notifications may be used when both client and server support them; otherwise agents poll `rev` cheaply.

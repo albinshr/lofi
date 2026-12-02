@@ -22,7 +22,7 @@ const SERVER_INSTRUCTIONS = `LoFi is a semantic correction canvas. Treat the can
 
 Core safety rules:
 - Never claim a scene mutation is applied merely because a tool staged it. Staging opens a canvas preview; only the user can apply or cancel it in the canvas.
-- There is intentionally no apply_staged_patch tool. Do not try to bypass that boundary.
+- There are intentionally no apply or approve tools. Preview application and artifact approval are canvas-only user actions; do not try to bypass that boundary.
 - Always stage patches with the current baseRev from the smallest useful read. If staging fails as stale, reread and rebase.
 - Prefer get_artifact_summary, get_scene_diff, get_viewport, get_selection, or get_packet over get_scene for routine synchronization.
 - When consuming get_scene_diff, treat replaceIntentNotes as the complete current note list (possibly empty) and nextNote as the safe allocation counter; never merge replacement notes with local notes or combine them with legacy upsert/delete note channels.
@@ -36,8 +36,8 @@ Creation fast paths:
 - For targeted semantic changes, prefer stage_scene_patch over refine.
 
 Approval and implementation:
-- Use previous_version, next_version, compare, revert, and approve only as host-mediated review actions.
-- implementation_handoff fails while the working copy diverges from the approved immutable version. Reread summary instead of bypassing the failure.
+- Use previous_version, next_version, compare, and revert only as host-mediated review actions. revert requires visible compare mode.
+- implementation_handoff is read-only and fails while the working copy diverges from the approved immutable version. Ask the user to approve in the canvas; never claim approval yourself.
 `;
 
 export function createLofiMcpServer(invokeCanvas) {
@@ -132,7 +132,6 @@ export function createLofiMcpServer(invokeCanvas) {
   tool('next_version', 'Navigate to the next immutable artifact version.', null, MUTATION, async () => invokeJson(invokeCanvas, 'nextVersion'));
   tool('compare', 'Cycle the host-mediated compare view.', null, MUTATION, async () => invokeJson(invokeCanvas, 'compare'));
   tool('revert', 'Restore the compare base as the working copy without deleting newer immutable versions.', null, DESTRUCTIVE, async () => invokeJson(invokeCanvas, 'revert'));
-  tool('approve', 'Mark the active artifact version ready for implementation.', null, MUTATION, async () => invokeJson(invokeCanvas, 'approve'));
   tool('implementation_handoff', 'Read the approved no-reprompt implementation handoff brief. Fails while the working copy has unapproved changes.', null, READ_ONLY, async () => invokeJson(invokeCanvas, 'implementationHandoff'));
 
   const jsonResource = (name, uri, description, method, args = []) => {

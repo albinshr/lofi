@@ -40,6 +40,8 @@ The beachhead niche, moat strategy, validation metrics, and expansion path are d
 - Treat `.wf` as optional readable text interchange for agents, diffs, export, and version control; drawing never requires it.
 - Render with web-standard HTML/CSS/SVG.
 - Sync with agents through compact diffs and direct MCP where available.
+- Anchor structured intent notes to objects, send them as a batch, and let agents interpret them through one visible correction preview.
+- Keep the approval membrane in the canvas: agents can stage patches and read handoff state, but cannot apply previews or approve versions remotely.
 
 ## Project creation flow
 
@@ -47,9 +49,9 @@ The beachhead niche, moat strategy, validation metrics, and expansion path are d
 2. Agent generates a simple editable wireframe or AI R&D system diagram before implementation.
 3. User views the artifact, moves or edits objects, and gives feedback.
 4. Agent previews the recognized input, inferred action, affected targets, and uncertainty before any mutation.
-5. Applying the preview creates an immutable version snapshot.
+5. User applies the preview in the canvas, creating an immutable version snapshot.
 6. User navigates backward and forward through versions, compares, reverts, and repeats feedback.
-7. After explicit approval, the agent builds from the approved semantic scene through the implementation handoff packet.
+7. After the user clicks **Approve** in the canvas, the agent builds from the approved semantic scene through the implementation handoff packet.
 
 ## Adoption standard
 
@@ -114,9 +116,9 @@ Detailed agent workflow:
 4. Move blocks, edit text, draw shapes, or connect arrows. Agents read the current revision with `get_artifact_summary`, `get_viewport`, `get_scene_diff`, `get_scene`, or `get_scene_wf`.
 5. Give feedback in the same agent conversation. The agent uses `refine` or `stage_scene_patch`. The preview appears live on the canvas; review it, then choose **Apply preview** only if the interpretation is correct. MCP intentionally has no apply tool, so an agent cannot silently apply its own staged patch.
 6. Ask the agent to move backward or forward through versions, compare versions, or revert. The canvas renders the selected review state while the conversation stays in the host agent.
-7. Ask the agent to approve the final wireframe. `implementation_handoff` then returns a no-reprompt implementation brief with the approved scene embedded as token-efficient `.wf` text. Open, queued, interpreting, preview-ready, or stale intent notes block handoff; the current runtime marks notes `applied` only when the user applies a note-aware preview, and there is no agent note-resolution tool.
+7. When the final wireframe is correct, click **Approve** in the canvas. The agent cannot approve it remotely. `implementation_handoff` then returns a no-reprompt implementation brief with the approved scene embedded as token-efficient `.wf` text. Open, queued, interpreting, preview-ready, or stale intent notes block handoff; the current runtime marks notes `applied` only when the user applies a note-aware preview, and there is no agent note-resolution tool.
 
-The agent-space server binds only to `127.0.0.1` and rejects unexpected Host headers. It uses separate local secrets. By default the stable MCP bearer token is generated and stored in `~/.config/lofi/agent-space.json` and embedded in the generated MCP config, with user-only file permissions where the platform supports them. The stored default remains stable across restarts; set `LOFI_BRIDGE_TOKEN` to replace it for a process, or `LOFI_PORT` to change the default port `4174`. The tokenized MCP URL is a local control capability: its holder can read the canvas, generate or import content, stage or discard previews, navigate or revert versions, approve artifacts, and request implementation handoff. It still cannot apply a staged scene patch through MCP. Keep the URL out of shell arguments, shared configuration, logs, and prompts. The stable MCP token is not embedded in canvas HTML or the canvas WebSocket bootstrap.
+The agent-space server binds only to `127.0.0.1` and rejects unexpected Host headers. It uses separate local secrets. By default the stable MCP bearer token is generated and stored in `~/.config/lofi/agent-space.json` and embedded in the generated MCP config, with user-only file permissions where the platform supports them. The stored default remains stable across restarts; set `LOFI_BRIDGE_TOKEN` to replace it for a process, or `LOFI_PORT` to change the default port `4174`. The tokenized MCP URL is a local control capability: its holder can read the canvas, generate or import content, stage or discard previews, navigate versions, revert from compare mode, and request implementation handoff. It cannot apply a staged scene patch or approve an artifact; those remain canvas-only user actions. Keep the URL out of shell arguments, shared configuration, logs, and prompts. The stable MCP token is not embedded in canvas HTML or the canvas WebSocket bootstrap.
 
 The canvas key is separate, random per agent-space process, and shorter-lived. Only an exact key match on the served canvas route receives HTML containing the fixed `/canvas` WebSocket URL and key in its bridge config; unkeyed and wrong-key requests receive the same static canvas without that config or any credential. The key is not sent as a WebSocket bearer token: canvas and server each prove key possession with mutual HMAC challenge responses before invoke traffic is accepted. Unauthenticated sockets expire after 7.5 seconds and are capped; one authenticated canvas is active per agent-space port. This gates live bridge bootstrap injection and proof only. It is not access control for static canvas use or `window.lofiHost` inside that page, not a sandbox, and not protection against software already running as the same OS user. Do not share the keyed URL while that process is live. The key expires with the agent-space process; the stable MCP token does not. `~/.config/lofi/canvas-bridge.json` stores the keyed canvas URL, WebSocket URL, and canvas key for local discovery, intentionally excludes the MCP token, and is removed on clean shutdown. The canvas remains the scene authority and shows connection and agent activity status in the upper-left corner.
 
@@ -160,9 +162,9 @@ Read tools:
 Creation and review tools:
 
 - `generate`, `import_website`, `import_scene`, `import_wf`, `replace_wf`, `refine`, `stage_scene_patch`
-- `discard_staged_patch`, `previous_version`, `next_version`, `compare`, `revert`, `approve`, `implementation_handoff`
+- `discard_staged_patch`, `previous_version`, `next_version`, `compare`, `revert`, `implementation_handoff`
 
-`stage_scene_patch` and replacement imports only stage a visible preview. The MCP server deliberately does not expose `apply_staged_patch`; application requires the canvas **Apply preview** control. If the canvas is closed, MCP tools return a clear “No authenticated LoFi canvas is connected” error rather than mutating hidden state.
+`stage_scene_patch` and replacement imports only stage a visible preview. The MCP server deliberately exposes neither preview application nor artifact approval; those require the canvas **Apply preview** and **Approve** controls. If the canvas is closed, MCP tools return a clear “No authenticated LoFi canvas is connected” error rather than mutating hidden state.
 
 For MCP hosts that only support stdio commands, use the bundled adapter without putting the tokenized URL in argv. With no URL argument it reads the generated user-private config:
 
@@ -214,16 +216,17 @@ await host.stagePatch({
   inferredActions: ['rename n4 to Metrics'],
   affectedTargets: ['n4']
 });
-await host.applyPreview();               // only after user confirmation
+// Preview application and approval are intentionally absent.
+// They are canvas-only user controls, not callable host methods.
 await host.previousVersion();
 await host.nextVersion();
 await host.compare();
-await host.revert();
-await host.approve();
-await host.implementationHandoff();
+await host.compare();
+await host.revert();                      // requires visible compare mode
+await host.implementationHandoff();      // succeeds only after the user clicks Approve
 ```
 
-Mutation methods return promises; await them before reading dependent state. `sendIntentNotes()` is not exposed through MCP or the remote canvas bridge; use it only in a trusted host flow when the user asks to queue open notes, and do not treat queuing as proof that an agent was triggered. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. An edited object returned by `scene()` can be passed directly as a `replaceArtifact` artifact. LoFi fills omitted default fields during patch validation, so agents do not need to reconstruct the full object shape manually. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. Use the MCP bridge when available; this JavaScript bridge remains the companion-browser transport for hosts that can evaluate code in the canvas but cannot use MCP.
+Mutation methods return promises; await them before reading dependent state. `sendIntentNotes()` is not exposed through MCP or the remote canvas bridge; use it only in a trusted host flow when the user asks to queue open notes, and do not treat queuing as proof that an agent was triggered. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. The public host object does not expose `applyPreview()` or `approve()`; use the visible canvas controls for those decisions. An edited object returned by `scene()` can be passed directly as a `replaceArtifact` artifact. LoFi fills omitted default fields during patch validation, so agents do not need to reconstruct the full object shape manually. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. Use the MCP bridge when available; this JavaScript bridge remains the companion-browser transport for hosts that can evaluate code in the canvas but cannot use MCP.
 
 Website import keeps the user workflow URL-only. A URL-only `generate` call first tries a browser fetch, but most cross-origin websites block browser reads with CORS. When that fails, the host agent should fetch the URL with its own approved web capability, then call `importWebsite(url, html)`. LoFi parses the HTML into editable navigation, hero, input, action, card, section, media-placeholder, and footer blocks. It does not execute page JavaScript, copy brand styling, capture screenshots, bypass authentication or paywalls, or promise pixel-perfect layout fidelity. If the board already has content, website replacement goes through the same preview boundary as every other generated artifact.
 

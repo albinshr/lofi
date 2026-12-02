@@ -117,13 +117,11 @@ export interface LofiHostApi {
   replaceWf: (text: string) => Promise<LofiHostResult>;
   refine: (feedback: string) => Promise<LofiHostResult>;
   stagePatch: (patch: ScenePatch, explanation?: LofiHostPatchExplanation) => Promise<LofiHostResult>;
-  applyPreview: () => Promise<LofiHostResult>;
   cancelPreview: () => Promise<LofiHostResult>;
   previousVersion: () => Promise<LofiHostResult>;
   nextVersion: () => Promise<LofiHostResult>;
   compare: () => Promise<LofiHostResult>;
   revert: () => Promise<LofiHostResult>;
-  approve: () => Promise<LofiHostResult>;
   implementationHandoff: () => Promise<LofiHostResult & { markdown?: string }>;
 }
 

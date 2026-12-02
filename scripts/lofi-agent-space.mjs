@@ -272,7 +272,6 @@ const REMOTE_METHODS = new Set([
   'nextVersion',
   'compare',
   'revert',
-  'approve',
   'implementationHandoff',
   'intentNotes',
   'pendingIntentNotes'

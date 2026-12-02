@@ -36,8 +36,9 @@ Start with the row matching the task. Do not read every design file by default.
 11. Preserve user labels, naming conventions, formatting conventions, and intent. Agent changes must be visible and reversible.
 12. Do not add command brushes or special intent tools. Use ordinary shape drawing, arrows, selection, erase, and edge semantics.
 13. Agent mutations require preview before application: recognized input, inferred action, and affected targets.
-14. Do not embed agent conversation in LoFi. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
-15. Intent notes are structured object-anchored correction metadata with explicit targets, status, provenance, and resolution. They are not chat comments, threaded conversations, or a new drawing tool.
+14. Preview application and artifact approval are canvas-only user actions. Do not expose them through MCP, the remote bridge, or the public `window.lofiHost` API.
+15. Do not embed agent conversation in LoFi. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
+16. Intent notes are structured object-anchored correction metadata with explicit targets, status, provenance, and resolution. They are not chat comments, threaded conversations, or a new drawing tool.
 
 ## User-facing tool principles
 

@@ -55,7 +55,9 @@
   check(!document.querySelector('.preview-panel') && host.scene().rev === revBeforeEnter, 'Cancel preview should cancel without applying');
 
   check((await host.stagePatch({ baseRev: compact.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] })).ok, 'restage failed');
-  check((await host.applyPreview()).ok, 'apply failed');
+  const applyPreview = [...document.querySelectorAll('button')].find((entry) => entry.textContent === 'Apply preview');
+  check(Boolean(applyPreview && !applyPreview.disabled), 'Apply preview control missing or disabled');
+  applyPreview?.click();
   await settle();
 
   check(controls(), 'version controls should appear once history exists');

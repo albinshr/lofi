@@ -24,7 +24,9 @@ describe('LoFi operator skill contract', () => {
 
   it('does not instruct agents to bypass user application of previews', () => {
     expect(skill).not.toMatch(/apply_staged_patch/);
+    expect(skill).not.toMatch(/^approve\s*$/m);
     expect(skill).toContain('Never bypass the preview boundary');
+    expect(skill).toContain('Approval is explicit and canvas-only');
   });
 
   it('documents the trusted host fallback as a boundary rather than a hidden shortcut', () => {

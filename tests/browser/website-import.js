@@ -9,6 +9,14 @@
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const host = window.lofiHost;
+  const clickControl = async (label) => {
+    const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+    check(Boolean(target), `${label} control missing`);
+    if (!target || target.disabled) return false;
+    target.click();
+    await settle();
+    return true;
+  };
   const url = `${location.origin}/examples/customer-service.html`;
 
   check(host?.format === 'lofi-host-api/v1', 'host bridge missing');
@@ -31,9 +39,7 @@
   check(scene().title === beforeReplacement, 'website replacement mutated artifact before apply');
   check(document.querySelector('.preview-panel')?.textContent.includes('website URL'), 'website replacement preview missing URL input');
 
-  const applied = await host.applyPreview();
-  check(applied.ok, `website replacement apply failed: ${applied.message}`);
-  await settle();
+  check(await clickControl('Apply preview'), 'website replacement apply control did not run');
   check(scene().title === 'Example Domain', `expected Example Domain, got ${scene().title}`);
   check(scene().nodes.some(node => node.role === 'navigation' && node.label === 'Docs'), 'supplied HTML import missing navigation');
   check(scene().nodes.some(node => node.role === 'button' && node.label === 'Get started'), 'supplied HTML import missing CTA');

@@ -8,6 +8,15 @@
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const host = window.lofiHost;
+  const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const clickControl = async (label) => {
+    const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+    check(Boolean(target), `${label} control missing`);
+    if (!target || target.disabled) return false;
+    target.click();
+    await settle();
+    return true;
+  };
 
   const imported = await host.importScene({
     title: 'Patch validation',
@@ -65,8 +74,7 @@
     affectedTargets: ['cta']
   });
   check(roundtrip.ok, `compact host.scene() replacement did not stage without manual rehydration: ${roundtrip.message}`);
-  const roundtripApply = await host.applyPreview();
-  check(roundtripApply.ok, `compact host.scene() replacement preview did not apply: ${roundtripApply.message}`);
+  check(await clickControl('Apply preview'), 'compact host.scene() replacement apply control did not run');
   const currentCompact = host.scene();
   check(currentCompact.title === 'Round-tripped patch', `compact round-trip title is ${currentCompact.title}`);
   check(currentCompact.nodes[0]?.label === 'Round trip', `compact round-trip label is ${currentCompact.nodes[0]?.label}`);

@@ -52,6 +52,11 @@ import { createAgentPacket, diffArtifacts, hydrateCompactArtifact, toCompactArti
 import { parseWf, serializeWf } from './wf';
 import { connectAgentBridge, type AgentBridgeEventSender, type AgentBridgeStatus } from './agentBridge';
 import type { LofiHostApi, LofiHostPatchExplanation, LofiHostResult, LofiHostSummary, LofiHostViewport } from './host';
+
+type LofiHostInternalApi = LofiHostApi & {
+  applyPreview: () => Promise<LofiHostResult>;
+  approve: () => Promise<LofiHostResult>;
+};
 import {
   appendVersion,
   approveVersion,
@@ -166,7 +171,7 @@ export default function App() {
   const compareModeRef = useRef(compareMode);
   const compareSideRef = useRef<'current' | 'previous'>(compareSide);
   const agentStatusRef = useRef(agentStatus);
-  const hostActionsRef = useRef<LofiHostApi | null>(null);
+  const hostActionsRef = useRef<LofiHostInternalApi | null>(null);
   const bridgeEventRef = useRef<AgentBridgeEventSender | null>(null);
   const clipboardRef = useRef<SceneClipboardFragment | null>(null);
   const pasteCountRef = useRef(0);
@@ -1957,6 +1962,7 @@ export default function App() {
   function revertToCompareBase(): LofiHostResult {
     const base = compareBaseVersion(versionHistoryRef.current);
     const existing = versionHistoryRef.current;
+    if (!compareModeRef.current) return agentResult(false, 'Open compare mode before reverting; reverting is destructive-adjacent and requires visible review context.');
     if (!base || !existing) return agentResult(false, 'No compare base is available to revert to.');
     const checkpointed = checkpointWorkingCopy(existing, artifactRef.current).history;
     const selected = selectVersion(checkpointed, base.id);
@@ -2073,7 +2079,7 @@ export default function App() {
     };
   }
 
-  function requireHostActions(): LofiHostApi {
+  function requireHostActions(): LofiHostInternalApi {
     if (!hostActionsRef.current) throw new Error('LoFi host bridge is not ready.');
     return hostActionsRef.current;
   }
@@ -2147,13 +2153,11 @@ export default function App() {
       replaceWf: (text) => requireHostActions().replaceWf(text),
       refine: (feedbackText) => requireHostActions().refine(feedbackText),
       stagePatch: (patch, explanation) => requireHostActions().stagePatch(patch, explanation),
-      applyPreview: () => requireHostActions().applyPreview(),
       cancelPreview: () => requireHostActions().cancelPreview(),
       previousVersion: () => requireHostActions().previousVersion(),
       nextVersion: () => requireHostActions().nextVersion(),
       compare: () => requireHostActions().compare(),
       revert: () => requireHostActions().revert(),
-      approve: () => requireHostActions().approve(),
       implementationHandoff: () => requireHostActions().implementationHandoff()
     };
     window.lofiHost = api;

@@ -9,6 +9,15 @@
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const host = window.lofiHost;
+  const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const clickControl = async (label) => {
+    const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+    check(Boolean(target), `${label} control missing`);
+    if (!target || target.disabled) return false;
+    target.click();
+    await settle();
+    return true;
+  };
 
   const imageScene = {
     title: 'Habit tracker home',
@@ -47,12 +56,11 @@
   check(staged.ok, `image replacement staging failed: ${staged.message}`);
   check(scene().title === beforeReplacement, 'image replacement mutated the scene before apply');
   check(host.summary().preview?.patchOps === 1, 'image replacement did not stage one replacement patch');
-  const applied = await host.applyPreview();
-  check(applied.ok, `image replacement apply failed: ${applied.message}`);
+  check(await clickControl('Apply preview'), 'image replacement apply control did not run');
   check(scene().title === 'Habit tracker detail', `expected replacement title, got ${scene().title}`);
   check(history()?.activeVersionId === 'v2', `expected replacement v2, got ${history()?.activeVersionId}`);
 
-  check((await host.approve()).ok, 'approval after image import failed');
+  check(await clickControl('Approve version'), 'approval control after image import did not run');
   check(host.summary().versions.workingCopyMatchesApproved, 'approved image scene does not match working copy');
   const handoff = await host.implementationHandoff();
   check(handoff.ok, `implementation handoff failed: ${handoff.message}`);
@@ -66,7 +74,7 @@
     affectedTargets: [doneId]
   });
   check(patched.ok, `post-approval patch staging failed: ${patched.message}`);
-  check((await host.applyPreview()).ok, 'post-approval patch apply failed');
+  check(await clickControl('Apply preview'), 'post-approval patch apply control did not run');
   check((scene().status ?? 'draft') === 'draft', `post-approval edit stayed ${scene().status} instead of draft`);
   check(!host.summary().versions.workingCopyMatchesApproved, 'summary does not report unapproved changes after approval');
   const staleHandoff = await host.implementationHandoff();

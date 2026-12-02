@@ -8,6 +8,14 @@
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const host = window.lofiHost;
+  const clickControl = async (label) => {
+    const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+    check(Boolean(target), `${label} control missing`);
+    if (!target || target.disabled) return false;
+    target.click();
+    await settle();
+    return true;
+  };
   const canvas = document.querySelector('.canvas-viewport');
   Element.prototype.setPointerCapture = function setPointerCapture() {};
   Element.prototype.releasePointerCapture = function releasePointerCapture() {};
@@ -77,7 +85,7 @@
     nodes: [{ id: 'cta', role: 'button', label: 'Go', x: 24, y: 24, width: 120, height: 44 }]
   })).ok, 'import failed');
   await settle();
-  check((await host.approve()).ok, 'initial approval failed');
+  check(await clickControl('Approve version'), 'initial approval control did not run');
   const approvedRev = scene().rev;
 
   const blockingNote = await createNote('cta', 'post-approval correction');
@@ -94,7 +102,7 @@
   check(noteStatus(blockingNote) === 'dismissed', 'dismiss recovery did not dismiss the queued note');
   const dirtyAfterDismiss = await host.implementationHandoff();
   check(!dirtyAfterDismiss.ok && dirtyAfterDismiss.message.includes('unapproved changes'), `dismissed coordination edit did not require reapproval: ${dirtyAfterDismiss.message}`);
-  check((await host.approve()).ok, 'same-rev coordination reapproval failed');
+  check(await clickControl('Approve version'), 'same-rev coordination reapproval control did not run');
   const reapprovedHandoff = await host.implementationHandoff();
   check(reapprovedHandoff.ok, `handoff after same-rev coordination reapproval failed: ${reapprovedHandoff.message}`);
   check(scene().rev === approvedRev, `coordination reapproval changed visual rev ${approvedRev} → ${scene().rev}`);
@@ -118,9 +126,7 @@
   await settle();
   check(noteStatus(resolutionNote) === 'preview-ready', 'no-visual patch did not move its note to preview-ready');
   const beforeResolution = scene();
-  const appliedResolution = await host.applyPreview();
-  check(appliedResolution.ok, `no-visual note-resolution patch did not apply: ${appliedResolution.message}`);
-  await settle();
+  check(await clickControl('Apply preview'), 'no-visual note-resolution apply control did not run');
   check(scene().rev === beforeResolution.rev, 'no-visual note resolution changed the visual rev');
   check(scene().nodes.find(node => node.id === 'cta')?.label === 'Go', 'no-visual note resolution changed the visual scene');
   check(noteStatus(resolutionNote) === 'applied' && note(resolutionNote)?.resolution?.rev === beforeResolution.rev, 'no-visual apply did not resolve the note at the same rev');
@@ -163,8 +169,10 @@
   check(note(raceNote)?.body === 'user edited the note after staging', 'race note body edit did not save');
   check(host.summary().preview?.stale === true, 'note mutation after staging did not mark the replacement preview stale');
   check(Boolean(document.querySelector('[data-preview-stale="true"]')), 'stale replacement warning is not visible before apply');
-  const racedApply = await host.applyPreview();
-  check(!racedApply.ok && racedApply.message.includes('stale'), `raced replacement apply was not rejected as stale: ${racedApply.message}`);
+  const racedApplyButton = [...document.querySelectorAll('button')].find((entry) => entry.textContent === 'Apply preview');
+  check(racedApplyButton?.disabled, 'stale replacement apply control was not disabled');
+  racedApplyButton?.click();
+  await settle();
   check(Boolean(note(raceNote)), 'raced replacement apply lost the user note');
   check(noteStatus(raceNote) === 'open', 'raced replacement apply changed the reopened note');
   check(scene().title === 'Note safety', 'raced replacement apply mutated the artifact title');
@@ -180,15 +188,13 @@
     ops: [{ op: 'replaceArtifact', artifact: cleanReplacement, sourceNoteId: raceNote }]
   }, { inferredActions: ['replace the artifact and resolve the source note'] });
   check(cleanStage.ok, `unraced replacement with note provenance did not stage: ${cleanStage.message}`);
-  const cleanApply = await host.applyPreview();
-  check(cleanApply.ok, `unraced replacement with note provenance did not apply: ${cleanApply.message}`);
-  await settle();
+  check(await clickControl('Apply preview'), 'unraced replacement apply control did not run');
   check(scene().title === 'Clean replacement applied', 'unraced replacement did not apply its visual change');
   check(noteStatus(raceNote) === 'applied' && Boolean(note(raceNote)?.resolution), 'unraced replacement did not resolve its source note');
 
   const movePatch = await host.stagePatch({ baseRev: scene().rev, ops: [{ op: 'move', id: 'cta', x: 120, y: 24 }] }, {});
   check(movePatch.ok, `visual move patch did not stage: ${movePatch.message}`);
-  check((await host.applyPreview()).ok, 'visual move patch did not apply');
+  check(await clickControl('Apply preview'), 'visual move patch apply control did not run');
   await settle();
   const temporaryNote = await createNote('cta', 'temporary note for undo counter');
   check(Boolean(temporaryNote), 'could not create temporary undo-counter note');

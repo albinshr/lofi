@@ -22,6 +22,7 @@ let browser;
 let page;
 let client;
 let canvasKey;
+const mainServerHome = mkdtempSync(join(tmpdir(), 'lofi-agent-space-main-home-'));
 
 function waitForServer(process) {
   return new Promise((resolve, reject) => {
@@ -79,11 +80,13 @@ function rawHttpRequest({ port: targetPort, path, method = 'GET', hostHeader, he
 }
 
 function startAgentSpace(targetPort, extraEnv = {}) {
+  const isolatedHome = extraEnv.HOME ?? mkdtempSync(join(tmpdir(), 'lofi-agent-space-isolated-home-'));
   const child = spawn(process.execPath, ['scripts/lofi-agent-space.mjs'], {
     cwd: root,
-    env: { ...process.env, ...extraEnv, LOFI_PORT: String(targetPort) },
+    env: { ...process.env, HOME: isolatedHome, ...extraEnv, LOFI_PORT: String(targetPort) },
     stdio: ['ignore', 'pipe', 'pipe']
   });
+  child.isolatedHome = isolatedHome;
   return waitForServer(child).then((output) => {
     child.startupOutput = output;
     return child;
@@ -96,6 +99,7 @@ async function stopAgentSpace(child) {
   child.kill('SIGTERM');
   await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2000))]);
   if (child.exitCode === null) child.kill('SIGKILL');
+  if (child.isolatedHome) rmSync(child.isolatedHome, { recursive: true, force: true });
 }
 
 function canvasWsConfigFromHtml(html) {
@@ -214,7 +218,7 @@ beforeAll(async () => {
   execFileSync(process.execPath, ['scripts/build-standalone.mjs'], { cwd: root, stdio: 'pipe' });
   server = spawn(process.execPath, ['scripts/lofi-agent-space.mjs'], {
     cwd: root,
-    env: { ...process.env, LOFI_PORT: String(port), LOFI_BRIDGE_TOKEN: token },
+    env: { ...process.env, HOME: mainServerHome, LOFI_PORT: String(port), LOFI_BRIDGE_TOKEN: token },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   const output = await waitForServer(server);
@@ -237,6 +241,7 @@ afterAll(async () => {
   await client?.close().catch(() => {});
   await browser?.close().catch(() => {});
   if (server && !server.killed) server.kill('SIGTERM');
+  rmSync(mainServerHome, { recursive: true, force: true });
 });
 
 it('exposes MCP control with live canvas previews and a user-only apply boundary', async () => {
@@ -254,6 +259,7 @@ it('exposes MCP control with live canvas previews and a user-only apply boundary
   expect(names).toContain('get_intent_notes');
   expect(names).toContain('get_pending_intent_notes');
   expect(names.some((name) => name.includes('apply'))).toBe(false);
+  expect(names).not.toContain('approve');
 
   const intentNotesResult = await client.callTool({ name: 'get_intent_notes', arguments: {} });
   expect(intentNotesResult.isError).not.toBe(true);
@@ -433,14 +439,17 @@ it('allows intent note methods through the invoke channel', async () => {
     expect(Array.isArray(body.value.notes)).toBe(true);
   }
 
-  const rejected = await rawHttpRequest({
-    port,
-    path: `/invoke/${token}`,
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ method: 'eval', args: [] })
-  });
-  expect(rejected.status).toBe(403);
+  for (const method of ['eval', 'applyPreview', 'approve']) {
+    const rejected = await rawHttpRequest({
+      port,
+      path: `/invoke/${token}`,
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ method, args: [] })
+    });
+    expect(rejected.status).toBe(403);
+    expect(rejected.body).toContain('not available over the agent bridge');
+  }
 });
 
 it('reaps websocket connections that never complete mutual authentication', async () => {

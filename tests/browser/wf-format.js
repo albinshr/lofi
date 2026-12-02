@@ -8,6 +8,14 @@
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const host = window.lofiHost;
+  const clickControl = async (label) => {
+    const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+    check(Boolean(target), `${label} control missing`);
+    if (!target || target.disabled) return false;
+    target.click();
+    await settle();
+    return true;
+  };
 
   const source = [
     '!wf 1',
@@ -47,9 +55,7 @@
   check(Boolean(preview), '.wf replacement did not stage preview');
   check(preview?.recognizedInput?.some(text => text.includes('imported scene')), `.wf replacement input recognition missing: ${preview?.recognizedInput}`);
 
-  const applied = await host.applyPreview();
-  check(applied.ok, `.wf replacement apply failed: ${applied.message}`);
-  await settle();
+  check(await clickControl('Apply preview'), '.wf replacement apply control did not run');
   const second = scene();
   check(second.nodes.some(node => node.label === 'Save item'), 'updated .wf label missing after apply');
   check(second.nodes.some(node => node.id === 'cta2'), 'noncolliding semantic id cta2 missing after apply');
@@ -60,7 +66,7 @@
   check(stagedEdit.ok, `.wf replacement round-trip failed: ${stagedEdit.message}`);
   await settle();
   check(host.summary().preview?.recognizedInput?.some(text => text.includes('.wf')), '.wf replacement round-trip missing .wf recognition');
-  check((await host.applyPreview()).ok, '.wf replacement round-trip apply failed');
+  check(await clickControl('Apply preview'), '.wf replacement round-trip apply control did not run');
   await settle();
   const third = scene();
   check(third.nodes.some(node => node.id === 'cta2' && node.label === 'Ship item'), 'replaceWf did not preserve colliding semantic id cta2');

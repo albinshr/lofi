@@ -54,6 +54,8 @@
   check(history()?.versions.length === 3, 'branch from v1 did not preserve v2 and add v3');
   check(history()?.versions.at(-1).baseVersionId === 'v1', 'branch version did not use v1 as base');
 
+  const unreviewedRevert = await host.revert();
+  check(!unreviewedRevert.ok && unreviewedRevert.message.includes('compare mode'), `remote revert without visible compare was not refused: ${unreviewedRevert.message}`);
   check((await host.compare()).ok, 'compare failed');
   await settle();
   check(host.summary().compare.mode, 'compare mode did not activate');
@@ -66,8 +68,11 @@
   await settle();
   check((await host.nextVersion()).ok, 'second nextVersion failed');
   await settle();
-  check((await host.approve()).ok, 'approve failed');
+  check(typeof host.approve === 'undefined', 'public host API exposes remote approval');
+  check(typeof host.applyPreview === 'undefined', 'public host API exposes remote preview application');
+  button('Approve')?.click();
   await settle();
+  check(history()?.approvedVersionId, 'canvas approve control did not approve the active version');
   check(history()?.approvedVersionId === 'v3', `expected approved v3, got ${history()?.approvedVersionId}`);
   const handoff = await host.implementationHandoff();
   check(handoff.ok && handoff.markdown?.includes('Approved version: v3'), 'implementation handoff missing approved v3 brief');

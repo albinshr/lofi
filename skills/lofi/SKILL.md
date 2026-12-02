@@ -1,6 +1,6 @@
 ---
 name: lofi
-description: Operate a LoFi canvas through its MCP server or trusted window.lofiHost companion-browser bridge. Use when creating, importing, refining, versioning, approving, or implementing from LoFi wireframes and semantic diagrams.
+description: Operate a LoFi canvas through its MCP server or trusted window.lofiHost companion-browser bridge. Use when creating, importing, refining, versioning, reviewing approval state, or implementing from LoFi wireframes and semantic diagrams.
 ---
 
 # LoFi agent operator
@@ -24,7 +24,7 @@ The browser canvas is the scene authority. Prefer the LoFi MCP server when conne
 4. **Preview before mutation.** Every agent-authored scene change must become a visible preview first. Never bypass the preview boundary.
 5. **No silent application.** MCP has no apply tool. `stage_scene_patch`, replacement imports, `refine`, and `replace_wf` only stage previews. The scene is unchanged until the user applies the preview in the canvas.
 6. **Say what actually happened.** After staging, say “preview staged; scene unchanged” or equivalent. Never say “updated,” “changed,” or “applied” until the user has applied it and you are reporting the resulting state accurately.
-7. **Approval is explicit.** Call `approve` only after the user clearly says the artifact is approved or ready for implementation. Then use `implementation_handoff` as the implementation source of truth.
+7. **Approval is explicit and canvas-only.** There is no MCP or host `approve` method. When the user says the artifact is ready, ask them to click **Approve** in the canvas if they have not already. Then use `implementation_handoff` as the implementation source of truth.
 
 ## Choose the creation path
 
@@ -108,7 +108,7 @@ Use `get_artifact_summary` to inspect version metadata without changing the canv
 
 - `previous_version` / `next_version`: navigate immutable versions. LoFi checkpoints unsaved working-copy changes before navigation.
 - `compare`: cycle the compare view through previous, current, and closed states.
-- `revert`: restore the compare base as the working copy without deleting newer immutable versions. Treat this as destructive-adjacent and use it only when the user clearly asks to revert.
+- `revert`: restore the compare base as the working copy without deleting newer immutable versions. Treat this as destructive-adjacent, use it only when the user clearly asks to revert, and open visible compare mode first.
 - New feedback applies to the currently viewed or explicitly selected version. Always use the current `artifact.rev` as the patch `baseRev`.
 
 ## Approval and implementation handoff
@@ -118,7 +118,7 @@ Implementation is blocked until explicit approval.
 Correct sequence:
 
 ```text
-approve
+# user clicks Approve in the canvas
 implementation_handoff
 ```
 
@@ -126,7 +126,7 @@ Use the handoff's approved scene, `.wf` block, summary, semantic roles, labels, 
 
 `implementation_handoff` also fails while `open`, `queued`, `interpreting`, `preview-ready`, or `stale` intent notes remain. `applied` and `dismissed` notes do not block handoff; they remain as audit metadata in the scene.
 
-If `implementation_handoff` fails because the working copy has unapproved changes, stop. Do not implement from an older approved scene or a stale full-scene read. Ask whether the user wants to approve the current version or restore the approved version. If it fails because unresolved intent notes remain, stop and ask the user how to handle them; do not implement around them or mark them resolved yourself.
+If `implementation_handoff` fails because the working copy has unapproved changes, stop. Do not implement from an older approved scene or a stale full-scene read. Ask the user to approve the current version in the canvas or restore the approved version. If it fails because unresolved intent notes remain, stop and ask the user how to handle them; do not implement around them or mark them resolved yourself.
 
 ## Intent-note protocol
 
@@ -219,13 +219,13 @@ get_artifact_summary
 previous_version                     # when asked to go back
 compare                              # cycles previous/current/closed
 next_version                         # when asked to go forward
-revert                               # only after explicit user intent to revert
+revert                               # only after explicit user intent and visible compare mode
 ```
 
 ### Implement only after approval
 
 ```text
-approve                              # only after explicit user approval
+# user clicks Approve in the canvas after explicit approval
 implementation_handoff
 ```
 
@@ -250,9 +250,9 @@ Method mapping is direct and camel-case:
 | `replace_wf` | `replaceWf(text)` |
 | `implementation_handoff` | `implementationHandoff()` |
 
-Other bridge methods use the same camel-case pattern: `generate`, `importWebsite`, `importScene`, `importWf`, `refine`, `previousVersion`, `nextVersion`, `compare`, `revert`, and `approve`. MCP `discard_staged_patch` corresponds to `cancelPreview()`. `sendIntentNotes()` exists only on the trusted host fallback; call it only when the user explicitly asks to queue open notes.
+Other bridge methods use the same camel-case pattern: `generate`, `importWebsite`, `importScene`, `importWf`, `refine`, `previousVersion`, `nextVersion`, `compare`, and `revert`. MCP `discard_staged_patch` corresponds to `cancelPreview()`. `sendIntentNotes()` exists only on the trusted host fallback; call it only when the user explicitly asks to queue open notes. The public host object intentionally has no `approve()` method.
 
-Mutation methods return promises; await them before reading dependent state. The fallback exposes browser-side preview controls such as `applyPreview()`. Do not call them in the same turn as staging and do not treat them as routine agent authority. Call an apply method only in a trusted host flow after the user explicitly confirms that exact preview; prefer the canvas **Apply preview** control.
+Mutation methods return promises; await them before reading dependent state. The fallback does not expose `applyPreview()` or `approve()`. Those decisions belong to the visible canvas controls; do not try to synthesize clicks or otherwise bypass the user membrane.
 
 ```js
 const summary = window.lofiHost.summary();
@@ -283,14 +283,14 @@ await window.lofiHost.stagePatch({
 | Treat `import_scene` on a nonempty board as replacement. | Treat it as a replacement preview and wait for the user to apply or reject it. |
 | Infer an intent-note target from nearby geometry. | Use the note's `targetIds` as authoritative and preserve `sourceNoteId` provenance when available. |
 | Mark an intent note resolved because a patch was staged. | Say only that the preview is staged; the canvas marks the note `applied` only if the user applies that preview. |
-| Call `approve` because the design looks complete. | Call `approve` only after explicit user approval. |
-| Implement when `implementation_handoff` reports unapproved changes. | Stop and ask whether to approve the current version or restore the approved version. |
+| Try to approve because the design looks complete or the user approved in chat. | Wait for the user to click **Approve** in the canvas, then read `implementation_handoff`. |
+| Implement when `implementation_handoff` reports unapproved changes. | Stop and ask the user to approve the current version in the canvas or restore the approved version. |
 | Treat `window.lofiHost` as a portable trust boundary. | Use it only in a trusted companion browser; prefer MCP. |
 
 ## Honest limits
 
 - LoFi does not embed agent chat. The host conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
-- MCP cannot apply a staged preview. If the canvas is closed, MCP calls fail rather than mutating hidden state.
+- MCP cannot apply a staged preview or approve an artifact. If the canvas is closed, MCP calls fail rather than mutating hidden state.
 - Website import parses HTML into editable semantic structure. It does not execute page JavaScript, bypass authentication or paywalls, copy brand styling, capture screenshots, or promise pixel-perfect fidelity.
 - Recognition is conservative. Ambiguous drawn intent remains annotation-like; do not upgrade it to implementation requirements without user confirmation.
 

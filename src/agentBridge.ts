@@ -39,7 +39,6 @@ const ALLOWED_METHODS = new Set([
   'nextVersion',
   'compare',
   'revert',
-  'approve',
   'implementationHandoff',
   'intentNotes',
   'pendingIntentNotes'
@@ -65,7 +64,6 @@ const ACTIVITY_LABELS: Record<string, string> = {
   nextVersion: 'opening next version',
   compare: 'changing compare view',
   revert: 'reverting version',
-  approve: 'approving artifact',
   implementationHandoff: 'preparing implementation handoff',
   intentNotes: 'reading intent notes',
   pendingIntentNotes: 'reading pending intent notes'

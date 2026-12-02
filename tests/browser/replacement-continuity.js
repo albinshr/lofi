@@ -16,6 +16,15 @@
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const host = window.lofiHost;
+  const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const clickControl = async (label) => {
+    const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+    check(Boolean(target), `${label} control missing`);
+    if (!target || target.disabled) return false;
+    target.click();
+    await settle();
+    return true;
+  };
   const url = `${location.origin}/examples/customer-service.html`;
 
   const imported = await host.generate(url);
@@ -56,8 +65,7 @@
   check(Math.abs(Number(mobileEdgeGhost?.getAttribute('data-from-y')) - 760) < 1, `mobile replacement ghost edge starts at y ${mobileEdgeGhost?.getAttribute('data-from-y')}, expected near 760`);
   check(ghost?.getAttribute('pointer-events') === 'none', 'replacement ghost intercepts pointer input');
 
-  const applied = await host.applyPreview();
-  check(applied.ok, `replacement apply failed: ${applied.message}`);
+  check(await clickControl('Apply preview'), 'replacement apply control did not run');
   await waitFor(() => Math.abs(host.viewport().camera.x - 195) < 1 && Math.abs(host.viewport().camera.y - 422) < 1);
 
   const current = scene();

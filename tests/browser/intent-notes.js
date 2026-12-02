@@ -22,6 +22,14 @@
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const button = label => [...document.querySelectorAll('button')].find(entry => entry.textContent === label);
+  const clickControl = async (label) => {
+    const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+    check(Boolean(target), `${label} control missing`);
+    if (!target || target.disabled) return false;
+    target.click();
+    await settle();
+    return true;
+  };
   const canvas = document.querySelector('.canvas-viewport');
   const svg = document.querySelector('[data-lofi-scene="true"]');
   Element.prototype.setPointerCapture = function setPointerCapture() {};
@@ -240,7 +248,7 @@
   check(window.lofiHost.intentNotes().notes.length === 2, 'applied notes should remain readable for audit');
   check(!document.querySelector('.intent-batch'), 'resolved notes should hide the batch control');
 
-  check((await window.lofiHost.approve()).ok, 'approve after applying notes failed');
+  check(await clickControl('Approve version'), 'approve control after applying notes did not run');
   const cleanHandoff = await window.lofiHost.implementationHandoff();
   check(cleanHandoff.ok, `handoff with resolved notes failed: ${cleanHandoff.message}`);
   const reselect = document.querySelector(`[data-node-id="${target.id}"]`);
