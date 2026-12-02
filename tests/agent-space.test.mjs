@@ -80,6 +80,11 @@ it('exposes MCP control with live canvas previews and a user-only apply boundary
   expect(names).toContain('discard_staged_patch');
   expect(names.some((name) => name.includes('apply'))).toBe(false);
 
+  const packetResult = await client.callTool({ name: 'get_packet', arguments: {} });
+  expect(packetResult.isError).not.toBe(true);
+  expect(payload(packetResult).format).toBe('lofi-agent-packet/v1');
+  expect(payload(packetResult).intent).toBe('interpret');
+
   await page.evaluate(() => {
     window.__agentSpaceNavigationMarker = 'same-document';
   });
