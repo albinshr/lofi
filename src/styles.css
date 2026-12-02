@@ -681,6 +681,15 @@ button.active {
   line-height: 1.35;
 }
 
+.agent-status.embedded {
+  position: static;
+  z-index: auto;
+  width: 100%;
+  max-width: none;
+  margin: 0 0 10px;
+  box-shadow: none;
+}
+
 .agent-status.error {
   border-color: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 48%, transparent);
 }

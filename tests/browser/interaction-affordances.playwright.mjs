@@ -34,7 +34,11 @@ export default async function interactionAffordancesRegression(page) {
 
   const imported = await page.evaluate(() => window.lofiHost.importScene({
     title: 'Interaction affordances',
-    nodes: [{ id: 'box', role: 'card', label: 'Card', x: 0, y: 0, width: 120, height: 80 }],
+    nodes: [
+      { id: 'box', role: 'card', label: 'Card', x: 0, y: 0, width: 120, height: 80 },
+      { id: 'tiny', role: 'checkbox', label: '', x: 400, y: 0, width: 8, height: 8 },
+      { id: 'screen', primitive: 'group', role: 'screen.mobile', label: 'Mobile', x: -600, y: -240, width: 390, height: 844 }
+    ],
     edges: [{ id: 'edge', kind: 'arrow', from: { x: 200, y: 40 }, to: { x: 320, y: 40 } }]
   }));
   check(imported.ok, `fixture import failed: ${imported.message}`);
@@ -98,6 +102,34 @@ export default async function interactionAffordancesRegression(page) {
   await settle();
   const afterEndpoint = (await scene()).edges.find((edge) => edge.id === 'edge').to.x;
   check(afterEndpoint > beforeEndpoint, `enlarged endpoint target did not move endpoint: ${beforeEndpoint} → ${afterEndpoint}`);
+
+  await clickWorld({ x: 404, y: 4 });
+  check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['tiny']), 'tiny control was not selected before corner hit test');
+  for (const [corner, point] of [
+    ['nw', { x: 402, y: 2 }],
+    ['ne', { x: 406, y: 2 }],
+    ['sw', { x: 402, y: 6 }],
+    ['se', { x: 406, y: 6 }]
+  ]) {
+    const screen = await screenPoint(point);
+    await page.mouse.move(screen.x, screen.y);
+    const hit = await elementAt(screen);
+    check(hit?.resizeHit === corner, `tiny control quadrant ${corner} hit ${JSON.stringify(hit)}`);
+  }
+
+  for (let index = 0; index < 4; index += 1) {
+    await page.keyboard.press('Control+-');
+    await settle();
+  }
+  const zoomedOut = await page.evaluate(() => window.lofiHost.viewport().camera.zoom);
+  check(zoomedOut <= 0.5, `test could not zoom out enough for screen-close hit test: ${zoomedOut}`);
+  const closeHitBox = await page.locator('[data-screen-close="screen"] > circle').first().boundingBox();
+  check(Boolean(closeHitBox && closeHitBox.width >= 24 && closeHitBox.height >= 24), `screen-close hit target is not zoom-compensated: ${JSON.stringify(closeHitBox)} at zoom ${zoomedOut}`);
+  if (closeHitBox) {
+    await page.mouse.click(closeHitBox.x + closeHitBox.width / 2, closeHitBox.y + closeHitBox.height / 2);
+    await settle();
+    check(!(await scene()).nodes.some((node) => node.id === 'screen'), 'real pointer click on zoomed-out screen close did not close the screen');
+  }
 
   await page.keyboard.down(' ');
   await settle();

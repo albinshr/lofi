@@ -25,7 +25,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - Slow mouse/trackpad input receives light adaptive smoothing. Raw strokes remain local debugging data.
 - Use Arrow, or draw a small head at the end of the same line stroke with Shape, to make an arrow.
 - Draw a straight connector from one screen or independent object to another to make a directional flow arrow; connector dots preview the attachment points before release.
-- Connected endpoints keep normalized attachment anchors, so moving or resizing a shape preserves the chosen attachment position on its boundary.
+- Connected endpoints keep normalized cardinal attachment anchors, so moving or resizing a shape preserves the chosen side at its midpoint.
 
 ### Text
 
@@ -43,7 +43,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - Drag object moves it. Dragging an object that is already part of a multi-selection preserves and moves the whole selection; dragging an unselected object selects only that object first.
 - Dragging a screen frame moves the objects contained in that frame.
 - Drag handles resizes it. Screen frames keep fixed template dimensions.
-- Drag arrow endpoints to connect or disconnect them. Dropping near an object boundary preserves that attachment position as the object moves or resizes.
+- Drag arrow endpoints to connect or disconnect them. Dropping near an object boundary snaps the endpoint to a cardinal attachment point as the object moves or resizes.
 - `Delete` or `Backspace` removes selected objects.
 - Erase removes drawn objects and edges, but never screen frames.
 - The small close control next to a screen frame's label removes the frame and contained objects; drawing an X remains ordinary ink.

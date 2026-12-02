@@ -50,7 +50,7 @@ describe('edge shape connections', () => {
     expect(ellipsePoint.y).toBeCloseTo(150.25, 10);
   });
 
-  it('preserves the drawn attachment height as a normalized anchor through movement and resizing', () => {
+  it('snaps stored rectangle anchors to cardinal points through movement and resizing', () => {
     const artifact = createArtifact('design');
     artifact.nodes.push(makeNode('n1', 'box', { x: 100, y: 100, width: 100, height: 400 }));
     artifact.nodes.push(makeNode('n2', 'box', { x: 400, y: 100, width: 100, height: 400 }));
@@ -64,16 +64,16 @@ describe('edge shape connections', () => {
     }));
 
     const ends = edgeEndpoints(artifact, artifact.edges[0]);
-    expect(ends.from).toEqual({ x: 200, y: 160 });
-    expect(ends.to).toEqual({ x: 400, y: 160 });
+    expect(ends.from).toEqual({ x: 200, y: 300 });
+    expect(ends.to).toEqual({ x: 400, y: 300 });
 
     const moved = moveSelection(artifact, ['n1'], 40, 20);
     const movedEnds = edgeEndpoints(moved, moved.edges[0]);
-    expect(movedEnds.from).toEqual({ x: 240, y: 180 });
+    expect(movedEnds.from).toEqual({ x: 240, y: 320 });
 
     const resized = resizeNode(artifact, 'n1', 'se', 100, 200, false);
     const resizedEnds = edgeEndpoints(resized, resized.edges[0]);
-    expect(resizedEnds.from).toEqual({ x: 300, y: 190 });
+    expect(resizedEnds.from).toEqual({ x: 300, y: 400 });
   });
 
   it('keeps a connected arrow attached when either shape moves or resizes', () => {
@@ -83,7 +83,7 @@ describe('edge shape connections', () => {
     const moved = moveSelection(artifact, ['n1'], 40, 20);
     const movedEnds = edgeEndpoints(moved, moved.edges[0]);
     expect(movedEnds.from.x).toBeCloseTo(240.5, 10);
-    expect(movedEnds.from.y).toBeCloseTo(157.93429286608261, 10);
+    expect(movedEnds.from.y).toBeCloseTo(160.5, 10);
 
     const beforeResize = edgeEndpoints(artifact, artifact.edges[0]);
     const resized = resizeNode(artifact, 'n2', 'sw', -50, 0, false);
@@ -100,8 +100,8 @@ describe('edge shape connections', () => {
     next = moveEdgeEndpoint(next, 'e1', 'to', { x: 390, y: 150 }, 12);
     expect(next.edges[0].fromId).toBe('n1');
     expect(next.edges[0].toId).toBe('n2');
-    expect(next.edges[0].fromAnchor?.x).toBeCloseTo(0.975, 3);
-    expect(next.edges[0].fromAnchor?.y).toBeCloseTo(0.744, 3);
+    expect(next.edges[0].fromAnchor).toEqual({ x: 1, y: 0.5 });
+    expect(next.edges[0].toAnchor).toEqual({ x: 0, y: 0.5 });
 
     next = moveEdgeEndpoint(next, 'e1', 'to', { x: 700, y: 500 }, 12);
     expect(next.edges[0].fromId).toBe('n1');
@@ -180,7 +180,7 @@ describe('edge shape connections', () => {
     expect(preview?.to.x).toBeLessThan(341);
   });
 
-  it('previews near-boundary attachments at the drawn height instead of the centerline', () => {
+  it('previews near-boundary attachments at cardinal snap points', () => {
     const artifact = createArtifact('design');
     artifact.nodes.push(makeNode('n1', 'box', { x: 100, y: 100, width: 100, height: 400 }));
     artifact.nodes.push(makeNode('n2', 'box', { x: 400, y: 100, width: 100, height: 400 }));
@@ -190,7 +190,7 @@ describe('edge shape connections', () => {
       { x: 402, y: 160 }
     ], 12);
 
-    expect(preview?.from).toEqual({ x: 200, y: 160 });
-    expect(preview?.to).toEqual({ x: 400, y: 160 });
+    expect(preview?.from).toEqual({ x: 200, y: 300 });
+    expect(preview?.to).toEqual({ x: 400, y: 300 });
   });
 });

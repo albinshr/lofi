@@ -68,15 +68,55 @@ export function boundaryPoint(node: SceneNode, toward: Point): Point {
   return { x: c.x + dx * scale, y: c.y + dy * scale };
 }
 
+const CARDINAL_CONNECTION_ANCHORS: Point[] = [
+  { x: 0.5, y: 0 },
+  { x: 1, y: 0.5 },
+  { x: 0.5, y: 1 },
+  { x: 0, y: 0.5 }
+];
+
+export function connectionSnapPoints(node: SceneNode): Point[] {
+  if (node.primitive === 'path') return [];
+  return CARDINAL_CONNECTION_ANCHORS.map((anchor) => ({
+    x: node.bounds.x + anchor.x * node.bounds.width,
+    y: node.bounds.y + anchor.y * node.bounds.height
+  }));
+}
+
+function cardinalAnchorFromVector(node: SceneNode, point: Point): Point {
+  const c = center(node.bounds);
+  const nx = (point.x - c.x) / Math.max(1e-12, node.bounds.width / 2);
+  const ny = (point.y - c.y) / Math.max(1e-12, node.bounds.height / 2);
+  if (Math.abs(nx) >= Math.abs(ny)) return nx >= 0 ? CARDINAL_CONNECTION_ANCHORS[1] : CARDINAL_CONNECTION_ANCHORS[3];
+  return ny >= 0 ? CARDINAL_CONNECTION_ANCHORS[2] : CARDINAL_CONNECTION_ANCHORS[0];
+}
+
+function cardinalAnchorToward(node: SceneNode, point: Point, toward?: Point): Point {
+  const c = center(node.bounds);
+  const nx = (point.x - c.x) / Math.max(1e-12, node.bounds.width / 2);
+  const ny = (point.y - c.y) / Math.max(1e-12, node.bounds.height / 2);
+  if (Math.max(Math.abs(nx), Math.abs(ny)) >= 0.2 || !toward) return cardinalAnchorFromVector(node, point);
+  return cardinalAnchorFromVector(node, toward);
+}
+
+function snapPointForAnchor(node: SceneNode, anchor: Point): Point {
+  return {
+    x: node.bounds.x + anchor.x * node.bounds.width,
+    y: node.bounds.y + anchor.y * node.bounds.height
+  };
+}
+
 export function connectionAnchor(node: SceneNode, point: Point): Point {
-  const anchoredPoint = node.primitive === 'path' && node.points && node.points.length > 1 ? nearestPointOnPath(point, node.points) : point;
+  if (node.primitive !== 'path') return cardinalAnchorToward(node, point);
+  const anchoredPoint = node.points && node.points.length > 1 ? nearestPointOnPath(point, node.points) : point;
   return {
     x: clamp01((anchoredPoint.x - node.bounds.x) / Math.max(1e-12, node.bounds.width)),
     y: clamp01((anchoredPoint.y - node.bounds.y) / Math.max(1e-12, node.bounds.height))
   };
 }
 
-export function boundaryConnectionAnchor(node: SceneNode, point: Point, radius: number): Point | undefined {
+export function boundaryConnectionAnchor(node: SceneNode, point: Point, radius: number, toward?: Point): Point | undefined {
+  if (node.primitive !== 'path') return cardinalAnchorToward(node, point, toward);
   return connectionBorderDistance(point, node) <= radius ? connectionAnchor(node, point) : undefined;
 }
 
@@ -86,29 +126,7 @@ export function anchoredBoundaryPoint(node: SceneNode, anchor: Point): Point {
     y: node.bounds.y + clamp01(anchor.y) * node.bounds.height
   };
   if (node.primitive === 'path' && node.points && node.points.length > 1) return preferred;
-  return nearestBoundaryPoint(node, preferred);
-}
-
-function nearestBoundaryPoint(node: SceneNode, point: Point): Point {
-  if (node.primitive === 'ellipse') {
-    const c = center(node.bounds);
-    if (point.x === c.x && point.y === c.y) return { x: c.x + node.bounds.width / 2, y: c.y };
-    return boundaryPoint(node, point);
-  }
-  const bounds = node.bounds;
-  if (!pointInBounds(point, bounds)) {
-    return {
-      x: clamp(point.x, bounds.x, bounds.x + bounds.width),
-      y: clamp(point.y, bounds.y, bounds.y + bounds.height)
-    };
-  }
-  const candidates = [
-    { distance: point.x - bounds.x, point: { x: bounds.x, y: point.y } },
-    { distance: bounds.x + bounds.width - point.x, point: { x: bounds.x + bounds.width, y: point.y } },
-    { distance: point.y - bounds.y, point: { x: point.x, y: bounds.y } },
-    { distance: bounds.y + bounds.height - point.y, point: { x: point.x, y: bounds.y + bounds.height } }
-  ];
-  return candidates.reduce((nearest, candidate) => candidate.distance < nearest.distance ? candidate : nearest).point;
+  return snapPointForAnchor(node, cardinalAnchorToward(node, preferred));
 }
 
 function clamp01(value: number): number {
@@ -133,7 +151,9 @@ export function edgeEndpoints(artifact: Artifact, edge: SceneEdge): { from: Poin
 }
 
 function connectedEndpoint(node: SceneNode, anchor: Point | undefined, toward: Point): Point {
-  return anchor ? anchoredBoundaryPoint(node, anchor) : boundaryPoint(node, toward);
+  if (anchor) return anchoredBoundaryPoint(node, anchor);
+  if (node.primitive !== 'path') return snapPointForAnchor(node, cardinalAnchorToward(node, toward));
+  return boundaryPoint(node, toward);
 }
 
 export function nearestNodeWithin(artifact: Artifact, point: Point, radius: number, excludeIds: string[] = []): SceneNode | undefined {

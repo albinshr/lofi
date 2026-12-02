@@ -58,6 +58,7 @@
     await settle();
   }
   check(Boolean(document.querySelector('[data-connection-preview="true"]')), 'connection preview dots did not appear while drawing');
+  check(document.querySelectorAll('[data-connection-snap-guides="true"] rect').length >= 8, 'cardinal snap guides did not appear while drawing');
   pointer(canvas, 'pointerup', end);
   await settle();
 
@@ -65,11 +66,8 @@
   check(edge?.kind === 'arrow', `plain cross-screen stroke created ${edge?.kind}, expected arrow`);
   check(edge?.fromId === firstId, `edge fromId ${edge?.fromId}, expected source screen ${firstId}`);
   check(edge?.toId === secondId, `edge toId ${edge?.toId}, expected target screen ${secondId}`);
-  const expectedAnchorY = 260 / first.bounds.height;
-  check(edge?.fromAnchor?.x > 0.95, `edge fromAnchor.x ${edge?.fromAnchor?.x}, expected near source right edge`);
-  check(Math.abs((edge?.fromAnchor?.y ?? 0) - expectedAnchorY) < 0.02, `edge fromAnchor.y ${edge?.fromAnchor?.y}, expected ${expectedAnchorY}`);
-  check(edge?.toAnchor?.x < 0.05, `edge toAnchor.x ${edge?.toAnchor?.x}, expected near target left edge`);
-  check(Math.abs((edge?.toAnchor?.y ?? 0) - expectedAnchorY) < 0.02, `edge toAnchor.y ${edge?.toAnchor?.y}, expected ${expectedAnchorY}`);
+  check(edge?.fromAnchor?.x === 1 && edge?.fromAnchor?.y === 0.5, `edge fromAnchor ${JSON.stringify(edge?.fromAnchor)}, expected right cardinal anchor`);
+  check(edge?.toAnchor?.x === 0 && edge?.toAnchor?.y === 0.5, `edge toAnchor ${JSON.stringify(edge?.toAnchor)}, expected left cardinal anchor`);
 
   if (failures.length) throw new Error(failures.join('; '));
   return 'connection drawing regression checks passed';

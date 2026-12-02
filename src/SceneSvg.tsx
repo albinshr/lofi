@@ -1,7 +1,7 @@
 import { useId, useMemo } from 'react';
 import type React from 'react';
 import { viewportWorldBounds, type CameraState, type ViewportSize, type WorldBounds } from './camera';
-import { edgeEndpoints } from './geometry';
+import { connectionSnapPoints, edgeEndpoints } from './geometry';
 import { connectionPreviewForStroke } from './interaction';
 import { continuousSquirclePath, roughArrowheadPath, roughEllipsePath, roughLinePath, roughSquirclePath } from './rough';
 import {
@@ -84,6 +84,8 @@ export function SceneSvg({
   const offsetX = renderCamera.x;
   const offsetY = renderCamera.y;
   const renderTransform = `translate(${viewportSize.width / 2} ${viewportSize.height / 2}) scale(${renderCamera.zoom})`;
+  const activeConnectionPreview = activeStroke.length > 1 ? connectionPreviewForStroke(artifact, activeStroke, 12 / renderCamera.zoom) : null;
+  const showConnectionAnchors = interactionMode === 'arrow' || Boolean(activeConnectionPreview) || selectedIds.some((id) => edges.some((edge) => edge.id === id));
   const shadowId = `artboard-shadow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   return (
@@ -127,8 +129,9 @@ export function SceneSvg({
           {edges.map((edge) => (
             <EdgeShape key={edge.id} artifact={artifact} edge={edge} zoom={renderCamera.zoom} offsetX={offsetX} offsetY={offsetY} affected={affectedIds.includes(edge.id)} onPointerDown={onEdgePointerDown} />
           ))}
+          {showConnectionAnchors ? <ConnectionSnapGuides nodes={nodes} zoom={renderCamera.zoom} offsetX={offsetX} offsetY={offsetY} /> : null}
           {onScreenClose ? nodes.filter(isScreenNode).map((node) => (
-            <ScreenCloseControl key={`close-${node.id}`} node={shiftNode(node, offsetX, offsetY)} onClose={onScreenClose} />
+            <ScreenCloseControl key={`close-${node.id}`} node={shiftNode(node, offsetX, offsetY)} zoom={renderCamera.zoom} onClose={onScreenClose} />
           )) : null}
         </g>
         {replacementArtifact ? (
@@ -149,9 +152,7 @@ export function SceneSvg({
           />
         ) : null}
         <ActiveConnectionPreview
-          artifact={artifact}
-          stroke={activeStroke}
-          radius={12 / renderCamera.zoom}
+          preview={activeConnectionPreview}
           zoom={renderCamera.zoom}
           offsetX={offsetX}
           offsetY={offsetY}
@@ -507,22 +508,54 @@ function RemovedEdgeGhost({ artifact, edge, offsetX, offsetY }: { artifact: Arti
   );
 }
 
-function ActiveConnectionPreview({
-  artifact,
-  stroke,
-  radius,
+function ConnectionSnapGuides({
+  nodes,
   zoom,
   offsetX,
   offsetY
 }: {
-  artifact: Artifact;
-  stroke: Point[];
-  radius: number;
+  nodes: SceneNode[];
   zoom: number;
   offsetX: number;
   offsetY: number;
 }) {
-  const preview = connectionPreviewForStroke(artifact, stroke, radius);
+  const size = 7 / zoom;
+  const strokeWidth = 1.4 / zoom;
+  return (
+    <g data-connection-snap-guides="true" pointerEvents="none">
+      {nodes.flatMap((node) => {
+        if (node.source === 'template' || node.primitive === 'text' || node.primitive === 'path') return [];
+        return connectionSnapPoints(shiftNode(node, offsetX, offsetY)).map((point, index) => (
+          <rect
+            key={`${node.id}:snap:${index}`}
+            data-snap-node={node.id}
+            data-snap-index={index}
+            x={point.x - size / 2}
+            y={point.y - size / 2}
+            width={size}
+            height={size}
+            fill="var(--lf-color-accent, var(--wf-color-accent))"
+            stroke="var(--lf-color-paper, var(--wf-color-paper))"
+            strokeWidth={strokeWidth}
+            opacity="0.78"
+          />
+        ));
+      })}
+    </g>
+  );
+}
+
+function ActiveConnectionPreview({
+  preview,
+  zoom,
+  offsetX,
+  offsetY
+}: {
+  preview: { from: Point; to: Point; fromNode?: SceneNode; toNode?: SceneNode } | null;
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+}) {
   if (!preview) return null;
   const endpoints = [
     preview.fromNode ? { end: 'from' as const, point: preview.from } : null,
@@ -886,18 +919,21 @@ function WrappedNodeLabel({ node }: { node: SceneNode }) {
 
 function ScreenCloseControl({
   node,
+  zoom,
   onClose
 }: {
   node: SceneNode;
+  zoom: number;
   onClose?: (id: string) => void;
 }) {
-  const hitRadius = 13;
-  const backdropRadius = 8;
-  const focusRadius = 10.5;
-  const arm = 3.4;
+  const inverseZoom = 1 / Math.max(0.001, zoom);
+  const hitRadius = 13 * inverseZoom;
+  const backdropRadius = 8 * inverseZoom;
+  const focusRadius = 10.5 * inverseZoom;
+  const arm = 3.4 * inverseZoom;
   const labelWidth = (node.label ?? '').length * 14 * 0.62;
-  const cx = node.bounds.x + labelWidth + 8 + backdropRadius;
-  const cy = node.bounds.y - 17;
+  const cx = node.bounds.x + labelWidth + 8 * inverseZoom + backdropRadius;
+  const cy = node.bounds.y - 17 * inverseZoom;
 
   function activate(event: React.MouseEvent<SVGElement> | React.KeyboardEvent<SVGElement>): void {
     event.preventDefault();
@@ -1189,6 +1225,22 @@ function NodeSelection({
   };
   const fixedSize = isScreenNode(node) || node.source === 'template';
   const shapeCorners = cornerMetricsForNode(node);
+  const hitRectForCorner = (corner: ResizeCorner): Bounds => {
+    const inset = handleSize / 2;
+    const point = corners[corner];
+    const midX = node.bounds.x + node.bounds.width / 2;
+    const midY = node.bounds.y + node.bounds.height / 2;
+    const x = corner.includes('w') ? point.x - handleHitSize + inset : Math.max(point.x - inset, midX);
+    const y = corner.includes('n') ? point.y - handleHitSize + inset : Math.max(point.y - inset, midY);
+    const right = corner.includes('w') ? Math.min(point.x + inset, midX) : point.x + handleHitSize - inset;
+    const bottom = corner.includes('n') ? Math.min(point.y + inset, midY) : point.y + handleHitSize - inset;
+    return {
+      x,
+      y,
+      width: Math.max(1 / zoom, right - x),
+      height: Math.max(1 / zoom, bottom - y)
+    };
+  };
   return (
     <g pointerEvents="none">
       <path
@@ -1206,37 +1258,40 @@ function NodeSelection({
         stroke="var(--lf-color-accent, var(--wf-color-accent))"
         strokeWidth={outlineWidth}
       />
-      {!fixedSize ? (Object.keys(corners) as ResizeCorner[]).map((corner) => (
-        <g key={corner} data-resize-handle={`${node.id}:${corner}`}>
-          <rect
-            data-resize-hit={corner}
-            className={`resize-hit resize-hit-${corner}`}
-            x={corners[corner].x - (corner.includes('w') ? handleHitSize - handleSize / 2 : handleSize / 2)}
-            y={corners[corner].y - (corner.includes('n') ? handleHitSize - handleSize / 2 : handleSize / 2)}
-            width={handleHitSize}
-            height={handleHitSize}
-            fill="transparent"
-            pointerEvents="all"
-            onPointerDown={(event) => onResizeHandlePointerDown?.(event, node.id, corner)}
-          />
-          <path
-            d={continuousSquirclePath(
-              {
-                x: corners[corner].x - handleSize / 2,
-                y: corners[corner].y - handleSize / 2,
-                width: handleSize,
-                height: handleSize
-              },
-              2.5 / zoom,
-              60
-            )}
-            fill="var(--lf-color-paper, var(--wf-color-paper))"
-            stroke="var(--lf-color-accent, var(--wf-color-accent))"
-            strokeWidth={outlineWidth}
-            pointerEvents="none"
-          />
-        </g>
-      )) : null}
+      {!fixedSize ? (Object.keys(corners) as ResizeCorner[]).map((corner) => {
+        const hitRect = hitRectForCorner(corner);
+        return (
+          <g key={corner} data-resize-handle={`${node.id}:${corner}`}>
+            <rect
+              data-resize-hit={corner}
+              className={`resize-hit resize-hit-${corner}`}
+              x={hitRect.x}
+              y={hitRect.y}
+              width={hitRect.width}
+              height={hitRect.height}
+              fill="transparent"
+              pointerEvents="all"
+              onPointerDown={(event) => onResizeHandlePointerDown?.(event, node.id, corner)}
+            />
+            <path
+              d={continuousSquirclePath(
+                {
+                  x: corners[corner].x - handleSize / 2,
+                  y: corners[corner].y - handleSize / 2,
+                  width: handleSize,
+                  height: handleSize
+                },
+                2.5 / zoom,
+                60
+              )}
+              fill="var(--lf-color-paper, var(--wf-color-paper))"
+              stroke="var(--lf-color-accent, var(--wf-color-accent))"
+              strokeWidth={outlineWidth}
+              pointerEvents="none"
+            />
+          </g>
+        );
+      }) : null}
     </g>
   );
 }

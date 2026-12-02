@@ -135,9 +135,9 @@ Position and size snapping run in template/world coordinates, never in stroke-lo
 - Position and size snap to the template grid when within `12px`.
 - Edges snap to nearby objects when within `8px`.
 - Stroke endpoints snap to object boundaries, endpoints, centers, corners, and edge midpoints when within `12px`.
-- Arrow endpoints snap to object boundaries when within `12px`.
-- While drawing a line-like stroke, show connector dots at the predicted boundary attachment points.
-- A straight stroke that connects separate screen frames, separate canvas objects, or objects in different screens becomes a directional arrow in the direction it was drawn. A line between elements inside the same screen remains a line. Near-boundary endpoints keep their drawn attachment height or position as normalized anchors; endpoints deep inside an object use center-directed attachment instead.
+- Arrow endpoints snap to cardinal object anchors when within `12px`.
+- While drawing a line-like stroke, show cardinal snap points and connector dots at the predicted attachment points.
+- A straight stroke that connects separate screen frames, separate canvas objects, or objects in different screens becomes a directional arrow in the direction it was drawn. A line between elements inside the same screen remains a line. Connected endpoints on recognized shapes snap to cardinal edge-midpoint anchors; endpoints deep inside an object use the direction toward the other endpoint when the drawn position is ambiguous.
 - Endpoint targeting uses the nearest visible boundary when boundaries are close; inside overlapping content it chooses the innermost containing element, with the containing screen as fallback.
 - Snap must not move an object far from the user’s drawn intent.
 - Agent refinement may make larger layout changes, but only as a reviewable proposal.

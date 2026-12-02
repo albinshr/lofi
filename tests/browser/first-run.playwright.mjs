@@ -40,10 +40,16 @@ export default async function firstRunRegression(page) {
   const emptyCopy = await page.locator('.empty-state').textContent();
   check(Boolean(emptyCopy?.includes('Draw rough boxes with D, arrows with A, and add text with T')), `empty-state copy missing rough box/arrow/text guidance: ${emptyCopy}`);
   check(!emptyCopy?.includes('edit with T'), 'empty-state copy still implies T edits every object');
+  check(!emptyCopy?.includes('your agent') && !emptyCopy?.includes('agent preview'), `static empty-state copy still promises agent control: ${emptyCopy}`);
+  check(Boolean(emptyCopy?.includes('drop a .wf file')), 'static empty-state copy does not explain .wf import');
   check(await page.locator('[aria-label="Text (T)"]').getAttribute('title') === 'Add text (T)', 'Text tool tooltip does not say Add text');
 
   await page.locator('.empty-actions button', { hasText: 'Draw with Shape' }).click();
   await settle();
+  check(await page.locator('.empty-state').count() === 0, 'Draw with Shape did not dismiss the empty-state overlay');
+  await page.reload();
+  await settle();
+  check(await page.locator('.empty-state').count() === 0, 'empty-state overlay returned after first dismissal and reload');
   await dragWorld(rectangleStroke(-180, -130, 170, 110));
   const afterBox = await scene();
   const box = afterBox.nodes.at(-1);

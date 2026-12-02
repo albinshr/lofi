@@ -10,6 +10,7 @@ const RAW_STROKE_KEY = 'lofi.raw-strokes.v1';
 const PAGES_KEY = 'lofi.pages.v1';
 const VERSIONS_KEY = 'lofi.version-history.v1';
 const AUTOSNAP_KEY = 'lofi.autosnap';
+const EMPTY_STATE_DISMISSED_KEY = 'lofi.empty-state-dismissed';
 const LEGACY_STORAGE_KEY = 'wireframe.artifact.v1';
 const LEGACY_RAW_STROKE_KEY = 'wireframe.raw-strokes.v1';
 const LEGACY_PAGES_KEY = 'wireframe.pages.v1';
@@ -78,6 +79,14 @@ export function loadAutosnapPreference(): boolean {
 
 export function saveAutosnapPreference(enabled: boolean): void {
   localStorage.setItem(AUTOSNAP_KEY, enabled ? 'on' : 'off');
+}
+
+export function loadEmptyStateDismissedPreference(): boolean {
+  return localStorage.getItem(EMPTY_STATE_DISMISSED_KEY) === 'yes';
+}
+
+export function saveEmptyStateDismissedPreference(): void {
+  localStorage.setItem(EMPTY_STATE_DISMISSED_KEY, 'yes');
 }
 
 export function saveLocalPages(state: PagesState): void {

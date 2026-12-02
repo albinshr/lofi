@@ -43,7 +43,7 @@ describe('minimal app shell', () => {
     expect(markup).not.toContain('Approve');
     expect(markup).not.toContain('Copy handoff');
     expect(markup).not.toContain('agent-panel');
-    expect(markup).toContain('Sketch the idea. Let the agent structure it.');
+    expect(markup).toContain('Sketch the idea. Keep the structure editable.');
     expect(markup).toContain('No design-tool knowledge required');
     expect(markup).toContain('Draw rough boxes with D, arrows with A, and add text with T');
     expect(markup).not.toContain('edit with T');
@@ -58,12 +58,22 @@ describe('minimal app shell', () => {
     expect(markup).not.toContain('zoom-readout');
     expect(markup).toContain('Fit content');
     expect(markup).toContain('aria-label="Show keyboard shortcuts"');
-    expect(markup).toContain('Describe the project to your agent, or draw it here.');
+    expect(markup).toContain('Draw it here, start from a screen, or drop a .wf file.');
     expect(markup).toContain('Correct the sketch');
-    expect(markup).toContain('Review each agent preview, then approve the version.');
+    expect(markup).toContain('Export a structured .wf file when it is ready to hand off.');
+    expect(markup).not.toContain('Describe the project to your agent');
+    expect(markup).not.toContain('Review each agent preview');
     expect(markup).toContain('Start mobile screen');
     expect(markup).toContain('Draw with Shape');
     expect(markup).not.toContain('version-controls');
+  });
+
+  it('does not render the empty-state overlay after its first dismissal is stored', () => {
+    stubStorage({ 'lofi.empty-state-dismissed': 'yes' });
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).not.toContain('class="empty-state"');
+    expect(markup).not.toContain('Start mobile screen');
   });
 
   it('renders intent notes as non-scene chrome pins and hides dismissed notes', () => {

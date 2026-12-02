@@ -198,7 +198,7 @@ export function connectionPreviewForStroke(
 }
 
 function connectionEndpointPoint(node: SceneNode, point: Point, toward: Point, radius: number): Point {
-  const anchor = boundaryConnectionAnchor(node, point, radius);
+  const anchor = boundaryConnectionAnchor(node, point, radius, toward);
   return anchor ? anchoredBoundaryPoint(node, anchor) : boundaryPoint(node, toward);
 }
 
@@ -211,11 +211,11 @@ export function moveEdgeEndpoint(original: Artifact, id: string, end: EdgeEnd, p
   if (end === 'from') {
     edge.from = { x: point.x, y: point.y };
     edge.fromId = hit?.id ?? null;
-    edge.fromAnchor = hit ? boundaryConnectionAnchor(hit, point, radius) : undefined;
+    edge.fromAnchor = hit ? boundaryConnectionAnchor(hit, point, radius, edge.to) : undefined;
   } else {
     edge.to = { x: point.x, y: point.y };
     edge.toId = hit?.id ?? null;
-    edge.toAnchor = hit ? boundaryConnectionAnchor(hit, point, radius) : undefined;
+    edge.toAnchor = hit ? boundaryConnectionAnchor(hit, point, radius, edge.from) : undefined;
   }
   return next;
 }

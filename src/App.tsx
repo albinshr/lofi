@@ -37,7 +37,7 @@ import {
   type Tool
 } from './interaction';
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
-import { exportSceneWf, flushPendingWrites, loadAutosnapPreference, loadLocalPages, loadLocalVersionHistory, saveAutosnapPreference, saveLocalPages, saveLocalVersionHistory } from './persistence';
+import { exportSceneWf, flushPendingWrites, loadAutosnapPreference, loadEmptyStateDismissedPreference, loadLocalPages, loadLocalVersionHistory, saveAutosnapPreference, saveEmptyStateDismissedPreference, saveLocalPages, saveLocalVersionHistory } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { roughSquirclePath } from './rough';
 import { cloneArtifact, allocateEdgeId, allocateIntentNoteId, allocateNodeId, makeEdge, makeIntentNote, makeNode, removeIds, translateArtifact } from './scene';
@@ -111,6 +111,38 @@ interface IntentTarget {
 const TEXT_MAX_WIDTH = 480;
 const SCENE_CLIPBOARD_MIME = 'application/x-lofi-scene';
 const LEGACY_SCENE_CLIPBOARD_MIME = 'application/x-wireframe-scene';
+const CHROME_TARGET_SELECTOR = 'button, input, textarea, select, summary, .preview-panel, .selection-context, .version-controls, .intent-batch, .intent-composer, .compare-chrome, .object-navigator, .empty-state, .agent-status, .bridge-status, .text-editor-shell';
+
+function AgentStatus({
+  message,
+  error,
+  embedded = false,
+  style,
+  onDismiss
+}: {
+  message: string;
+  error: boolean;
+  embedded?: boolean;
+  style?: React.CSSProperties;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      className={`agent-status ${error ? 'error' : 'ok'}${embedded ? ' embedded' : ''}`}
+      role={error ? 'alert' : 'status'}
+      aria-live={error ? 'assertive' : 'polite'}
+      data-agent-status="true"
+      data-status-kind={error ? 'error' : 'ok'}
+      style={style}
+      onPointerDown={(event) => event.stopPropagation()}
+      onPointerUp={(event) => event.stopPropagation()}
+    >
+      <span className="agent-status-label">{error ? 'Error' : 'Agent'}</span>
+      <span className="agent-status-message">{message}</span>
+      <button type="button" aria-label="Dismiss agent status" onClick={onDismiss}>×</button>
+    </div>
+  );
+}
 
 export default function App() {
   const [pagesState, setPagesState] = useState<PagesState>(() => loadLocalPages() ?? createPagesState());
@@ -138,13 +170,15 @@ export default function App() {
   const [intentBatchMessage, setIntentBatchMessage] = useState('');
   const [intentHostPrompt, setIntentHostPrompt] = useState('');
   const [showHotkeys, setShowHotkeys] = useState(false);
-  const [emptyStateDismissed, setEmptyStateDismissed] = useState(false);
+  const [emptyStateDismissed, setEmptyStateDismissed] = useState(() => loadEmptyStateDismissedPreference());
   const [focusedObjectId, setFocusedObjectIdState] = useState<string | null>(null);
   const [creationArm, setCreationArmState] = useState<Tool | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState<{ seq: number; text: string } | null>(null);
+  const [versionControlsHeight, setVersionControlsHeight] = useState(0);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const previewPanelRef = useRef<HTMLElement>(null);
+  const versionControlsRef = useRef<HTMLDivElement>(null);
   const previewRestoreFocusRef = useRef<HTMLElement | null>(null);
   const composerRestoreFocusRef = useRef<HTMLElement | null>(null);
   const textRestoreFocusRef = useRef<HTMLElement | null>(null);
@@ -286,8 +320,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (artifact.nodes.length > 0 || artifact.edges.length > 0) setEmptyStateDismissed(false);
-  }, [artifact.nodes.length, artifact.edges.length]);
+    if (emptyStateDismissed || (artifact.nodes.length === 0 && artifact.edges.length === 0)) return;
+    saveEmptyStateDismissedPreference();
+    setEmptyStateDismissed(true);
+  }, [artifact.nodes.length, artifact.edges.length, emptyStateDismissed]);
 
   useEffect(() => {
     cameraRef.current = camera;
@@ -1041,9 +1077,11 @@ export default function App() {
 
   function onPointerUp(event: React.PointerEvent<HTMLDivElement>): void {
     const point = toWorld(event);
-    const targetNode = event.target instanceof Element ? event.target.closest('[data-node-id]') : null;
+    const targetElement = event.target instanceof Element ? event.target : null;
+    const targetNode = targetElement?.closest('[data-node-id]') ?? null;
     const targetIsText = targetNode?.getAttribute('data-primitive') === 'text';
-    if (tool === 'text' && !dragRef.current && !targetIsText && !editingLocked()) {
+    const targetIsChrome = Boolean(targetElement?.closest(CHROME_TARGET_SELECTOR));
+    if (event.button === 0 && tool === 'text' && !dragRef.current && !targetIsText && !targetIsChrome && !editingLocked()) {
       startTextEditing(point);
       return;
     }
@@ -1100,8 +1138,8 @@ export default function App() {
     next.edges.push(makeEdge(id, 'arrow', start, end, {
       fromId: fromNode?.id ?? null,
       toId: toNode?.id ?? null,
-      fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, start, radius) : undefined,
-      toAnchor: toNode ? boundaryConnectionAnchor(toNode, end, radius) : undefined,
+      fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, start, radius, end) : undefined,
+      toAnchor: toNode ? boundaryConnectionAnchor(toNode, end, radius, start) : undefined,
       confidence: 1,
       role: 'unknown',
       strokeWidth: 2
@@ -1134,8 +1172,8 @@ export default function App() {
       next.edges.push(makeEdge(id, kind, from, to, {
         fromId: fromNode?.id ?? null,
         toId: toNode?.id ?? null,
-        fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, from, 12) : undefined,
-        toAnchor: toNode ? boundaryConnectionAnchor(toNode, to, 12) : undefined,
+        fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, from, 12, to) : undefined,
+        toAnchor: toNode ? boundaryConnectionAnchor(toNode, to, 12, from) : undefined,
         confidence: result.confidence,
         role: kind === 'arrow' ? 'unknown' : 'divider',
         strokeWidth
@@ -2239,6 +2277,27 @@ export default function App() {
     ? accessibleObjectName(artifact, focusedObjectId, focusedObjectIndex, sceneObjectIds.length)
     : null;
   const armedToolLabel = creationArm ? tools.find((entry) => entry.id === creationArm)?.label ?? creationArm : null;
+  const agentCanvasAvailable = bridgeStatus.state !== 'off';
+  const hasVersionChrome = showVersionControls || showFirstVersionApproval;
+
+  useEffect(() => {
+    const element = versionControlsRef.current;
+    if (!hasVersionChrome || !element) {
+      setVersionControlsHeight(0);
+      return;
+    }
+    const update = () => {
+      const next = element.getBoundingClientRect().height;
+      setVersionControlsHeight((current) => Math.abs(current - next) > 0.5 ? next : current);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasVersionChrome, activeVersion?.id, versionCount, workingCopyDirty, workingCopyApproved, compareMode, viewportSize.width, viewportSize.height]);
+
+  const bottomChromeOffset = versionControlsHeight > 0 ? Math.ceil(versionControlsHeight + 20) : 56;
 
   return (
     <div className="app-shell">
@@ -2325,7 +2384,7 @@ export default function App() {
         onPointerDown={(event) => {
           setShowHotkeys(false);
           if (creationArmRef.current) setCreationArm(null);
-          const chromeTarget = event.target instanceof Element && event.target.closest('button, input, textarea, select, summary, .preview-panel, .selection-context, .version-controls, .intent-batch, .intent-composer, .compare-chrome, .object-navigator, .empty-state');
+          const chromeTarget = event.target instanceof Element && event.target.closest(CHROME_TARGET_SELECTOR);
           if (!chromeTarget) event.currentTarget.focus({ preventScroll: true });
           if (spaceDown && !dragRef.current) {
             spacePanUsedRef.current = true;
@@ -2507,19 +2566,13 @@ export default function App() {
             {intentBatchMessage ? <p className="intent-batch-message" role="status">{intentBatchMessage}</p> : null}
           </div>
         ) : null}
-        {agentStatus ? (
-          <div
-            className={`agent-status ${agentStatusError ? 'error' : 'ok'}`}
-            role={agentStatusError ? 'alert' : 'status'}
-            aria-live={agentStatusError ? 'assertive' : 'polite'}
-            data-agent-status="true"
-            data-status-kind={agentStatusError ? 'error' : 'ok'}
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <span className="agent-status-label">{agentStatusError ? 'Error' : 'Agent'}</span>
-            <span className="agent-status-message">{agentStatus}</span>
-            <button type="button" aria-label="Dismiss agent status" onClick={() => setAgentStatus('')}>×</button>
-          </div>
+        {agentStatus && !preview ? (
+          <AgentStatus
+            message={agentStatus}
+            error={agentStatusError}
+            style={{ bottom: bottomChromeOffset }}
+            onDismiss={() => setAgentStatus('')}
+          />
         ) : null}
         {bridgeStatus.state !== 'off' ? (
           <div className={`bridge-status ${bridgeStatus.state}`} role="status" aria-live="polite">
@@ -2529,6 +2582,7 @@ export default function App() {
         ) : null}
         {showVersionControls && versionHistory && activeVersion ? (
           <div
+            ref={versionControlsRef}
             className={`version-controls${viewingOlderVersion ? ' stale' : ''}`}
             role="group"
             aria-label="Version history"
@@ -2579,6 +2633,7 @@ export default function App() {
         ) : null}
         {showFirstVersionApproval ? (
           <div
+            ref={versionControlsRef}
             className="version-controls first-version"
             role="group"
             aria-label="Version history"
@@ -2632,16 +2687,17 @@ export default function App() {
               <BrandMark size={36} decorative />
               <span>LoFi</span>
             </div>
-            <h1>Sketch the idea. Let the agent structure it.</h1>
+            <h1>{agentCanvasAvailable ? 'Sketch the idea. Let the agent structure it.' : 'Sketch the idea. Keep the structure editable.'}</h1>
             <ol className="empty-steps">
-              <li>Describe the project to your agent, or draw it here.</li>
+              <li>{agentCanvasAvailable ? 'Describe the project to your agent, or draw it here.' : 'Draw it here, start from a screen, or drop a .wf file.'}</li>
               <li>Correct the sketch — move, relabel, erase.</li>
-              <li>Review each agent preview, then approve the version.</li>
+              <li>{agentCanvasAvailable ? 'Review each agent preview, then approve the version.' : 'Export a structured .wf file when it is ready to hand off.'}</li>
             </ol>
             <div className="empty-actions">
               <button type="button" onClick={() => insertScreen('mobile')}>Start mobile screen</button>
               <button type="button" onClick={() => {
                 setTool('shape');
+                saveEmptyStateDismissedPreference();
                 setEmptyStateDismissed(true);
               }}>Draw with Shape</button>
             </div>
@@ -2665,8 +2721,17 @@ export default function App() {
             ref={previewPanelRef}
             tabIndex={-1}
             aria-label="Agent preview"
+            style={{ bottom: bottomChromeOffset }}
             onPointerDown={(event) => event.stopPropagation()}
           >
+            {agentStatus ? (
+              <AgentStatus
+                embedded
+                message={agentStatus}
+                error={agentStatusError}
+                onDismiss={() => setAgentStatus('')}
+              />
+            ) : null}
             <h2>Agent preview</h2>
             <p className="preview-base">
               Base rev {preview.baseRev}
