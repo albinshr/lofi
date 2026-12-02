@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { textHeight, textLayout, wrapText } from '../src/text';
+import { HAND_FONT_STACK, textHeight, textLayout, wrapText } from '../src/text';
 
 describe('text layout', () => {
   it('wraps long text within its bounds', () => {
@@ -38,4 +39,16 @@ describe('text layout', () => {
     expect(long.width).toBeGreaterThan(short.width);
     expect(long.lines).toEqual(['hi', 'a much longer line']);
   });
+
+  it('uses one hand font stack across chrome, canvas measurement, and export', () => {
+    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const persistence = readFileSync(new URL('../src/persistence.ts', import.meta.url), 'utf8');
+
+    expect(css).toContain(`--wf-font-hand: ${HAND_FONT_STACK};`);
+    expect(css).toContain('--wf-font-family: var(--wf-font-hand);');
+    expect(css).not.toContain('system-ui, -apple-system');
+    expect(persistence).toContain("import { HAND_FONT_STACK } from './text';");
+    expect(persistence).toContain('text{font-family:${HAND_FONT_STACK}}');
+  });
+
 });
