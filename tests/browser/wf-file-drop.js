@@ -1,6 +1,14 @@
 // Run with tests/browser/run.mjs on a fresh board.
 (async () => {
-  const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0))));
+  const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const waitFor = async (predicate) => {
+    const start = Date.now();
+    while (!predicate()) {
+      if (Date.now() - start > 1500) return false;
+      await settle();
+    }
+    return true;
+  };
   const scene = () => {
     const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
@@ -18,7 +26,7 @@
   const viewport = document.querySelector('.canvas-viewport');
   viewport.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }));
   viewport.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
-  await settle();
+  await waitFor(() => scene().title === 'Dropped Scene');
 
   const artifact = scene();
   check(artifact.title === 'Dropped Scene', `drop title mismatch: ${artifact.title}`);

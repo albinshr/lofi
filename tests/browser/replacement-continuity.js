@@ -1,5 +1,14 @@
 // Run with tests/browser/run.mjs on a fresh board.
 (async () => {
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const waitFor = async (predicate) => {
+    const start = Date.now();
+    while (!predicate()) {
+      if (Date.now() - start > 1500) return false;
+      await frame();
+    }
+    return true;
+  };
   const scene = () => {
     const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
@@ -49,6 +58,7 @@
 
   const applied = await host.applyPreview();
   check(applied.ok, `replacement apply failed: ${applied.message}`);
+  await waitFor(() => Math.abs(host.viewport().camera.x - 195) < 1 && Math.abs(host.viewport().camera.y - 422) < 1);
 
   const current = scene();
   check(current.nodes.some(node => node.id === 'screen'), 'replacement did not preserve noncolliding screen id');
