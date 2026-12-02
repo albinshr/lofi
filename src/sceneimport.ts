@@ -14,6 +14,7 @@ export interface ImportedNodeInput {
   bounds?: Bounds;
   parentId?: string | null;
   zIndex?: number;
+  state?: string;
   points?: Point[];
 }
 
@@ -89,6 +90,7 @@ export function normalizeImportedScene(input: ImportedSceneInput): Artifact {
       zIndex: finite(entry.zIndex) ? entry.zIndex : 10 + index,
       source: 'agent',
       confidence: 0.8,
+      state: entry.state,
       points: primitive === 'path' && Array.isArray(entry.points) ? entry.points.filter((point) => finite(point?.x) && finite(point?.y)) : undefined
     }));
   }

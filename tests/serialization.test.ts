@@ -31,11 +31,12 @@ describe('compact scene serialization', () => {
 
   it('round-trips compact scene JSON with stable ids and exact world geometry', () => {
     const artifact = createArtifact('design');
-    artifact.nodes = [makeNode('n1', 'box', { x: 24.4, y: 48.4, width: 96.2, height: 72.4 }, { role: 'service', label: 'Billing API' })];
+    artifact.nodes = [makeNode('n1', 'box', { x: 24.4, y: 48.4, width: 96.2, height: 72.4 }, { role: 'checkbox', label: 'Billing API', state: 'checked' })];
     artifact.edges = [makeEdge('e1', 'arrow', { x: 1, y: 2 }, { x: 3, y: 4 }, { fromId: 'n1', toId: null })];
     const parsed = parseArtifact(serializeArtifact(artifact));
     expect(parsed.nodes[0].id).toBe('n1');
     expect(parsed.nodes[0].bounds).toEqual({ x: 24.4, y: 48.4, width: 96.2, height: 72.4 });
+    expect(parsed.nodes[0].state).toBe('checked');
     expect(parsed.edges[0].fromId).toBe('n1');
     expect(parsed.metadata.nextNode).toBe(2);
   });

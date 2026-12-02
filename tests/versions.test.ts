@@ -110,7 +110,8 @@ describe('immutable version history', () => {
     expect(handoff.agentBriefMarkdown).toContain('n2: Which metrics matter?');
     expect(handoff.agentBriefMarkdown).toContain('Use the approved wireframe scene as the source of truth');
     expect(handoff.agentBriefMarkdown).toContain('Do not ask the user to restate the design');
-    expect(handoff.agentBriefMarkdown).toContain('"role":"ai.objective"');
+    expect(handoff.agentBriefMarkdown).toContain('```wf');
+    expect(handoff.agentBriefMarkdown).toContain('ai.objective|Improve eval reliability');
     expect(handoff.agentBriefMarkdown).toContain('Approved version: v1');
     expect(artifactForVersion(approved, getActiveVersion(approved)).status).toBe('ready');
   });

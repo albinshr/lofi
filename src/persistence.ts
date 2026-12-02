@@ -1,4 +1,5 @@
 import { parseArtifact, serializeArtifact, toCompactArtifact } from './serialization';
+import { serializeWf } from './wf';
 import { flattenPagesState, type PagesState, type WireframePage } from './pages';
 import { parseVersionHistory, serializeVersionHistory, type VersionHistory } from './versions';
 import type { Artifact } from './types';
@@ -109,6 +110,10 @@ export function downloadText(filename: string, text: string, type = 'application
 
 export function exportSceneJson(artifact: Artifact): void {
   downloadText(`${artifact.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'wireframe'}.json`, serializeArtifact(artifact));
+}
+
+export function exportSceneWf(artifact: Artifact): void {
+  downloadText(`${artifact.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'wireframe'}.wf`, serializeWf(artifact), 'text/plain');
 }
 
 export function exportRenderedSvg(): void {

@@ -59,6 +59,7 @@ function compactNode(node: SceneNode): CompactNode {
   if (node.status !== 'draft') output.status = node.status;
   if (node.confidence !== 1) output.confidence = roundConfidence(node.confidence);
   if (node.intent !== 'artifact') output.intent = node.intent;
+  if (node.state) output.state = node.state;
   const style: Record<string, unknown> = {};
   if (node.style.stroke !== DEFAULT_NODE_STYLE.stroke) style.stroke = node.style.stroke;
   if (node.style.fill !== DEFAULT_NODE_STYLE.fill) style.fill = node.style.fill;
@@ -98,7 +99,10 @@ export function serializeArtifact(artifact: Artifact): string {
 }
 
 export function parseArtifact(json: string): Artifact {
-  const compact = JSON.parse(json) as Partial<CompactArtifact>;
+  return hydrateCompactArtifact(JSON.parse(json) as Partial<CompactArtifact>);
+}
+
+export function hydrateCompactArtifact(compact: Partial<CompactArtifact>): Artifact {
   const artifact: Artifact = {
     id: String(compact.id ?? 'a1'),
     kind: (compact.kind as Artifact['kind']) ?? 'mixed',
@@ -143,6 +147,7 @@ function parseNode(input: CompactNode): SceneNode {
       constraints: Array.isArray(layout.constraints) ? layout.constraints : []
     },
     intent: (input.intent as SceneNode['intent']) ?? 'artifact',
+    state: typeof input.state === 'string' ? input.state : undefined,
     points: Array.isArray(input.points) ? (input.points as Point[]).map(exactPoint) : undefined,
     rawStroke: Array.isArray(input.rawStroke) ? (input.rawStroke as StrokePoint[]).map((point) => ({ ...exactPoint(point), t: point.t })) : undefined
   };

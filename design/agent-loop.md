@@ -143,7 +143,7 @@ Implementation handoff packet:
 }
 ```
 
-The handoff scene is the full compact scene from the approved immutable version, not the mutable working copy. Approval metadata does not rewrite the stored scene snapshot. `agentBriefMarkdown` is the copyable no-reprompt brief: it instructs the implementation agent to use the approved scene as the source of truth, includes the handoff metadata, summary, unresolved questions, and embeds the compact scene JSON. The host must not hand off while the working copy has unapproved node, edge, title, kind, template, or provenance changes; the user approves the current version again or restores the approved version first.
+The handoff scene is the full compact scene from the approved immutable version, not the mutable working copy. Approval metadata does not rewrite the stored scene snapshot. `agentBriefMarkdown` is the copyable no-reprompt brief: it instructs the implementation agent to use the approved scene as the source of truth, includes the handoff metadata, summary, unresolved questions, and embeds the scene as `.wf` text. The structured handoff object still carries the compact JSON `scene` for backward compatibility. The host must not hand off while the working copy has unapproved node, edge, title, kind, template, or provenance changes; the user approves the current version again or restores the approved version first.
 
 ### Review behavior
 

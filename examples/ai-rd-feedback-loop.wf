@@ -1,0 +1,19 @@
+!wf 1
+a|a1|ai-rd-system|design|draft|0|Train a small model and use evaluation feedback to choose the next...|createdBy=agent|prompt=Train a small model and use evaluation feedback to choose the next experiment|updatedBy=agent
+d|source=agent
+n|n1|box|0|0|192|72|ai.objective|Train a small model and use evaluation feedback to choose the next...|||confidence=.9
+n|n2|box|0|180|192|72|ai.dataset|Dataset|||confidence=.86
+n|n3|box|280|0|192|72|ai.experiment|Experiment|||confidence=.86
+n|n4|box|560|0|192|72|ai.training-run|Training run|||confidence=.86
+n|n5|box|840|0|192|72|ai.model|Model|||confidence=.86
+n|n6|box|1120|0|192|72|ai.evaluation|Evaluation|||confidence=.86
+n|n7|box|1400|0|192|72|ai.output|Output|||confidence=.78
+n|n8|box|840|240|192|72|ai.feedback|Feedback|||confidence=.86
+e|e1|arrow|n1|n3|ai.selects|selects|confidence=.84
+e|e2|arrow|n2|n3|ai.consumes|feeds|confidence=.84
+e|e3|arrow|n3|n4|ai.triggers|starts|confidence=.84
+e|e4|arrow|n4|n5|ai.trains|trains|confidence=.84
+e|e5|arrow|n5|n6|ai.evaluates|evaluates|confidence=.84
+e|e6|arrow|n6|n8|ai.feeds-back|results|confidence=.84
+e|e7|arrow|n8|n3|ai.triggers|next experiment|confidence=.84
+e|e8|arrow|n6|n7|ai.produces|report|confidence=.84

@@ -30,10 +30,38 @@ This keeps the canvas inspectable with normal browser DOM/CSS knowledge. Agents 
 - Omit default values instead of serializing them repeatedly.
 - Store token names such as `ink` and `paper`, not raw hex values.
 - Store object references for connected edges, not duplicate endpoint geometry. Normalized endpoint anchors are allowed because they are relative attachment semantics, not world-space duplicates.
+- `replaceArtifact` may carry the compact serialized shape. The patch boundary rehydrates omitted defaults before comparison or application.
+- `rawStroke` is local correction provenance and stays out of normal compact payloads. When a compact replacement omits it, patch application carries it forward on matching node IDs.
 - Do not embed base64 PNGs in normal agent payloads.
 - Prefer SVG references or generated snapshots over inline rendered markup.
 - Group repeated structure instead of expanding it when repetition is semantically exact.
 - Keep human-readable labels because they carry high semantic value per token.
+
+### `.wf` line format
+
+`.wf` is the edit-friendly interchange representation for whole scenes. It is plain UTF-8 text with one record per line, fixed core fields first, and optional nondefault fields as compact `key=value` pairs. LocalStorage may remain JSON because it is machine state; `.wf` is for files, agent handoff, and direct scene editing.
+
+```text
+!wf 1
+a|id|kind|template|status|rev|title|metadata-key=value...
+d|source=agent|confidence=.8
+n|id|primitive|x|y|width|height|role|label|parentId|zIndex|key=value...
+e|id|kind|from|to|role|label|key=value...
+```
+
+Rules:
+
+- The first noncomment line is exactly `!wf 1`. Blank lines and `#` comments are ignored on import.
+- Geometry is exact world-space geometry. Integers are preferred; fractional numbers omit a leading zero when shorter (`.8`).
+- Empty node `role` means `unknown`; empty `parentId` means no parent; empty `zIndex` means the default z-order.
+- Connected edge endpoints are node IDs. Floating endpoints use `@x,y`.
+- Default object fields are omitted. When every object shares the same nondefault `source`, `status`, `confidence`, or `intent`, the optional `d|` record stores it once.
+- Node options include `stroke`, `fill`, `strokeWidth`, `snapped`, `snapTarget`, `sizeQuantum`, repeated `constraint`, and `points=x,y;x,y` when nondefault.
+- Edge options include `strokeWidth` when nondefault. Connected edges include `fromAnchor=x,y` and `toAnchor=x,y` when the user chose a specific normalized attachment point. Meaningful provenance such as `source=agent` is preserved; `rawStroke` and ID-allocation metadata stay out of the interchange format.
+- Escape `\` as `\\`, `|` as `\|`, newline as `\n`, and carriage return as `\r` inside fields.
+- Importers must reject duplicate object IDs, dangling parents, dangling edge endpoints, malformed endpoints, and invalid enum values.
+
+`Cmd/Ctrl+S` exports the current scene as `.wf`. Dragging a `.wf` file onto the canvas imports it through the same replacement-preview boundary as other generated input. `host.sceneWf()` exposes the text to agents; `host.replaceWf(text)` stages an edited round-trip as a `replaceArtifact` patch using the embedded `rev` as `baseRev`, preserving object IDs and matching `rawStroke` provenance. `host.importWf(text)` is for importing a separate `.wf` file or initial scene. On the Amazon Send to Kindle reconstruction, the `.wf` scene measured 1,063 tokens versus 2,179 tokens for minified compact JSON with the same tokenizer, a 51% reduction while remaining line-editable.
 
 ### Agent response modes
 

@@ -71,6 +71,7 @@
   check(history()?.approvedVersionId === 'v3', `expected approved v3, got ${history()?.approvedVersionId}`);
   const handoff = await host.implementationHandoff();
   check(handoff.ok && handoff.markdown?.includes('Approved version: v3'), 'implementation handoff missing approved v3 brief');
+  check(handoff.markdown?.includes('```wf\n!wf 1'), 'implementation handoff does not embed .wf scene');
 
   const beforeReplacement = scene().title;
   check((await host.generate('Mobile app for tracking habits')).ok, 'replacement generation failed');

@@ -35,7 +35,7 @@ import {
   type Tool
 } from './interaction';
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
-import { loadLocalPages, loadLocalVersionHistory, saveLocalPages, saveLocalVersionHistory } from './persistence';
+import { exportSceneWf, loadLocalPages, loadLocalVersionHistory, saveLocalPages, saveLocalVersionHistory } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { roughRectStrokePaths } from './rough';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
@@ -47,6 +47,7 @@ import { buildGeneratedReplacementPreview, generateProjectArtifact } from './pro
 import { fetchWebsiteHtml, generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
 import { normalizeImportedScene } from './sceneimport';
 import { createAgentPacket, toCompactArtifact, type ProjectionMode, type ProjectionOptions } from './serialization';
+import { parseWf, serializeWf } from './wf';
 import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary, WireframeHostViewport } from './host';
 import {
   appendVersion,
@@ -375,6 +376,11 @@ export default function App() {
       if (mod && key === '-') {
         event.preventDefault();
         zoomBy(1 / 1.2);
+        return;
+      }
+      if (mod && key === 's') {
+        event.preventDefault();
+        exportSceneWf(artifactRef.current);
         return;
       }
       if (mod && key === 'd') {
@@ -1066,6 +1072,47 @@ export default function App() {
     }
   }
 
+  function importWfArtifact(text: string): WireframeHostResult {
+    try {
+      const generated = parseWf(text);
+      generated.metadata.importedVia = 'wf-file';
+      return commitGeneratedArtifact(generated, `Imported .wf scene: ${generated.title}`);
+    } catch (error) {
+      return agentResult(false, error instanceof Error ? error.message : 'Could not import the .wf scene.');
+    }
+  }
+
+  function replaceWfArtifact(text: string): WireframeHostResult {
+    try {
+      const replacement = parseWf(text);
+      const objectCount = artifactRef.current.nodes.length + artifactRef.current.edges.length;
+      return stagePatch({ baseRev: replacement.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] }, {
+        recognizedInput: [`edited .wf scene: ${replacement.title}`, `${replacement.nodes.length} nodes`, `${replacement.edges.length} edges`],
+        inferredActions: [`replace the current artifact with edited .wf scene: ${replacement.title}`],
+        affectedTargets: objectCount > 0 ? [`Entire current artifact (${objectCount} objects)`] : [],
+        confidence: 0.9,
+        note: `replace with edited .wf scene: ${replacement.title}`
+      });
+    } catch (error) {
+      return agentResult(false, error instanceof Error ? error.message : 'Could not read the .wf scene.');
+    }
+  }
+
+  function importWfFile(file: File): void {
+    if (!file.name.toLowerCase().endsWith('.wf')) return;
+    file.text().then((text) => {
+      const result = importWfArtifact(text);
+      setAgentStatus(result.message);
+    }, () => setAgentStatus(`Could not read ${file.name}.`));
+  }
+
+  function onCanvasDrop(event: React.DragEvent<HTMLElement>): void {
+    const file = Array.from(event.dataTransfer.files).find((entry) => entry.name.toLowerCase().endsWith('.wf'));
+    if (!file) return;
+    event.preventDefault();
+    importWfFile(file);
+  }
+
   function commitGeneratedArtifact(generated: Artifact, note: string): WireframeHostResult {
     if (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0) {
       const reservedIds = new Set<string>();
@@ -1384,11 +1431,14 @@ export default function App() {
       format: 'wireframe-host-api/v1',
       summary: hostSummary,
       scene: () => toCompactArtifact(artifactRef.current),
+      sceneWf: () => serializeWf(artifactRef.current),
       viewport: currentViewportState,
       packet: (intent, projection, options) => currentAgentPacket(intent, projection, options),
       generate: (prompt) => hostAction(() => generateInitialArtifact(prompt)),
       importWebsite: (url, html) => hostAction(() => importWebsiteArtifact(url, html)),
       importScene: (scene) => hostAction(() => importSceneArtifact(scene)),
+      importWf: (text) => hostAction(() => importWfArtifact(text)),
+      replaceWf: (text) => hostAction(() => replaceWfArtifact(text)),
       refine: (feedbackText) => hostAction(() => requestRefinement(feedbackText)),
       stagePatch: (patch, explanation) => hostAction(() => stagePatch(patch, explanation)),
       applyPreview: () => hostAction(applyActivePreview),
@@ -1407,11 +1457,14 @@ export default function App() {
       format: 'wireframe-host-api/v1',
       summary: () => requireHostActions().summary(),
       scene: () => requireHostActions().scene(),
+      sceneWf: () => requireHostActions().sceneWf(),
       viewport: () => requireHostActions().viewport(),
       packet: (intent, projection, options) => requireHostActions().packet(intent, projection, options),
       generate: (prompt) => requireHostActions().generate(prompt),
       importWebsite: (url, html) => requireHostActions().importWebsite(url, html),
       importScene: (scene) => requireHostActions().importScene(scene),
+      importWf: (text) => requireHostActions().importWf(text),
+      replaceWf: (text) => requireHostActions().replaceWf(text),
       refine: (feedbackText) => requireHostActions().refine(feedbackText),
       stagePatch: (patch, explanation) => requireHostActions().stagePatch(patch, explanation),
       applyPreview: () => requireHostActions().applyPreview(),
@@ -1498,6 +1551,7 @@ export default function App() {
             <div className="hotkey-row"><span>Select / Draw / Erase / Text</span><kbd>V D E T</kbd></div>
             <div className="hotkey-row"><span>Autosnap</span><kbd>A</kbd></div>
             <div className="hotkey-row"><span>Copy / Cut / Paste</span><kbd>⌘/Ctrl C X V</kbd></div>
+            <div className="hotkey-row"><span>Save .wf</span><kbd>⌘/Ctrl S</kbd></div>
             <div className="hotkey-row"><span>Duplicate screen</span><kbd>⌘/Ctrl D</kbd></div>
             <div className="hotkey-row"><span>Undo / Redo</span><kbd>⌘/Ctrl Z · ⇧Z</kbd></div>
             <div className="hotkey-row"><span>Move selection</span><kbd>Arrows · ⇧Arrows</kbd></div>
@@ -1520,6 +1574,10 @@ export default function App() {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+        }}
+        onDrop={onCanvasDrop}
       >
         <SceneSvg
           artifact={renderedArtifact}

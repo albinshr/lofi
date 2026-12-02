@@ -41,12 +41,15 @@ Read methods:
 - `summary()` returns artifact metadata, version state, whether the working copy still matches the approved version, active preview, compare state, live viewport bounds, and the latest bridge status without embedding full scenes.
 - `viewport()` returns camera state, screen size, and the current world-space viewport rectangle.
 - `scene()` returns the compact full scene when the agent needs exact offscreen geometry.
+- `sceneWf()` returns the full scene in the line-oriented `.wf` format when the agent will read or edit the whole scene as text.
 - `packet(intent, projection, options?)` returns the standard `wireframe-agent-packet/v1` payload. `summary` and `viewport` packets default to the live viewport unless `options.viewport` supplies another world-space rectangle.
 
 Mutation and review methods return promises. Await them before reading dependent state:
 
 - `generate(prompt)` creates the first artifact on an empty board. If content already exists, it stages a replacement preview instead of overwriting the working copy. A standalone URL prompt imports the website instead.
 - `importScene(scene)` imports a tolerant compact scene for image or sketch reconstruction: nodes need only `x`, `y`, `width`, `height`; ids, primitives, edge endpoints, z-order, and style defaults are filled in. The agent is the vision layer; the canvas never interprets pixels.
+- `importWf(text)` imports a `.wf` scene. On an empty board it commits as v1; with content present it stages a replacement preview instead of overwriting the working copy.
+- `replaceWf(text)` stages edited `.wf` text as a whole-scene replacement patch. The artifact `rev` embedded in the text becomes `baseRev`, so stale edits are rejected before preview; object IDs survive instead of being rebased as newly imported content.
 - `importWebsite(url, html?)` converts website HTML into a semantic desktop wireframe. Host agents should fetch the HTML outside the browser and pass it, because browser-side fetch usually fails on cross-origin reads. Without `html`, Wireframe attempts a direct browser fetch first.
 - `refine(feedback)` builds a deterministic interpretation preview from conversation feedback.
 - `stagePatch(patch, explanation)` stages an agent-authored scene patch with recognized input, inferred action, affected targets, uncertainty, and confidence. Missing-target, duplicate-ID, dangling-endpoint, and no-effect patches are rejected before preview instead of creating phantom versions.
@@ -60,8 +63,9 @@ Bridge rules:
 
 - Staging must never mutate the working scene. Only preview application mutates it.
 - Wholesale replacement preserves noncolliding agent-authored node and edge IDs plus their parent and endpoint references; only colliding IDs are rebased. Applying replacement uses the replacement's provenance metadata rather than leaking stale source metadata, and fits the camera to the replacement content.
+- `replaceArtifact` accepts the compact shape returned by `scene()` directly. Patch validation hydrates omitted object defaults before comparing or applying the replacement, and carries forward `rawStroke` on matching node IDs because compact reads omit that local provenance.
 - Agents pass the current `baseRev` when staging patches. Stale patches are rejected before preview.
-- Agents use `summary()` for orientation, `packet(intent, 'viewport')` for the visible work area, and `scene()` or a full packet only when exact offscreen geometry is necessary.
+- Agents use `summary()` for orientation, `packet(intent, 'viewport')` for the visible work area, and `scene()` or a full packet only when exact offscreen geometry is necessary. Use `sceneWf()` plus `replaceWf()` when the next step is direct whole-scene text editing or `.wf` file handoff; do not use them for every incremental read.
 - Website import produces editable semantic blocks from HTML structure. It does not execute page JavaScript, capture screenshots, bypass authentication or paywalls, copy brand styling, or promise pixel-perfect layout fidelity.
 - Remote website fetching is host-mediated. Wireframe must not require a permissive proxy or broad network permission just to render an import.
 - The host must treat `applyPreview()` as a user-confirmed operation. Untrusted or autonomous sessions must not stage and apply their own patches in one hidden step.

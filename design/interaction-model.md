@@ -102,6 +102,7 @@ Tool and autosnap buttons carry a tiny corner letter showing their key, so short
 | Copy selection | `Cmd/Ctrl+C` |
 | Cut selection | `Cmd/Ctrl+X` |
 | Paste scene fragment | `Cmd/Ctrl+V` |
+| Export `.wf` scene | `Cmd/Ctrl+S` |
 | Duplicate selected screen | `Cmd/Ctrl+D` |
 | Undo | `Cmd/Ctrl+Z` |
 | Redo | `Cmd/Ctrl+Shift+Z` |

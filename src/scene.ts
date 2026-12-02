@@ -72,6 +72,7 @@ interface NodeOptions {
   confidence?: number;
   style?: Partial<SceneNode['style']>;
   intent?: SceneNode['intent'];
+  state?: string;
   points?: Point[];
   rawStroke?: SceneNode['rawStroke'];
   snapped?: boolean;
@@ -98,6 +99,7 @@ export function makeNode(id: string, primitive: Primitive, bounds: Bounds, optio
       constraints: []
     },
     intent: options.intent ?? 'artifact',
+    ...(options.state ? { state: options.state } : {}),
     points: options.points,
     rawStroke: options.rawStroke
   };

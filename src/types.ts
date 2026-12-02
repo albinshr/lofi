@@ -47,6 +47,7 @@ export interface SceneNode {
   style: NodeStyle;
   layout: NodeLayout;
   intent: Intent;
+  state?: string;
   points?: Point[];
   rawStroke?: StrokePoint[];
 }

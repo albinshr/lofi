@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyPatch, buildMockRefinement } from '../src/agent';
 import { createArtifact, makeEdge, makeNode } from '../src/scene';
+import { toCompactArtifact } from '../src/serialization';
 
 describe('deterministic mock agent', () => {
   it('stages alignment, spacing, role, and connection changes without mutating the scene', () => {
@@ -89,5 +90,29 @@ describe('deterministic mock agent', () => {
     const unsyncedReplacement = structuredClone(screened);
     unsyncedReplacement.nodes[1].parentId = null;
     expect(() => applyPatch(screened, { baseRev: screened.rev, ops: [{ op: 'replaceArtifact', artifact: unsyncedReplacement }] })).toThrow('no effect');
+  });
+
+  it('round-trips compact scene reads through replacement patches without manual rehydration', () => {
+    const artifact = createArtifact('mobile', 'Compact source', false);
+    artifact.nodes = [
+      makeNode('screen', 'group', { x: 0, y: 0, width: 390, height: 844 }, { role: 'screen.mobile', label: 'Home' }),
+      makeNode('cta', 'box', { x: 24, y: 760, width: 160, height: 44 }, { role: 'button', label: 'Go', parentId: 'screen', rawStroke: [{ x: 24, y: 760, t: 1 }, { x: 184, y: 804, t: 2 }] })
+    ];
+    artifact.edges = [makeEdge('flow', 'arrow', { x: 104, y: 760 }, { x: 104, y: 844 }, { fromId: 'cta', toId: 'screen', role: 'opens' })];
+
+    const compact = toCompactArtifact(artifact);
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: compact }] })).toThrow('no effect');
+
+    const changed = structuredClone(compact);
+    changed.title = 'Compact round trip';
+    changed.nodes[1].label = 'Round trip';
+    const replaced = applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: changed }] });
+
+    expect(replaced.title).toBe('Compact round trip');
+    expect(replaced.nodes[1]).toMatchObject({ id: 'cta', role: 'button', label: 'Round trip', parentId: 'screen' });
+    expect(replaced.nodes[1].style).toEqual({ stroke: 'ink', fill: 'paper', strokeWidth: 2 });
+    expect(replaced.nodes[1].layout).toEqual({ snapped: false, constraints: [] });
+    expect(replaced.nodes[1].rawStroke).toEqual([{ x: 24, y: 760, t: 1 }, { x: 184, y: 804, t: 2 }]);
+    expect(replaced.edges[0]).toMatchObject({ id: 'flow', fromId: 'cta', toId: 'screen', direction: 'forward' });
   });
 });

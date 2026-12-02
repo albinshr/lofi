@@ -57,7 +57,7 @@ export function buildGeneratedReplacementPreview(base: Artifact, generated: Arti
   const replacement = rebaseGeneratedArtifactIds(base, generated, options.reservedIds ?? []);
   const prompt = typeof generated.metadata.prompt === 'string' ? generated.metadata.prompt : generated.title;
   const website = typeof generated.metadata.sourceUrl === 'string';
-  const sceneImport = generated.metadata.importedVia === 'scene-import';
+  const sceneImport = generated.metadata.importedVia === 'scene-import' || generated.metadata.importedVia === 'wf-file';
   const kindLabel = website ? 'website wireframe' : replacement.kind === 'ai-rd-system' ? 'AI R&D system diagram' : 'UI wireframe';
   const affectedTargets = [...base.nodes.map((node) => node.id), ...base.edges.map((edge) => edge.id)].sort();
   const objectSummary = `${replacement.nodes.length} ${replacement.nodes.length === 1 ? 'node' : 'nodes'} and ${replacement.edges.length} ${replacement.edges.length === 1 ? 'edge' : 'edges'}`;

@@ -1,6 +1,6 @@
 import type { ScenePatch } from './agent';
 import type { CameraState, ViewportSize } from './camera';
-import type { ProjectionMode, ProjectionOptions } from './serialization';
+import type { CompactArtifact, ProjectionMode, ProjectionOptions } from './serialization';
 import type { ImportedSceneInput } from './sceneimport';
 import type { Bounds } from './types';
 
@@ -76,12 +76,15 @@ export interface WireframeHostSummary {
 export interface WireframeHostApi {
   format: 'wireframe-host-api/v1';
   summary: () => WireframeHostSummary;
-  scene: () => Record<string, unknown>;
+  scene: () => CompactArtifact;
+  sceneWf: () => string;
   viewport: () => WireframeHostViewport;
   packet: (intent?: 'interpret' | 'refine' | 'implement' | 'review', projection?: ProjectionMode, options?: ProjectionOptions) => Record<string, unknown>;
   generate: (prompt: string) => Promise<WireframeHostResult>;
   importWebsite: (url: string, html?: string) => Promise<WireframeHostResult>;
   importScene: (scene: ImportedSceneInput) => Promise<WireframeHostResult>;
+  importWf: (text: string) => Promise<WireframeHostResult>;
+  replaceWf: (text: string) => Promise<WireframeHostResult>;
   refine: (feedback: string) => Promise<WireframeHostResult>;
   stagePatch: (patch: ScenePatch, explanation?: WireframeHostPatchExplanation) => Promise<WireframeHostResult>;
   applyPreview: () => Promise<WireframeHostResult>;

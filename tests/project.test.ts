@@ -3,6 +3,7 @@ import { applyPatch } from '../src/agent';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from '../src/project';
 import { allocateNodeId, createArtifact, makeNode } from '../src/scene';
 import { normalizeImportedScene } from '../src/sceneimport';
+import type { Artifact } from '../src/types';
 
 describe('generated artifact replacement', () => {
   it('stages replacement as a preview instead of mutating existing content', () => {
@@ -29,11 +30,12 @@ describe('generated artifact replacement', () => {
     const op = preview.patch.ops[0];
     if (op.op !== 'replaceArtifact') throw new Error('expected replacement op');
 
+    const replacement = op.artifact as Artifact;
     const baseIds = new Set(base.nodes.map((node) => node.id));
-    const replacementIds = new Set(op.artifact.nodes.map((node) => node.id));
+    const replacementIds = new Set(replacement.nodes.map((node) => node.id));
     expect([...replacementIds].some((id) => baseIds.has(id))).toBe(false);
-    expect(op.artifact.edges.every((edge) => !edge.fromId || replacementIds.has(edge.fromId))).toBe(true);
-    expect(op.artifact.edges.every((edge) => !edge.toId || replacementIds.has(edge.toId))).toBe(true);
+    expect(replacement.edges.every((edge) => !edge.fromId || replacementIds.has(edge.fromId))).toBe(true);
+    expect(replacement.edges.every((edge) => !edge.toId || replacementIds.has(edge.toId))).toBe(true);
 
     const replaced = applyPatch(base, preview.patch);
     expect(replaced.id).toBe(base.id);

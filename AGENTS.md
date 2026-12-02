@@ -92,6 +92,18 @@ Compact rules: only `x`, `y`, `width`, `height` are required per node (or a `bou
 
 On an empty board both imports commit immediately as v1. With content present they stage a replacement preview instead — never overwrite silently. If the user applies replacement, noncolliding author-assigned IDs survive; only colliding IDs are rebased, so read the scene only when a follow-on mutation needs unknown or colliding generated IDs.
 
+### Efficient whole-scene edits
+
+For direct whole-scene editing, prefer the line-oriented `.wf` representation:
+
+```js
+const wf = window.wireframeHost.sceneWf();
+// Edit only the needed lines, preserving the artifact rev and object ids.
+await window.wireframeHost.replaceWf(editedWf);
+```
+
+`replaceWf` uses the embedded `rev` as `baseRev`, stages the normal preview, preserves IDs, and rejects stale or no-effect edits. Do not use `importWf` for this round-trip; it is for separate `.wf` files or initial scenes and rebases colliding IDs like other imports. The `.wf` grammar and measurements live in `design/token-efficiency.md`.
+
 ## GitHub workflow
 
 When the repository is connected to GitHub:

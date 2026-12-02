@@ -3,6 +3,7 @@ import { cloneArtifact } from './scene';
 import { syncScreenParents } from './screens';
 import { scenesEquivalent } from './versions';
 import { distanceToBounds } from './geometry';
+import { hydrateCompactArtifact, type CompactArtifact } from './serialization';
 import { isScreenNode } from './types';
 import type { Artifact, Point, SceneEdge, SceneNode } from './types';
 
@@ -14,7 +15,7 @@ export type PatchOp =
   | { op: 'addNode'; node: SceneNode }
   | { op: 'addEdge'; edge: SceneEdge }
   | { op: 'remove'; id: string }
-  | { op: 'replaceArtifact'; artifact: Artifact };
+  | { op: 'replaceArtifact'; artifact: Artifact | CompactArtifact };
 
 export interface ScenePatch {
   baseRev: number;
@@ -276,7 +277,12 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
       }
     }
     if (op.op === 'replaceArtifact') {
-      const replacement = cloneArtifact(op.artifact);
+      const replacement = hydrateCompactArtifact(op.artifact as Partial<CompactArtifact>);
+      for (const node of replacement.nodes) {
+        if (node.rawStroke !== undefined) continue;
+        const localRawStroke = artifact.nodes.find((entry) => entry.id === node.id)?.rawStroke;
+        if (localRawStroke) node.rawStroke = structuredClone(localRawStroke);
+      }
       validateReplacementArtifact(replacement);
       next.kind = replacement.kind;
       next.template = replacement.template;

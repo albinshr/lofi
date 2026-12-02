@@ -1,5 +1,6 @@
 import { cloneArtifact } from './scene';
 import { diffArtifacts, parseArtifact, summaryMarkdown, toCompactArtifact, type CompactArtifact } from './serialization';
+import { serializeWf } from './wf';
 import type { Artifact } from './types';
 
 export type VersionOrigin = 'generated' | 'refinement' | 'checkpoint' | 'revert';
@@ -199,9 +200,9 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
     '## Unresolved questions',
     ...(unresolvedQuestions.length ? unresolvedQuestions.map((entry) => `- ${entry.id}: ${entry.question}`) : ['- None recorded.']),
     '',
-    '## Compact scene',
-    '```json',
-    JSON.stringify(scene),
+    '## Wireframe scene (.wf)',
+    '```wf',
+    serializeWf(artifact).trimEnd(),
     '```'
   ].join('\n');
   return {
