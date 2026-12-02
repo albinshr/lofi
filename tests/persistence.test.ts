@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPagesState } from '../src/pages';
 import {
+  flushPendingWrites,
+  hasPendingWrites,
   loadAutosnapPreference,
   loadLocalPages,
   loadLocalVersionHistory,
   saveAutosnapPreference,
   saveLocalPages,
+  saveLocalVersionHistory,
   serializePagesState
 } from '../src/persistence';
 import { createArtifact, makeNode } from '../src/scene';
@@ -27,6 +30,8 @@ function installStorage() {
 }
 
 afterEach(() => {
+  flushPendingWrites();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -34,6 +39,7 @@ describe('local persistence rebrand migration', () => {
   it('writes pages and autosnap preferences to lofi keys', () => {
     const data = installStorage();
     saveLocalPages(createPagesState());
+    flushPendingWrites();
     saveAutosnapPreference(false);
 
     expect(data.has('lofi.pages.v1')).toBe(true);
@@ -81,6 +87,25 @@ describe('local persistence rebrand migration', () => {
     expect(data.has('wireframe.artifact.v1')).toBe(true);
   });
 
+
+
+  it('preserves raw strokes through current page persistence', () => {
+    installStorage();
+    const state = createPagesState();
+    state.pages[0].artifact.nodes = [makeNode('n1', 'box', { x: 1, y: 2, width: 30, height: 40 }, { rawStroke: [{ x: 1, y: 2, t: 1 }, { x: 29, y: 39, t: 2 }] })];
+
+    saveLocalPages(state);
+    flushPendingWrites();
+    const serialized = serializePagesState(state);
+    expect(serialized).toContain('rawStrokes');
+    const parsed = JSON.parse(serialized);
+    expect(parsed.pages[0].artifact.nodes[0].rawStroke).toBeUndefined();
+
+    const loaded = loadLocalPages();
+    expect(loaded?.pages[0].artifact.nodes[0].rawStroke).toHaveLength(2);
+    expect(loaded?.pages[0].artifact.nodes[0].rawStroke?.[1]).toEqual({ x: 29, y: 39, t: 2 });
+  });
+
   it('reads legacy version history payloads and migrates the storage key', () => {
     const data = installStorage();
     const artifact = createArtifact('design', 'Versioned artifact', false);
@@ -105,5 +130,69 @@ describe('local persistence rebrand migration', () => {
     saveAutosnapPreference(true);
     expect(data.get('lofi.autosnap')).toBe('on');
     expect(data.get('wireframe.autosnap')).toBe('off');
+  });
+});
+
+describe('write-behind persistence', () => {
+  function titledState(title: string) {
+    const state = createPagesState();
+    state.pages[0].artifact.title = title;
+    return state;
+  }
+
+  it('defers writes until flush and tracks dirty state', () => {
+    const data = installStorage();
+    saveLocalPages(titledState('Deferred'));
+    expect(hasPendingWrites()).toBe(true);
+    expect(data.has('lofi.pages.v1')).toBe(false);
+
+    flushPendingWrites();
+    expect(hasPendingWrites()).toBe(false);
+    expect(loadLocalPages()?.pages[0].artifact.title).toBe('Deferred');
+  });
+
+  it('coalesces rapid writes into a single latest-state write', () => {
+    const data = installStorage();
+    let writes = 0;
+    const storage = {
+      get length() { return data.size; },
+      clear: () => data.clear(),
+      getItem: (key: string) => data.get(key) ?? null,
+      key: (index: number) => [...data.keys()][index] ?? null,
+      removeItem: (key: string) => { data.delete(key); },
+      setItem: (key: string, value: string) => { writes += 1; data.set(key, String(value)); }
+    };
+    vi.stubGlobal('localStorage', storage);
+
+    saveLocalPages(titledState('First'));
+    saveLocalPages(titledState('Second'));
+    saveLocalPages(titledState('Third'));
+    flushPendingWrites();
+
+    expect(writes).toBe(1);
+    expect(loadLocalPages()?.pages[0].artifact.title).toBe('Third');
+  });
+
+  it('flushes automatically on the scheduled macrotask when no animation frame exists', () => {
+    vi.useFakeTimers();
+    installStorage();
+    saveLocalPages(titledState('Timer flushed'));
+    expect(hasPendingWrites()).toBe(true);
+
+    vi.runAllTimers();
+    expect(hasPendingWrites()).toBe(false);
+    expect(loadLocalPages()?.pages[0].artifact.title).toBe('Timer flushed');
+  });
+
+  it('coalesces version history writes with latest-state wins', () => {
+    installStorage();
+    const artifact = createArtifact('design', 'Versioned artifact', false);
+    const first = createVersionHistory(artifact, 'generated', 'First history');
+    const second = createVersionHistory(artifact, 'generated', 'Second history');
+    saveLocalVersionHistory(first);
+    saveLocalVersionHistory(second);
+    flushPendingWrites();
+
+    expect(loadLocalVersionHistory(artifact.id)?.versions[0].note).toBe('Second history');
   });
 });

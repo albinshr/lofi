@@ -68,7 +68,9 @@ export function allocateIntentNoteId(artifact: Artifact): string {
     if (!/^c\d+$/.test(id)) return max;
     return Math.max(max, Number(id.slice(1)));
   }, 0);
-  const next = Math.max(Number(artifact.metadata.nextNote ?? 1), highest + 1);
+  const metadataNext = artifact.metadata.nextNote;
+  const counter = Number.isInteger(metadataNext) && Number.isFinite(metadataNext) && (metadataNext as number) >= 1 ? metadataNext as number : 1;
+  const next = Math.max(counter, highest + 1);
   artifact.metadata.nextNote = next + 1;
   return `c${next}`;
 }
@@ -183,6 +185,9 @@ export function translateArtifact(artifact: Artifact, dx: number, dy: number): A
   for (const edge of next.edges) {
     edge.from = { x: edge.from.x + dx, y: edge.from.y + dy };
     edge.to = { x: edge.to.x + dx, y: edge.to.y + dy };
+  }
+  for (const note of next.intentNotes ?? []) {
+    if (note.anchor) note.anchor = { x: note.anchor.x + dx, y: note.anchor.y + dy };
   }
   return next;
 }

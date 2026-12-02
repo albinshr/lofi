@@ -119,6 +119,12 @@ Best-practice targets for the MVP recognizer:
 - Test mouse, trackpad, touchscreen, and stylus input separately.
 - Keep a local fixture corpus of corrected mistakes. Do not send raw strokes to agents or servers unless the user explicitly requests debugging help.
 
+### Scene units and camera zoom
+
+All `px` values in this document are scene/template units, not CSS pixels, device pixels, or viewport pixels. Camera zoom may affect pointer acquisition affordances such as input sampling density and hit-target sizing, but it must never affect emitted semantic bounds, size quanta, semantic thresholds, or handoff geometry. Once a stroke has been converted to world coordinates, the same world-space stroke must produce the same primitive, endpoints, confidence, quantized bounds, and control-composition result at every zoom.
+
+Position and size snapping run in template/world coordinates, never in stroke-local or viewport-local coordinates. `recognizeStrokeAtZoom` is only a compatibility shim for older call sites; it ignores zoom. New code should call `recognizeStroke` directly.
+
 ### Snapping behavior
 
 - Shapes become axis-aligned.
@@ -138,7 +144,7 @@ Best-practice targets for the MVP recognizer:
 
 ### Standard size snapping
 
-LoFi uses a `24px` size quantum for regular shapes.
+LoFi uses a `24px` scene/template-unit size quantum for regular shapes.
 
 - Square-like input has a width/height ratio between `0.75` and `1.33`.
 - Square-like input becomes an exact square.

@@ -1,25 +1,38 @@
 import { inferAiEdgeRole, inferAiNodeRole } from './ai';
 import { cloneArtifact } from './scene';
 import { syncScreenParents } from './screens';
-import { scenesEquivalent } from './versions';
+import { coordinationStateEquivalent, scenesEquivalent } from './versions';
 import { distanceToBounds } from './geometry';
 import { hydrateCompactArtifact, type CompactArtifact } from './serialization';
 import { isScreenNode } from './types';
 import type { Artifact, Point, SceneEdge, SceneNode } from './types';
 
+interface PatchOpProvenance {
+  sourceNoteId?: string;
+}
+
 export type PatchOp =
-  | { op: 'move'; id: string; x: number; y: number }
-  | { op: 'resize'; id: string; width: number; height: number }
-  | { op: 'set'; id: string; field: 'role' | 'label' | 'status' | 'intent'; value: string }
-  | { op: 'connect'; edge: string; from?: string | null; to?: string | null }
-  | { op: 'addNode'; node: SceneNode }
-  | { op: 'addEdge'; edge: SceneEdge }
-  | { op: 'remove'; id: string }
-  | { op: 'replaceArtifact'; artifact: Artifact | CompactArtifact };
+  | (PatchOpProvenance & { op: 'move'; id: string; x: number; y: number })
+  | (PatchOpProvenance & { op: 'resize'; id: string; width: number; height: number })
+  | (PatchOpProvenance & { op: 'set'; id: string; field: 'role' | 'label' | 'status' | 'intent'; value: string })
+  | (PatchOpProvenance & { op: 'connect'; edge: string; from?: string | null; to?: string | null })
+  | (PatchOpProvenance & { op: 'addNode'; node: SceneNode })
+  | (PatchOpProvenance & { op: 'addEdge'; edge: SceneEdge })
+  | (PatchOpProvenance & { op: 'remove'; id: string })
+  | (PatchOpProvenance & { op: 'replaceArtifact'; artifact: Artifact | CompactArtifact });
 
 export interface ScenePatch {
   baseRev: number;
   ops: PatchOp[];
+}
+
+export interface IntentNotePreviewGroup {
+  noteId: string;
+  recognizedInput: string[];
+  inferredActions: string[];
+  affectedTargets: string[];
+  uncertainty: string[];
+  rationale?: string;
 }
 
 export interface RefinementPreview {
@@ -33,6 +46,9 @@ export interface RefinementPreview {
   patch: ScenePatch;
   confidence: number;
   note?: string;
+  sourceNoteIds?: string[];
+  noteGroups?: IntentNotePreviewGroup[];
+  resultArtifact?: Artifact;
 }
 
 export function buildMockRefinement(artifact: Artifact): RefinementPreview {
@@ -216,10 +232,348 @@ function nearestNodeId(artifact: Artifact, point: Point, radius: number, exclude
   return (hits.find((entry) => !isScreenNode(entry.node)) ?? hits[0])?.node.id ?? null;
 }
 
-export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
+export interface PatchApplicationResult {
+  artifact: Artifact;
+  visualChanged: boolean;
+  coordinationChanged: boolean;
+}
+
+const PRIMITIVES = new Set(['box', 'ellipse', 'text', 'image', 'path', 'group']);
+const EDGE_KINDS = new Set(['line', 'arrow']);
+const SOURCES = new Set(['user', 'agent', 'template']);
+const NODE_STATUSES = new Set(['draft', 'proposed', 'refined']);
+const INTENTS = new Set(['artifact', 'command', 'parameter', 'target', 'context', 'unknown']);
+const ARTIFACT_KINDS = new Set(['ui-wireframe', 'architecture', 'flow', 'design-doc', 'ai-rd-system', 'mixed']);
+const TEMPLATE_KINDS = new Set(['mobile', 'tablet', 'desktop', 'design']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function requireNonemptyString(value: unknown, label: string): void {
+  if (typeof value !== 'string' || value.trim() === '') throw new Error(`${label} must be a nonempty string`);
+}
+
+function requireFiniteNumber(value: unknown, label: string): void {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${label} must be a finite number`);
+}
+
+function requirePositiveNumber(value: unknown, label: string): void {
+  requireFiniteNumber(value, label);
+  if ((value as number) <= 0) throw new Error(`${label} must be greater than zero`);
+}
+
+function requireEnum(value: unknown, allowed: Set<string>, label: string): void {
+  if (typeof value !== 'string' || !allowed.has(value)) throw new Error(`${label} is invalid`);
+}
+
+function requirePoint(value: unknown, label: string): void {
+  if (!isRecord(value)) throw new Error(`${label} is missing or malformed`);
+  requireFiniteNumber(value.x, `${label}.x`);
+  requireFiniteNumber(value.y, `${label}.y`);
+}
+
+function requireOptionalPoint(value: unknown, label: string): void {
+  if (value !== undefined) requirePoint(value, label);
+}
+
+function requireBounds(value: unknown, label: string): void {
+  if (!isRecord(value)) throw new Error(`${label} is missing or malformed`);
+  requireFiniteNumber(value.x, `${label}.x`);
+  requireFiniteNumber(value.y, `${label}.y`);
+  requirePositiveNumber(value.width, `${label}.width`);
+  requirePositiveNumber(value.height, `${label}.height`);
+}
+
+function requireNullableId(value: unknown, label: string): void {
+  if (value === null) return;
+  requireNonemptyString(value, label);
+}
+
+function requirePointList(value: unknown, label: string): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
+  value.forEach((point, index) => {
+    requirePoint(point, `${label}[${index}]`);
+    if (isRecord(point) && point.t !== undefined) requireFiniteNumber(point.t, `${label}[${index}].t`);
+  });
+}
+
+function validateSceneNodeShape(input: unknown, context: string): void {
+  if (!isRecord(input)) throw new Error(`${context} must be an object`);
+  requireNonemptyString(input.id, `${context} id`);
+  requireEnum(input.primitive, PRIMITIVES, `${context} primitive`);
+  if (typeof input.role !== 'string') throw new Error(`${context} role must be a string`);
+  if (typeof input.label !== 'string') throw new Error(`${context} label must be a string`);
+  requireBounds(input.bounds, `${context} bounds`);
+  requireNullableId(input.parentId, `${context} parentId`);
+  requireFiniteNumber(input.zIndex, `${context} zIndex`);
+  requireEnum(input.source, SOURCES, `${context} source`);
+  requireEnum(input.status, NODE_STATUSES, `${context} status`);
+  requireFiniteNumber(input.confidence, `${context} confidence`);
+  requireEnum(input.intent, INTENTS, `${context} intent`);
+  if (input.state !== undefined && typeof input.state !== 'string') throw new Error(`${context} state must be a string`);
+
+  if (!isRecord(input.style)) throw new Error(`${context} style is missing or malformed`);
+  requireNonemptyString(input.style.stroke, `${context} style.stroke`);
+  if (typeof input.style.fill !== 'string') throw new Error(`${context} style.fill must be a string`);
+  requirePositiveNumber(input.style.strokeWidth, `${context} style.strokeWidth`);
+  if (input.style.cornerRadius !== undefined) requireFiniteNumber(input.style.cornerRadius, `${context} style.cornerRadius`);
+  if (input.style.cornerSmoothing !== undefined) requireFiniteNumber(input.style.cornerSmoothing, `${context} style.cornerSmoothing`);
+
+  if (!isRecord(input.layout)) throw new Error(`${context} layout is missing or malformed`);
+  if (typeof input.layout.snapped !== 'boolean') throw new Error(`${context} layout.snapped must be a boolean`);
+  if (input.layout.snapTarget !== undefined) requireNonemptyString(input.layout.snapTarget, `${context} layout.snapTarget`);
+  if (input.layout.sizeQuantum !== undefined) requirePositiveNumber(input.layout.sizeQuantum, `${context} layout.sizeQuantum`);
+  if (!Array.isArray(input.layout.constraints) || input.layout.constraints.some((constraint) => typeof constraint !== 'string')) {
+    throw new Error(`${context} layout.constraints must be an array of strings`);
+  }
+  requirePointList(input.points, `${context} points`);
+  requirePointList(input.rawStroke, `${context} rawStroke`);
+}
+
+function validateSceneEdgeShape(input: unknown, context: string): void {
+  if (!isRecord(input)) throw new Error(`${context} must be an object`);
+  requireNonemptyString(input.id, `${context} id`);
+  requireEnum(input.kind, EDGE_KINDS, `${context} kind`);
+  if (typeof input.role !== 'string') throw new Error(`${context} role must be a string`);
+  if (typeof input.label !== 'string') throw new Error(`${context} label must be a string`);
+  requireNullableId(input.fromId, `${context} fromId`);
+  requireNullableId(input.toId, `${context} toId`);
+  requirePoint(input.from, `${context} from endpoint`);
+  requirePoint(input.to, `${context} to endpoint`);
+  requireOptionalPoint(input.fromAnchor, `${context} fromAnchor`);
+  requireOptionalPoint(input.toAnchor, `${context} toAnchor`);
+  if (input.direction !== 'forward') throw new Error(`${context} direction is invalid`);
+  requireEnum(input.source, SOURCES, `${context} source`);
+  requireEnum(input.status, NODE_STATUSES, `${context} status`);
+  requireFiniteNumber(input.confidence, `${context} confidence`);
+  requireEnum(input.intent, INTENTS, `${context} intent`);
+  if (input.strokeWidth !== undefined) requirePositiveNumber(input.strokeWidth, `${context} strokeWidth`);
+}
+
+function objectIdExists(artifact: Artifact, id: string): boolean {
+  return artifact.nodes.some((node) => node.id === id)
+    || artifact.edges.some((edge) => edge.id === id)
+    || (artifact.intentNotes ?? []).some((note) => note.id === id);
+}
+
+function validateObjectGraph(artifact: Artifact, context: string): void {
+  const objectIds = new Set<string>();
+  const addId = (id: string, label: string): void => {
+    if (!id) throw new Error(`${context} contains ${label} without an id`);
+    if (objectIds.has(id)) throw new Error(`${context} has duplicate object id ${id}`);
+    objectIds.add(id);
+  };
+  for (const node of artifact.nodes) addId(node.id, 'a node');
+  for (const edge of artifact.edges) addId(edge.id, 'an edge');
+  for (const note of artifact.intentNotes ?? []) addId(note.id, 'an intent note');
+
+  const nodeIds = new Set(artifact.nodes.map((node) => node.id));
+  for (const node of artifact.nodes) {
+    if (node.parentId && !nodeIds.has(node.parentId)) throw new Error(`${context} has dangling parent ${node.parentId} on node ${node.id}`);
+  }
+  for (const edge of artifact.edges) {
+    if ((edge.fromId && !nodeIds.has(edge.fromId)) || (edge.toId && !nodeIds.has(edge.toId))) {
+      throw new Error(`${context} has dangling endpoint on edge ${edge.id}`);
+    }
+  }
+}
+
+function validatePatchShape(patch: ScenePatch): void {
+  if (!isRecord(patch)) throw new Error('patch must be an object');
+  if (!Number.isInteger(patch.baseRev) || patch.baseRev < 0) throw new Error('patch baseRev must be a nonnegative integer');
+  if (!Array.isArray(patch.ops)) throw new Error('patch ops must be an array');
+  patch.ops.forEach((op, index) => {
+    const label = `patch op ${index + 1}`;
+    if (!isRecord(op) || typeof op.op !== 'string') throw new Error(`${label} is malformed`);
+    if (op.sourceNoteId !== undefined && (typeof op.sourceNoteId !== 'string' || op.sourceNoteId.trim() === '')) {
+      throw new Error('patch sourceNoteId must be a nonempty string');
+    }
+    if (op.op === 'move') {
+      requireNonemptyString(op.id, `${label} move id`);
+      requireFiniteNumber(op.x, `${label} move x`);
+      requireFiniteNumber(op.y, `${label} move y`);
+      return;
+    }
+    if (op.op === 'resize') {
+      requireNonemptyString(op.id, `${label} resize id`);
+      requirePositiveNumber(op.width, `${label} resize width`);
+      requirePositiveNumber(op.height, `${label} resize height`);
+      return;
+    }
+    if (op.op === 'set') {
+      requireNonemptyString(op.id, `${label} set id`);
+      if (!['role', 'label', 'status', 'intent'].includes(String(op.field))) throw new Error(`${label} set field is invalid`);
+      if (typeof op.value !== 'string') throw new Error(`${label} set value must be a string`);
+      if (op.field === 'status') requireEnum(op.value, NODE_STATUSES, `${label} status value`);
+      if (op.field === 'intent') requireEnum(op.value, INTENTS, `${label} intent value`);
+      return;
+    }
+    if (op.op === 'connect') {
+      requireNonemptyString(op.edge, `${label} connect edge id`);
+      for (const end of ['from', 'to'] as const) {
+        const value = op[end];
+        if (value !== undefined && value !== null) requireNonemptyString(value, `${label} connect ${end}`);
+      }
+      return;
+    }
+    if (op.op === 'addNode') {
+      validateSceneNodeShape(op.node, `${label} addNode node`);
+      return;
+    }
+    if (op.op === 'addEdge') {
+      validateSceneEdgeShape(op.edge, `${label} addEdge edge`);
+      return;
+    }
+    if (op.op === 'remove') {
+      requireNonemptyString(op.id, `${label} remove id`);
+      return;
+    }
+    if (op.op === 'replaceArtifact') {
+      validateCompactReplacementShape(op.artifact);
+      return;
+    }
+    throw new Error(`${label} has unknown op ${String(op.op)}`);
+  });
+}
+
+function validateCompactReplacementShape(input: unknown): void {
+  if (!isRecord(input)) throw new Error('replacement artifact must be an object');
+  if (!Array.isArray(input.nodes)) throw new Error('replacement artifact nodes must be an array');
+  if (!Array.isArray(input.edges)) throw new Error('replacement artifact edges must be an array');
+  if (input.id !== undefined) requireNonemptyString(input.id, 'replacement artifact id');
+  if (input.kind !== undefined) requireEnum(input.kind, ARTIFACT_KINDS, 'replacement artifact kind');
+  if (input.template !== undefined) requireEnum(input.template, TEMPLATE_KINDS, 'replacement artifact template');
+  if (input.title !== undefined && typeof input.title !== 'string') throw new Error('replacement artifact title must be a string');
+  if (input.status !== undefined && input.status !== 'draft' && input.status !== 'ready') throw new Error('replacement artifact status is invalid');
+  if (input.rev !== undefined && (!Number.isInteger(input.rev) || Number(input.rev) < 0)) throw new Error('replacement artifact rev must be a nonnegative integer');
+  if (input.metadata !== undefined) validateCompactArtifactMetadata(input.metadata);
+
+  input.nodes.forEach((node, index) => {
+    const label = `replacement node ${index + 1}`;
+    if (!isRecord(node)) throw new Error(`${label} must be an object`);
+    requireNonemptyString(node.id, `${label} id`);
+    if (node.primitive !== undefined) requireEnum(node.primitive, PRIMITIVES, `${label} primitive`);
+    requireBounds(node.bounds === undefined ? node : node.bounds, `${label} bounds`);
+    if (node.role !== undefined && typeof node.role !== 'string') throw new Error(`${label} role must be a string`);
+    if (node.label !== undefined && typeof node.label !== 'string') throw new Error(`${label} label must be a string`);
+    if (node.parentId !== undefined && node.parentId !== null) requireNonemptyString(node.parentId, `${label} parentId`);
+    if (node.state !== undefined && typeof node.state !== 'string') throw new Error(`${label} state must be a string`);
+    if (node.zIndex !== undefined) requireFiniteNumber(node.zIndex, `${label} zIndex`);
+    if (node.confidence !== undefined) requireFiniteNumber(node.confidence, `${label} confidence`);
+    if (node.source !== undefined) requireEnum(node.source, SOURCES, `${label} source`);
+    if (node.status !== undefined) requireEnum(node.status, NODE_STATUSES, `${label} status`);
+    if (node.intent !== undefined) requireEnum(node.intent, INTENTS, `${label} intent`);
+    if (node.style !== undefined) validateCompactNodeStyle(node.style, `${label} style`);
+    if (node.layout !== undefined) validateCompactNodeLayout(node.layout, `${label} layout`);
+    requirePointList(node.points, `${label} points`);
+    requirePointList(node.rawStroke, `${label} rawStroke`);
+  });
+
+  input.edges.forEach((edge, index) => {
+    const label = `replacement edge ${index + 1}`;
+    if (!isRecord(edge)) throw new Error(`${label} must be an object`);
+    requireNonemptyString(edge.id, `${label} id`);
+    requireEnum(edge.kind, EDGE_KINDS, `${label} kind`);
+    if (edge.role !== undefined && typeof edge.role !== 'string') throw new Error(`${label} role must be a string`);
+    if (edge.label !== undefined && typeof edge.label !== 'string') throw new Error(`${label} label must be a string`);
+    if (edge.fromId !== undefined && edge.fromId !== null) requireNonemptyString(edge.fromId, `${label} fromId`);
+    if (edge.toId !== undefined && edge.toId !== null) requireNonemptyString(edge.toId, `${label} toId`);
+    if (edge.direction !== undefined && edge.direction !== 'forward') throw new Error(`${label} direction is invalid`);
+    if (!edge.fromId && edge.from === undefined) throw new Error(`${label} from endpoint is missing`);
+    if (!edge.toId && edge.to === undefined) throw new Error(`${label} to endpoint is missing`);
+    if (edge.from !== undefined) requirePoint(edge.from, `${label} from endpoint`);
+    if (edge.to !== undefined) requirePoint(edge.to, `${label} to endpoint`);
+    requireOptionalPoint(edge.fromAnchor, `${label} fromAnchor`);
+    requireOptionalPoint(edge.toAnchor, `${label} toAnchor`);
+    if (edge.confidence !== undefined) requireFiniteNumber(edge.confidence, `${label} confidence`);
+    if (edge.strokeWidth !== undefined) requirePositiveNumber(edge.strokeWidth, `${label} strokeWidth`);
+    if (edge.source !== undefined) requireEnum(edge.source, SOURCES, `${label} source`);
+    if (edge.status !== undefined) requireEnum(edge.status, NODE_STATUSES, `${label} status`);
+    if (edge.intent !== undefined) requireEnum(edge.intent, INTENTS, `${label} intent`);
+  });
+}
+
+function validateCompactArtifactMetadata(metadata: unknown): void {
+  if (!isRecord(metadata)) throw new Error('replacement artifact metadata is malformed');
+  if (metadata.createdBy !== undefined) requireEnum(metadata.createdBy, SOURCES, 'replacement artifact metadata.createdBy');
+  if (metadata.updatedBy !== undefined) requireEnum(metadata.updatedBy, SOURCES, 'replacement artifact metadata.updatedBy');
+  for (const key of ['nextNode', 'nextEdge', 'nextNote'] as const) {
+    if (metadata[key] !== undefined && (!Number.isInteger(metadata[key]) || Number(metadata[key]) < 1)) {
+      throw new Error(`replacement artifact metadata.${key} must be a positive integer`);
+    }
+  }
+  for (const [key, value] of Object.entries(metadata)) {
+    if (value !== undefined && typeof value !== 'string' && typeof value !== 'number') {
+      throw new Error(`replacement artifact metadata.${key} must be a string or number`);
+    }
+  }
+}
+
+function validateCompactNodeStyle(style: unknown, label: string): void {
+  if (!isRecord(style)) throw new Error(`${label} is malformed`);
+  if (style.stroke !== undefined) requireNonemptyString(style.stroke, `${label}.stroke`);
+  if (style.fill !== undefined && typeof style.fill !== 'string') throw new Error(`${label}.fill must be a string`);
+  if (style.strokeWidth !== undefined) requirePositiveNumber(style.strokeWidth, `${label}.strokeWidth`);
+  if (style.cornerRadius !== undefined) requireFiniteNumber(style.cornerRadius, `${label}.cornerRadius`);
+  if (style.cornerSmoothing !== undefined) requireFiniteNumber(style.cornerSmoothing, `${label}.cornerSmoothing`);
+}
+
+function validateCompactNodeLayout(layout: unknown, label: string): void {
+  if (!isRecord(layout)) throw new Error(`${label} is malformed`);
+  if (layout.snapped !== undefined && typeof layout.snapped !== 'boolean') throw new Error(`${label}.snapped must be a boolean`);
+  if (layout.snapTarget !== undefined) requireNonemptyString(layout.snapTarget, `${label}.snapTarget`);
+  if (layout.sizeQuantum !== undefined) requirePositiveNumber(layout.sizeQuantum, `${label}.sizeQuantum`);
+  if (layout.constraints !== undefined && (!Array.isArray(layout.constraints) || layout.constraints.some((constraint) => typeof constraint !== 'string'))) {
+    throw new Error(`${label}.constraints must be an array of strings`);
+  }
+}
+
+function validateReplacementArtifactShape(artifact: Artifact): void {
+  requireNonemptyString(artifact.id, 'replacement artifact id');
+  requireEnum(artifact.kind, ARTIFACT_KINDS, 'replacement artifact kind');
+  requireEnum(artifact.template, TEMPLATE_KINDS, 'replacement artifact template');
+  if (typeof artifact.title !== 'string') throw new Error('replacement artifact title must be a string');
+  if (artifact.status !== 'draft' && artifact.status !== 'ready') throw new Error('replacement artifact status is invalid');
+  if (!Number.isInteger(artifact.rev) || artifact.rev < 0) throw new Error('replacement artifact rev must be a nonnegative integer');
+  artifact.nodes.forEach((node, index) => validateSceneNodeShape(node, `replacement node ${node.id || index + 1}`));
+  artifact.edges.forEach((edge, index) => validateSceneEdgeShape(edge, `replacement edge ${edge.id || index + 1}`));
+  if (!isRecord(artifact.metadata)) throw new Error('replacement artifact metadata is malformed');
+  requireEnum(artifact.metadata.createdBy, SOURCES, 'replacement artifact metadata.createdBy');
+  requireEnum(artifact.metadata.updatedBy, SOURCES, 'replacement artifact metadata.updatedBy');
+  if (!Number.isInteger(artifact.metadata.nextNode) || artifact.metadata.nextNode < 1) throw new Error('replacement artifact metadata.nextNode must be a positive integer');
+  if (!Number.isInteger(artifact.metadata.nextEdge) || artifact.metadata.nextEdge < 1) throw new Error('replacement artifact metadata.nextEdge must be a positive integer');
+  if (artifact.metadata.nextNote !== undefined && (!Number.isInteger(artifact.metadata.nextNote) || artifact.metadata.nextNote < 1)) {
+    throw new Error('replacement artifact metadata.nextNote must be a positive integer');
+  }
+}
+
+function withNormalizedCompactNodeBounds(input: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...input,
+    nodes: (input.nodes as Array<Record<string, unknown>>).map((node) => {
+      const normalized: Record<string, unknown> = { ...node, primitive: node.primitive ?? 'box' };
+      if (normalized.bounds === undefined) {
+        normalized.bounds = { x: node.x, y: node.y, width: node.width, height: node.height };
+      }
+      return normalized;
+    })
+  };
+}
+
+function hydrateValidatedReplacementArtifact(input: unknown): Artifact {
+  validateCompactReplacementShape(input);
+  const replacement = hydrateCompactArtifact(withNormalizedCompactNodeBounds(input as Record<string, unknown>) as Partial<CompactArtifact>);
+  validateReplacementArtifactShape(replacement);
+  validateObjectGraph(replacement, 'replacement artifact');
+  return replacement;
+}
+
+export function applyPatchWithResult(artifact: Artifact, patch: ScenePatch): PatchApplicationResult {
+  validatePatchShape(patch);
   if (patch.baseRev !== artifact.rev) throw new Error(`stale patch: baseRev ${patch.baseRev}, scene rev ${artifact.rev}`);
   const next = cloneArtifact(artifact);
-  let patchHasEffect = false;
   for (const op of patch.ops) {
     if (op.op === 'move') {
       const node = next.nodes.find((entry) => entry.id === op.id);
@@ -230,7 +584,6 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
         node.bounds.x = x;
         node.bounds.y = y;
         markRefined(node);
-        patchHasEffect = true;
       }
     }
     if (op.op === 'resize') {
@@ -242,7 +595,6 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
         node.bounds.width = width;
         node.bounds.height = height;
         markRefined(node);
-        patchHasEffect = true;
       }
     }
     if (op.op === 'set') {
@@ -256,7 +608,6 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
         if (op.field === 'status') target.status = op.value as SceneNode['status'];
         if (op.field === 'intent') target.intent = op.value as SceneNode['intent'];
         markRefined(target);
-        patchHasEffect = true;
       }
     }
     if (op.op === 'connect') {
@@ -273,63 +624,77 @@ export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
         edge.fromId = fromId;
         edge.toId = toId;
         markRefined(edge);
-        patchHasEffect = true;
       }
     }
     if (op.op === 'replaceArtifact') {
-      const replacement = hydrateCompactArtifact(op.artifact as Partial<CompactArtifact>);
+      const replacement = hydrateValidatedReplacementArtifact(op.artifact);
       for (const node of replacement.nodes) {
         if (node.rawStroke !== undefined) continue;
         const localRawStroke = artifact.nodes.find((entry) => entry.id === node.id)?.rawStroke;
         if (localRawStroke) node.rawStroke = structuredClone(localRawStroke);
       }
-      validateReplacementArtifact(replacement);
       next.kind = replacement.kind;
       next.template = replacement.template;
       next.title = replacement.title;
       next.status = 'draft';
       next.nodes = replacement.nodes;
       next.edges = replacement.edges;
+      next.intentNotes = replacement.intentNotes ? structuredClone(replacement.intentNotes) : undefined;
+      const nextNote = mergedNoteCounter(next.metadata.nextNote, replacement.metadata.nextNote, next.intentNotes ?? []);
       next.metadata = {
         ...replacement.metadata,
         createdBy: replacement.metadata.createdBy ?? next.metadata.createdBy,
         updatedBy: replacement.metadata.updatedBy ?? next.metadata.updatedBy,
         nextNode: Math.max(Number(next.metadata.nextNode ?? 1), Number(replacement.metadata.nextNode ?? 1)),
-        nextEdge: Math.max(Number(next.metadata.nextEdge ?? 1), Number(replacement.metadata.nextEdge ?? 1))
+        nextEdge: Math.max(Number(next.metadata.nextEdge ?? 1), Number(replacement.metadata.nextEdge ?? 1)),
+        ...(nextNote !== undefined ? { nextNote } : {})
       };
-      patchHasEffect = patchHasEffect || !scenesEquivalent(artifact, next);
     }
     if (op.op === 'addNode') {
-      if (!op.node?.id) throw new Error('addNode patch op needs a node id');
-      if (next.nodes.some((node) => node.id === op.node.id)) throw new Error(`patch reuses node id ${op.node.id}`);
+      if (objectIdExists(next, op.node.id)) throw new Error(`patch reuses object id ${op.node.id}`);
       next.nodes.push(structuredClone(op.node));
-      patchHasEffect = true;
     }
     if (op.op === 'addEdge') {
-      if (!op.edge?.id) throw new Error('addEdge patch op needs an edge id');
-      if (next.edges.some((edge) => edge.id === op.edge.id)) throw new Error(`patch reuses edge id ${op.edge.id}`);
+      if (objectIdExists(next, op.edge.id)) throw new Error(`patch reuses object id ${op.edge.id}`);
       if ((op.edge.fromId && !next.nodes.some((node) => node.id === op.edge.fromId)) || (op.edge.toId && !next.nodes.some((node) => node.id === op.edge.toId))) {
         throw new Error(`patch adds edge ${op.edge.id} with a missing endpoint node`);
       }
       next.edges.push(structuredClone(op.edge));
-      patchHasEffect = true;
     }
     if (op.op === 'remove') {
       const hasTarget = next.nodes.some((node) => node.id === op.id) || next.edges.some((edge) => edge.id === op.id);
       if (!hasTarget) throw new Error(`patch targets missing object ${op.id}`);
       next.nodes = next.nodes.filter((node) => node.id !== op.id);
       next.edges = next.edges.filter((edge) => edge.id !== op.id && edge.fromId !== op.id && edge.toId !== op.id);
-      patchHasEffect = true;
     }
   }
+  validateObjectGraph(next, 'patched artifact');
   next.status = 'draft';
-  next.rev = artifact.rev + 1;
   next.metadata.updatedBy = 'agent';
   next.metadata.nextNode = Math.max(Number(next.metadata.nextNode ?? 1), nextIdCounter(next.nodes.map((node) => node.id), 'n'));
   next.metadata.nextEdge = Math.max(Number(next.metadata.nextEdge ?? 1), nextIdCounter(next.edges.map((edge) => edge.id), 'e'));
+  if (next.metadata.nextNote !== undefined || (next.intentNotes?.length ?? 0) > 0) {
+    next.metadata.nextNote = Math.max(validCounter(next.metadata.nextNote), nextIdCounter((next.intentNotes ?? []).map((note) => note.id), 'c'));
+  }
   const synced = syncScreenParents(next);
-  if (patch.ops.length > 0 && (!patchHasEffect || scenesEquivalent(artifact, synced))) throw new Error('patch has no effect');
-  return synced;
+  const visualChanged = !scenesEquivalent(artifact, synced);
+  const coordinationChanged = !coordinationStateEquivalent(artifact, synced);
+  if (patch.ops.length > 0 && !visualChanged && !coordinationChanged) throw new Error('patch has no effect');
+  synced.rev = visualChanged ? artifact.rev + 1 : artifact.rev;
+  return { artifact: synced, visualChanged, coordinationChanged };
+}
+
+export function applyPatch(artifact: Artifact, patch: ScenePatch): Artifact {
+  return applyPatchWithResult(artifact, patch).artifact;
+}
+
+function validCounter(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : 1;
+}
+
+function mergedNoteCounter(current: unknown, replacement: unknown, notes: Artifact['intentNotes']): number | undefined {
+  if (current === undefined && replacement === undefined && (notes?.length ?? 0) === 0) return undefined;
+  return Math.max(validCounter(current), validCounter(replacement), nextIdCounter((notes ?? []).map((note) => note.id), 'c'));
 }
 
 function nextIdCounter(ids: string[], prefix: string): number {
@@ -337,30 +702,6 @@ function nextIdCounter(ids: string[], prefix: string): number {
     if (!id.startsWith(prefix)) return highest;
     return Math.max(highest, Number(id.slice(prefix.length)) || 0);
   }, 0) + 1;
-}
-
-function validateReplacementArtifact(artifact: Artifact): void {
-  const objectIds = new Set<string>();
-  for (const node of artifact.nodes) {
-    if (!node.id) throw new Error('replacement artifact contains a node without an id');
-    if (objectIds.has(node.id)) throw new Error(`replacement artifact has duplicate object id ${node.id}`);
-    objectIds.add(node.id);
-  }
-  for (const edge of artifact.edges) {
-    if (!edge.id) throw new Error('replacement artifact contains an edge without an id');
-    if (objectIds.has(edge.id)) throw new Error(`replacement artifact has duplicate object id ${edge.id}`);
-    objectIds.add(edge.id);
-  }
-
-  const nodeIds = new Set(artifact.nodes.map((node) => node.id));
-  for (const node of artifact.nodes) {
-    if (node.parentId && !nodeIds.has(node.parentId)) throw new Error(`replacement artifact has dangling parent ${node.parentId} on node ${node.id}`);
-  }
-  for (const edge of artifact.edges) {
-    if ((edge.fromId && !nodeIds.has(edge.fromId)) || (edge.toId && !nodeIds.has(edge.toId))) {
-      throw new Error(`replacement artifact has dangling endpoint on edge ${edge.id}`);
-    }
-  }
 }
 
 function markRefined(object: SceneNode | SceneEdge): void {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { makeEdge, makeNode, createArtifact } from '../src/scene';
-import { buildProjection, createAgentPacket, parseArtifact, serializeArtifact, toCompactArtifact } from '../src/serialization';
+import { makeEdge, makeIntentNote, makeNode, createArtifact } from '../src/scene';
+import { applySceneDiff, buildProjection, createAgentPacket, diffArtifacts, parseArtifact, serializeArtifact, toCompactArtifact, type SceneDiff } from '../src/serialization';
 
 describe('compact scene serialization', () => {
   it('omits default values and raw strokes', () => {
@@ -174,6 +174,113 @@ describe('compact scene serialization', () => {
     const parsed = parseArtifact(serializeArtifact(artifact));
     expect(parsed.nodes[0].style.cornerRadius).toBe(18);
     expect(parsed.nodes[0].style.cornerSmoothing).toBe(84);
+  });
+
+  it('round-trips title-only artifact changes through scene diffs', () => {
+    const base = createArtifact('design', 'Original title', false);
+    const current = structuredClone(base);
+    current.title = 'Renamed artifact';
+
+    const diff = diffArtifacts(base, current);
+    expect(diff.artifact).toEqual({ title: 'Renamed artifact' });
+    expect(diff.metadata).toBeUndefined();
+    expect(diff.upsertNodes).toHaveLength(0);
+    expect(diff.upsertEdges).toHaveLength(0);
+    expect(diff.deleteNodes).toHaveLength(0);
+    expect(diff.deleteEdges).toHaveLength(0);
+    expect(diff.replaceIntentNotes).toEqual([]);
+    expect(diff.nextNote).toBe(1);
+
+    const synced = applySceneDiff(base, JSON.parse(JSON.stringify(diff)) as SceneDiff);
+    expect(synced.title).toBe('Renamed artifact');
+    expect(synced.kind).toBe(base.kind);
+    expect(synced.template).toBe(base.template);
+    expect(synced.status).toBe(base.status);
+    expect(synced.rev).toBe(base.rev);
+  });
+
+  it('round-trips semantic metadata, template, kind, and status through scene diffs', () => {
+    const base = createArtifact('mobile', 'Artifact', false);
+    base.metadata.prompt = 'old intent';
+    base.metadata.sourceUrl = 'https://old.example.com/';
+    const current = structuredClone(base);
+    current.kind = 'architecture';
+    current.template = 'desktop';
+    current.status = 'ready';
+    current.metadata.prompt = 'new intent';
+    current.metadata.importedFrom = 'website-html';
+    delete current.metadata.sourceUrl;
+
+    const diff = diffArtifacts(base, current);
+    expect(diff.artifact).toEqual({ kind: 'architecture', template: 'desktop', status: 'ready' });
+    expect(diff.metadata).toEqual({ prompt: 'new intent', importedFrom: 'website-html', sourceUrl: null });
+    expect(diff.upsertNodes).toHaveLength(0);
+    expect(diff.upsertEdges).toHaveLength(0);
+
+    const synced = applySceneDiff(base, JSON.parse(JSON.stringify(diff)) as SceneDiff);
+    expect(synced.kind).toBe('architecture');
+    expect(synced.template).toBe('desktop');
+    expect(synced.status).toBe('ready');
+    expect(synced.metadata.prompt).toBe('new intent');
+    expect(synced.metadata.importedFrom).toBe('website-html');
+    expect(synced.metadata.sourceUrl).toBeUndefined();
+    expect(synced.metadata.nextNode).toBe(base.metadata.nextNode);
+    expect(synced.rev).toBe(base.rev);
+  });
+
+  it('omits artifact and metadata diff payloads when artifact-level state is unchanged', () => {
+    const base = createArtifact('design', 'Stable artifact', false);
+    base.metadata.prompt = 'same intent';
+    const current = structuredClone(base);
+    current.metadata.nextNode = 99;
+    current.metadata.nextEdge = 99;
+    current.metadata.updatedBy = 'agent';
+
+    const diff = diffArtifacts(base, current);
+    expect(diff.artifact).toBeUndefined();
+    expect(diff.metadata).toBeUndefined();
+    expect(JSON.stringify(diff)).not.toContain('"artifact"');
+    expect(JSON.stringify(diff)).not.toContain('"metadata"');
+  });
+
+  it('rejects malformed artifact-level diff payloads', () => {
+    const base = createArtifact('design', 'Artifact', false);
+    const emptyDiff = diffArtifacts(base, base);
+    expect(() => applySceneDiff(base, { ...emptyDiff, artifact: { title: 42 } } as unknown as SceneDiff)).toThrow(/title must be a string/);
+    expect(() => applySceneDiff(base, { ...emptyDiff, artifact: { template: 'watch' } } as unknown as SceneDiff)).toThrow(/template is invalid/);
+    expect(() => applySceneDiff(base, { ...emptyDiff, artifact: { id: 'a2' } } as unknown as SceneDiff)).toThrow(/unsupported/);
+    expect(() => applySceneDiff(base, { ...emptyDiff, metadata: { prompt: { nested: true } } } as unknown as SceneDiff)).toThrow(/metadata prompt/);
+    expect(() => applySceneDiff(base, { ...emptyDiff, metadata: { nextNode: 3 } } as unknown as SceneDiff)).toThrow(/operational/);
+  });
+
+  it('packages active intent notes with compact target context while full scenes keep audit notes', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('n1', 'box', { x: 24, y: 24, width: 120, height: 48 }, { role: 'button', label: 'Save' }),
+      makeNode('n2', 'box', { x: 220, y: 24, width: 120, height: 48 }, { role: 'panel', label: 'Details' })
+    ];
+    artifact.edges = [makeEdge('e1', 'arrow', { x: 144, y: 48 }, { x: 220, y: 48 }, { fromId: 'n1', toId: 'n2', role: 'opens' })];
+    artifact.intentNotes = [
+      makeIntentNote('c1', 'open note', 2, { targetIds: ['n1'], status: 'open' }),
+      makeIntentNote('c2', 'queued note', 2, { targetIds: ['e1'], status: 'queued' }),
+      makeIntentNote('c3', 'interpreting note', 2, { status: 'interpreting' }),
+      makeIntentNote('c4', 'preview note', 2, { targetIds: ['n2'], status: 'preview-ready' }),
+      makeIntentNote('c5', 'stale note', 2, { targetIds: ['n1'], status: 'stale' }),
+      makeIntentNote('c6', 'applied note', 2, { targetIds: ['n1'], status: 'applied', resolution: { rev: 3 } }),
+      makeIntentNote('c7', 'dismissed note', 2, { targetIds: ['n1'], status: 'dismissed' })
+    ];
+
+    const packet = createAgentPacket(artifact);
+    const notes = packet.intentNotes as Array<Record<string, unknown>>;
+    expect(notes.map((note) => note.id)).toEqual(['c1', 'c2', 'c3', 'c4']);
+    expect(notes[0]).toMatchObject({ body: 'open note', targetIds: ['n1'], createdRev: 2, status: 'open' });
+    expect(notes[0].targetContext).toEqual([{ id: 'n1', type: 'node', primitive: 'box', bounds: { x: 24, y: 24, width: 120, height: 48 }, role: 'button', label: 'Save' }]);
+    expect(notes[1].targetContext).toEqual([{ id: 'e1', type: 'edge', kind: 'arrow', role: 'opens', fromId: 'n1', toId: 'n2' }]);
+    expect(notes[2].targetContext).toBeUndefined();
+
+    const fullPacket = createAgentPacket(artifact, 'implement', 'full');
+    const scene = (fullPacket.projection as { scene: { intentNotes?: unknown[] } }).scene;
+    expect(scene.intentNotes).toHaveLength(7);
   });
 
 });

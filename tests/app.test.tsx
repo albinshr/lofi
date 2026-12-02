@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import App from '../src/App';
 import { createPagesState } from '../src/pages';
 import { serializePagesState } from '../src/persistence';
-import { makeNode } from '../src/scene';
+import { makeIntentNote, makeNode } from '../src/scene';
 import { appendVersion, createVersionHistory, serializeVersionHistory } from '../src/versions';
 
 function stubStorage(entries: Record<string, string> = {}): void {
@@ -64,6 +64,28 @@ describe('minimal app shell', () => {
     expect(markup).not.toContain('version-controls');
   });
 
+  it('renders intent notes as non-scene chrome pins and hides dismissed notes', () => {
+    const pages = createPagesState();
+    const artifact = pages.pages[0].artifact;
+    artifact.nodes = [makeNode('n1', 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'Box' })];
+    artifact.intentNotes = [
+      makeIntentNote('c1', 'make this clearer', 0, { targetIds: ['n1'], status: 'open' }),
+      makeIntentNote('c2', 'already done', 0, { targetIds: ['n1'], status: 'applied', resolution: { rev: 1 } }),
+      makeIntentNote('c3', 'hidden', 0, { targetIds: ['n1'], status: 'dismissed' })
+    ];
+    stubStorage({ 'lofi.pages.v1': serializePagesState(pages) });
+
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).toContain('data-intent-note-pin="c1"');
+    expect(markup).toContain('data-status="open"');
+    expect(markup).toContain('data-intent-note-pin="c2"');
+    expect(markup).toContain('data-status="applied"');
+    expect(markup).not.toContain('data-intent-note-pin="c3"');
+    expect(markup).not.toContain('data-node-id="c1"');
+    expect(markup).toContain('aria-label="Edit intent note c1 for n1"');
+  });
+
   it('exposes version navigation, compare, and approve controls when version history exists', () => {
     const pages = createPagesState();
     const artifact = pages.pages[0].artifact;
@@ -85,5 +107,36 @@ describe('minimal app shell', () => {
     expect(markup).toContain('v2 · 2/2');
     expect(markup).toMatch(/aria-label="Next version"[^>]*disabled/);
     expect(markup).not.toContain('older version');
+  });
+
+  it('keeps recovery controls and marks unversioned edits when the working copy is empty', () => {
+    const pages = createPagesState();
+    const artifact = pages.pages[0].artifact;
+    artifact.nodes = [makeNode('n1', 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'Recoverable' })];
+    const history = createVersionHistory(artifact, 'generated', 'Initial artifact');
+    artifact.nodes = [];
+    stubStorage({
+      'lofi.pages.v1': serializePagesState(pages),
+      'lofi.version-history.v1': serializeVersionHistory(history)
+    });
+
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).toContain('aria-label="Version history"');
+    expect(markup).toContain('aria-label="Previous version"');
+    expect(markup).toContain('working copy · unversioned edits based on v1');
+  });
+
+  it('shows an explicit first-version approval affordance for manual content without history', () => {
+    const pages = createPagesState();
+    const artifact = pages.pages[0].artifact;
+    artifact.nodes = [makeNode('n1', 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'Manual' })];
+    stubStorage({ 'lofi.pages.v1': serializePagesState(pages) });
+
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).toContain('unversioned working copy');
+    expect(markup).toContain('aria-label="Approve first version"');
+    expect(markup).toContain('Approve v1');
   });
 });

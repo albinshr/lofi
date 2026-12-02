@@ -201,35 +201,16 @@ export function recognizeStroke(input: StrokePoint[], options: { snap?: boolean 
 }
 
 
-export function recognizeStrokeAtZoom(input: StrokePoint[], zoom: number, options: { snap?: boolean } = {}): RecognitionResult[] {
-  if (!Number.isFinite(zoom) || zoom <= 0 || zoom === 1) return recognizeStroke(input, options);
-  const origin = input[0] ?? { x: 0, y: 0 };
-  const scaled = input.map((point) => ({
-    x: (point.x - origin.x) * zoom,
-    y: (point.y - origin.y) * zoom,
-    t: point.t
-  }));
-  return recognizeStroke(scaled, options).map((result) => ({
-    ...result,
-    bounds: descaleBounds(result.bounds, origin, zoom),
-    points: result.points.map((point) => descalePoint(point, origin, zoom)),
-    from: result.from ? descalePoint(result.from, origin, zoom) : undefined,
-    to: result.to ? descalePoint(result.to, origin, zoom) : undefined,
-    rawStroke: input.map((point) => ({ ...point }))
-  }));
-}
-
-function descalePoint(point: Point, origin: Point, zoom: number): Point {
-  return { x: point.x / zoom + origin.x, y: point.y / zoom + origin.y };
-}
-
-function descaleBounds(bounds: Bounds, origin: Point, zoom: number): Bounds {
-  return {
-    x: bounds.x / zoom + origin.x,
-    y: bounds.y / zoom + origin.y,
-    width: bounds.width / zoom,
-    height: bounds.height / zoom
-  };
+/**
+ * Compatibility shim for callers that still pass the camera zoom captured for
+ * pointer acquisition. Stroke points and all emitted recognition geometry are
+ * already in scene/template units, so zoom is deliberately ignored.
+ *
+ * @deprecated Use `recognizeStroke` directly. Camera zoom must not affect
+ * semantic bounds, size quanta, semantic thresholds, or handoff geometry.
+ */
+export function recognizeStrokeAtZoom(input: StrokePoint[], _zoom: number, options: { snap?: boolean } = {}): RecognitionResult[] {
+  return recognizeStroke(input, options);
 }
 
 function annotationResult(

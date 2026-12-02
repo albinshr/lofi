@@ -1,4 +1,4 @@
-import type { ScenePatch } from './agent';
+import type { IntentNotePreviewGroup, ScenePatch } from './agent';
 import type { CameraState, ViewportSize } from './camera';
 import type { CompactArtifact, ProjectionMode, ProjectionOptions, SceneDiff } from './serialization';
 import type { ImportedSceneInput } from './sceneimport';
@@ -9,6 +9,12 @@ export interface LofiHostResult {
   message: string;
 }
 
+export type LofiHostIntentNoteExplanation = Partial<Omit<IntentNotePreviewGroup, 'noteId'>> & {
+  id?: string;
+  noteId?: string;
+  sourceNoteId?: string;
+};
+
 export interface LofiHostPatchExplanation {
   recognizedInput?: string[];
   inferredActions?: string[];
@@ -17,6 +23,19 @@ export interface LofiHostPatchExplanation {
   changeList?: string[];
   confidence?: number;
   note?: string;
+  sourceNoteId?: string;
+  sourceNoteIds?: string[];
+  noteIds?: string[];
+  notes?: LofiHostIntentNoteExplanation[];
+  noteGroups?: LofiHostIntentNoteExplanation[];
+  noteExplanations?: LofiHostIntentNoteExplanation[];
+}
+
+export interface LofiHostIntentNoteList {
+  format: 'lofi-intent-notes/v1';
+  artifactId: string;
+  rev: number;
+  notes: Array<Record<string, unknown>>;
 }
 
 export interface LofiHostViewport {
@@ -70,6 +89,11 @@ export interface LofiHostSummary {
     side: 'current' | 'previous';
   };
   viewport: LofiHostViewport;
+  intentNotes: {
+    total: number;
+    open: number;
+    pending: number;
+  };
   status: string;
 }
 
@@ -81,6 +105,9 @@ export interface LofiHostApi {
   sceneDiff: (sinceRev: number) => SceneDiff;
   selection: () => string[];
   viewport: () => LofiHostViewport;
+  intentNotes: () => LofiHostIntentNoteList;
+  pendingIntentNotes: () => LofiHostIntentNoteList;
+  sendIntentNotes: () => Promise<LofiHostResult>;
   packet: (intent?: 'interpret' | 'refine' | 'implement' | 'review', projection?: ProjectionMode, options?: ProjectionOptions) => Record<string, unknown>;
   generate: (prompt: string) => Promise<LofiHostResult>;
   importWebsite: (url: string, html?: string) => Promise<LofiHostResult>;

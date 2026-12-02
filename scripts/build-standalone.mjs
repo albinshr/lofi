@@ -11,8 +11,19 @@ let html = readFileSync(join(dist, 'index.html'), 'utf8');
 const js = readFileSync(join(assets, jsFile), 'utf8').replace(/<\/script/gi, '<\\/script');
 const css = readFileSync(join(assets, cssFile), 'utf8');
 
-html = html.replace(/<script type="module" crossorigin src="\/assets\/[^"]+"><\/script>/, () => `<script type="module">\n${js}\n</script>`);
-html = html.replace(/<link rel="stylesheet" crossorigin href="\/assets\/[^"]+">/, () => `<style>\n${css}\n</style>`);
+const scriptPattern = /<script type="module" crossorigin src="\/assets\/[^"]+"><\/script>/;
+const stylePattern = /<link rel="stylesheet" crossorigin href="\/assets\/[^"]+">/;
+const hadExternalScript = scriptPattern.test(html);
+const hadExternalStyle = stylePattern.test(html);
+
+html = html.replace(scriptPattern, () => `<script type="module">\n${js}\n</script>`);
+html = html.replace(stylePattern, () => `<style>\n${css}\n</style>`);
+
+if (hadExternalScript && scriptPattern.test(html)) throw new Error('standalone build failed to inline the JavaScript entry asset');
+if (hadExternalStyle && stylePattern.test(html)) throw new Error('standalone build failed to inline the CSS entry asset');
+if (!/<script type="module">/.test(html)) throw new Error('standalone build missing inline JavaScript');
+if (!/<style>/.test(html)) throw new Error('standalone build missing inline CSS');
+if (/(?:src|href)="\/assets\//.test(html)) throw new Error('standalone build still references external build assets');
 
 writeFileSync(join(dist, 'lofi.html'), html);
 writeFileSync(join(dist, 'index.html'), html);

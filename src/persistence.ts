@@ -24,6 +24,54 @@ function readStoredValue(key: string, legacyKey: string): string | null {
   return legacy;
 }
 
+// Write-behind persistence: saves are coalesced per storage key (latest state wins)
+// and flushed in one batch on the next animation frame instead of synchronously in
+// the caller's input/effect critical path. Dirty keys are tracked in `pendingWrites`;
+// flushPendingWrites() forces a synchronous write for durability boundaries.
+const pendingWrites = new Map<string, () => void>();
+let flushScheduled = false;
+let lifecycleHooksInstalled = false;
+
+export function hasPendingWrites(): boolean {
+  return pendingWrites.size > 0;
+}
+
+export function flushPendingWrites(): void {
+  flushScheduled = false;
+  if (pendingWrites.size === 0) return;
+  const writes = [...pendingWrites.values()];
+  pendingWrites.clear();
+  for (const write of writes) write();
+}
+
+function scheduleFlush(): void {
+  if (flushScheduled) return;
+  flushScheduled = true;
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => flushPendingWrites());
+  } else {
+    setTimeout(() => flushPendingWrites(), 0);
+  }
+}
+
+function installLifecycleFlushHooks(): void {
+  if (lifecycleHooksInstalled || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  lifecycleHooksInstalled = true;
+  window.addEventListener('pagehide', flushPendingWrites);
+  window.addEventListener('beforeunload', flushPendingWrites);
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushPendingWrites();
+    });
+  }
+}
+
+function scheduleWrite(key: string, write: () => void): void {
+  installLifecycleFlushHooks();
+  pendingWrites.set(key, write);
+  scheduleFlush();
+}
+
 export function loadAutosnapPreference(): boolean {
   return readStoredValue(AUTOSNAP_KEY, LEGACY_AUTOSNAP_KEY) !== 'off';
 }
@@ -33,14 +81,49 @@ export function saveAutosnapPreference(enabled: boolean): void {
 }
 
 export function saveLocalPages(state: PagesState): void {
-  localStorage.setItem(PAGES_KEY, serializePagesState(state));
+  scheduleWrite(PAGES_KEY, () => {
+    localStorage.setItem(PAGES_KEY, serializePagesState(state));
+  });
+}
+
+function rawStrokesForArtifact(artifact: Artifact): Record<string, NonNullable<Artifact['nodes'][number]['rawStroke']>> {
+  const strokes: Record<string, NonNullable<Artifact['nodes'][number]['rawStroke']>> = {};
+  for (const node of artifact.nodes) {
+    if (node.rawStroke) strokes[node.id] = node.rawStroke;
+  }
+  return strokes;
+}
+
+function validRawStroke(value: unknown): NonNullable<Artifact['nodes'][number]['rawStroke']> | null {
+  if (!Array.isArray(value)) return null;
+  const points = value.filter((point) => point && typeof point === 'object'
+    && Number.isFinite((point as { x?: unknown }).x)
+    && Number.isFinite((point as { y?: unknown }).y)
+    && ((point as { t?: unknown }).t === undefined || Number.isFinite((point as { t?: unknown }).t)));
+  return points.length > 0 ? points as NonNullable<Artifact['nodes'][number]['rawStroke']> : null;
+}
+
+function restoreRawStrokes(artifact: Artifact, input: unknown): void {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return;
+  const strokes = input as Record<string, unknown>;
+  for (const node of artifact.nodes) {
+    const stroke = validRawStroke(strokes[node.id]);
+    if (stroke) node.rawStroke = stroke.map((point) => ({ ...point }));
+  }
 }
 
 export function serializePagesState(state: PagesState): string {
   return JSON.stringify({
     activePageId: state.activePageId,
     nextPage: state.nextPage,
-    pages: state.pages.map((page) => ({ id: page.id, artifact: toCompactArtifact(page.artifact) }))
+    pages: state.pages.map((page) => {
+      const rawStrokes = rawStrokesForArtifact(page.artifact);
+      return {
+        id: page.id,
+        artifact: toCompactArtifact(page.artifact),
+        ...(Object.keys(rawStrokes).length > 0 ? { rawStrokes } : {})
+      };
+    })
   });
 }
 
@@ -53,7 +136,9 @@ export function parsePagesState(json: string): PagesState | null {
       if (!entry || typeof entry !== 'object') return null;
       const candidate = entry as { id?: unknown; artifact?: unknown };
       if (typeof candidate.id !== 'string' || !candidate.artifact) return null;
-      pages.push({ id: candidate.id, artifact: parseArtifact(JSON.stringify(candidate.artifact)) });
+      const artifact = parseArtifact(JSON.stringify(candidate.artifact));
+      restoreRawStrokes(artifact, (candidate as { rawStrokes?: unknown }).rawStrokes);
+      pages.push({ id: candidate.id, artifact });
     }
     const activePageId = typeof input.activePageId === 'string' && pages.some((page) => page.id === input.activePageId)
       ? input.activePageId
@@ -90,7 +175,9 @@ export function loadLocalPages(): PagesState | null {
 }
 
 export function saveLocalVersionHistory(history: VersionHistory): void {
-  localStorage.setItem(VERSIONS_KEY, serializeVersionHistory(history));
+  scheduleWrite(VERSIONS_KEY, () => {
+    localStorage.setItem(VERSIONS_KEY, serializeVersionHistory(history));
+  });
 }
 
 export function loadLocalVersionHistory(artifactId: string): VersionHistory | null {
@@ -101,9 +188,11 @@ export function loadLocalVersionHistory(artifactId: string): VersionHistory | nu
 }
 
 export function saveLocalArtifact(artifact: Artifact): void {
-  localStorage.setItem(STORAGE_KEY, serializeArtifact(artifact));
-  const rawStrokes = Object.fromEntries(artifact.nodes.filter((node) => node.rawStroke).map((node) => [node.id, node.rawStroke]));
-  localStorage.setItem(RAW_STROKE_KEY, JSON.stringify(rawStrokes));
+  scheduleWrite(STORAGE_KEY, () => {
+    localStorage.setItem(STORAGE_KEY, serializeArtifact(artifact));
+    const rawStrokes = Object.fromEntries(artifact.nodes.filter((node) => node.rawStroke).map((node) => [node.id, node.rawStroke]));
+    localStorage.setItem(RAW_STROKE_KEY, JSON.stringify(rawStrokes));
+  });
 }
 
 export function loadLocalArtifact(): Artifact | null {

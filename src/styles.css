@@ -606,6 +606,56 @@ button.active {
   color: var(--lf-color-ink, var(--wf-color-ink));
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.compare-chrome {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 38%, transparent);
+  border-radius: 14px;
+  corner-shape: squircle;
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 92%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.52),
+    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.07),
+    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.05);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.compare-chrome span {
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+}
+
+.compare-chrome button {
+  height: 26px;
+  padding: 0 8px;
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  font-size: 11px;
+}
+
 .version-controls {
   position: absolute;
   bottom: 12px;
@@ -731,4 +781,346 @@ button.active {
 .empty-actions button {
   border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   background: var(--lf-color-paper, var(--wf-color-paper));
+}
+
+.intent-pin {
+  position: absolute;
+  z-index: 14;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--lf-color-accent, var(--wf-color-accent));
+  border-radius: 9px;
+  corner-shape: squircle;
+  background: var(--lf-color-accent, var(--wf-color-accent));
+  color: var(--lf-color-paper, var(--wf-color-paper));
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgb(var(--lf-shadow-rgb) / 0.16);
+  transform: translate(-50%, -50%);
+}
+
+.intent-pin.muted {
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  opacity: 0.72;
+}
+
+.intent-pin.open:hover,
+.intent-pin.open:focus-visible {
+  background: var(--lf-color-accent, var(--wf-color-accent));
+}
+
+.intent-composer {
+  position: absolute;
+  z-index: 19;
+  width: 268px;
+  padding: 10px;
+  border: 1px solid rgb(24 23 20 / 0.075);
+  border-radius: 16px;
+  corner-shape: squircle;
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 94%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.52),
+    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.08),
+    0 12px 32px rgb(var(--lf-shadow-rgb) / 0.08);
+  -webkit-backdrop-filter: blur(20px) saturate(1.05);
+  backdrop-filter: blur(20px) saturate(1.05);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-size: 12px;
+}
+
+.intent-composer-target {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 2px 7px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.intent-composer-target span:first-child {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.intent-composer-id {
+  flex: 0 0 auto;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: 10px;
+}
+
+.intent-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 82px;
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  border-radius: 10px;
+  corner-shape: squircle;
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  color: var(--lf-color-ink, var(--wf-color-ink));
+  padding: 8px;
+  font: inherit;
+  line-height: 1.35;
+  resize: vertical;
+  outline: none;
+}
+
+.intent-composer textarea:focus-visible {
+  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 22%, transparent);
+}
+
+.intent-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.intent-composer-actions button {
+  height: 28px;
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  font-size: 11px;
+}
+
+.intent-composer-actions button[aria-label="Save intent note"] {
+  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  color: var(--lf-color-accent, var(--wf-color-accent));
+}
+
+.intent-composer-actions button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.intent-composer-spacer {
+  flex: 1;
+}
+
+.intent-batch {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-width: min(520px, calc(100% - 24px));
+  padding: 8px;
+  border: 1px solid rgb(24 23 20 / 0.075);
+  border-radius: 16px;
+  corner-shape: squircle;
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 93%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.52),
+    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.07),
+    0 12px 32px rgb(var(--lf-shadow-rgb) / 0.06);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-size: 11px;
+}
+
+.intent-batch-count {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.intent-batch-state,
+.intent-batch-message,
+.intent-batch-prompt {
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+}
+
+.intent-batch button {
+  height: 26px;
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  font-size: 11px;
+}
+
+.intent-batch button[aria-label="Send intent note batch"] {
+  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  color: var(--lf-color-accent, var(--wf-color-accent));
+}
+
+.intent-batch-message {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.intent-batch-prompt {
+  position: relative;
+}
+
+.intent-batch-prompt summary {
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.intent-batch-prompt p {
+  position: absolute;
+  right: 0;
+  top: 22px;
+  z-index: 2;
+  width: min(360px, calc(100vw - 48px));
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  border-radius: 10px;
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  box-shadow: 0 8px 24px rgb(var(--lf-shadow-rgb) / 0.12);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.preview-note-groups {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.preview-note-group {
+  padding: 8px;
+  border: 1px solid rgb(24 23 20 / 0.075);
+  border-radius: 12px;
+  corner-shape: squircle;
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 78%, transparent);
+}
+
+.preview-note-group h3,
+.preview-note-group h4,
+.preview-note-group p,
+.preview-note-group ul {
+  margin: 0;
+}
+
+.preview-note-group h4 {
+  margin-top: 6px;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.preview-note-group ul {
+  padding-left: 17px;
+}
+
+.preview-note-body {
+  margin-top: 3px !important;
+  color: var(--lf-color-ink, var(--wf-color-ink));
+  font-weight: 600;
+}
+
+.preview-note-targets,
+.preview-note-rationale {
+  margin-top: 6px !important;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+}
+
+.intent-batch {
+  position: absolute;
+  z-index: 15;
+  top: 64px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(430px, calc(100vw - 32px));
+  padding: 8px 10px;
+  border: 1px solid rgb(24 23 20 / 0.075);
+  border-radius: 14px;
+  corner-shape: squircle;
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 94%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.52),
+    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.08),
+    0 12px 30px rgb(var(--lf-shadow-rgb) / 0.08);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-size: 11px;
+}
+
+.intent-batch-count {
+  color: var(--lf-color-ink, var(--wf-color-ink));
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.intent-batch-state {
+  color: var(--lf-color-accent, var(--wf-color-accent));
+  white-space: nowrap;
+}
+
+.intent-batch button {
+  height: 26px;
+  padding: 0 9px;
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.intent-batch button[aria-label="Send intent note batch"] {
+  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  color: var(--lf-color-accent, var(--wf-color-accent));
+}
+
+.intent-batch-prompt {
+  position: relative;
+}
+
+.intent-batch-prompt summary {
+  cursor: pointer;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  white-space: nowrap;
+}
+
+.intent-batch-prompt p {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(360px, calc(100vw - 48px));
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  border-radius: 12px;
+  corner-shape: squircle;
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  box-shadow: 0 10px 28px rgb(var(--lf-shadow-rgb) / 0.14);
+  color: var(--lf-color-ink, var(--wf-color-ink));
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.intent-batch-message {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  line-height: 1.3;
+}
+
+@media (max-width: 700px) {
+  .intent-batch {
+    top: 58px;
+    right: 8px;
+    left: 8px;
+    flex-wrap: wrap;
+    max-width: none;
+  }
 }

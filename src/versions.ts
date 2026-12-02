@@ -146,6 +146,48 @@ export function scenesEquivalent(a: Artifact, b: Artifact): boolean {
     && JSON.stringify(semanticMetadata(a)) === JSON.stringify(semanticMetadata(b));
 }
 
+export function intentNotesEquivalent(a: Artifact, b: Artifact): boolean {
+  return JSON.stringify(canonicalIntentNotes(a)) === JSON.stringify(canonicalIntentNotes(b));
+}
+
+export function coordinationStateEquivalent(a: Artifact, b: Artifact): boolean {
+  return intentNotesEquivalent(a, b) && effectiveNextNote(a) === effectiveNextNote(b);
+}
+
+function canonicalIntentNotes(artifact: Artifact): Array<Record<string, unknown>> {
+  return [...(artifact.intentNotes ?? [])]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((note) => {
+      const canonical: Record<string, unknown> = {
+        id: note.id,
+        body: note.body,
+        targetIds: [...note.targetIds],
+        createdRev: note.createdRev,
+        status: note.status
+      };
+      if (note.anchor) canonical.anchor = { x: note.anchor.x, y: note.anchor.y };
+      if (note.resolution) {
+        const resolution: Record<string, unknown> = {};
+        if (note.resolution.rev !== undefined) resolution.rev = note.resolution.rev;
+        if (note.resolution.versionId !== undefined) resolution.versionId = note.resolution.versionId;
+        if (note.resolution.summary !== undefined) resolution.summary = note.resolution.summary;
+        if (note.resolution.confidence !== undefined) resolution.confidence = note.resolution.confidence;
+        if (Object.keys(resolution).length > 0) canonical.resolution = resolution;
+      }
+      return canonical;
+    });
+}
+
+function effectiveNextNote(artifact: Artifact): number {
+  const metadataNext = artifact.metadata.nextNote;
+  const counter = typeof metadataNext === 'number' && Number.isInteger(metadataNext) && metadataNext >= 1 ? metadataNext : 1;
+  const highest = (artifact.intentNotes ?? []).reduce((max, note) => {
+    if (!/^c\d+$/.test(note.id)) return max;
+    return Math.max(max, Number(note.id.slice(1)));
+  }, 0);
+  return Math.max(counter, highest + 1);
+}
+
 function semanticMetadata(artifact: Artifact): Record<string, string | number | undefined> {
   const ignored = new Set(['updatedBy', 'nextNode', 'nextEdge', 'nextNote', 'approvedVersionId']);
   return Object.fromEntries(
@@ -157,7 +199,7 @@ function semanticMetadata(artifact: Artifact): Record<string, string | number | 
 
 export function checkpointWorkingCopy(history: VersionHistory, artifact: Artifact): { history: VersionHistory; checkpoint?: ArtifactVersion } {
   const active = getActiveVersion(history);
-  if (scenesEquivalent(active.artifact, artifact)) return { history };
+  if (scenesEquivalent(active.artifact, artifact) && coordinationStateEquivalent(active.artifact, artifact)) return { history };
   const appended = appendVersion(history, artifact, {
     origin: 'checkpoint',
     note: 'Working copy checkpoint',
@@ -184,15 +226,21 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
   const artifact = artifactForVersion(history, version);
   artifact.status = 'ready';
   artifact.metadata.approvedVersionId = version.id;
+  const blockingNotes = (artifact.intentNotes ?? []).filter((note) => (
+    note.status === 'open'
+    || note.status === 'queued'
+    || note.status === 'interpreting'
+    || note.status === 'preview-ready'
+    || note.status === 'stale'
+  ));
+  if (blockingNotes.length > 0) {
+    throw new Error(`implementation handoff is blocked by unresolved intent notes: ${blockingNotes.map((note) => note.id).join(', ')}`);
+  }
   const scene = toCompactArtifact(artifact);
   const summary = summaryMarkdown(artifact);
   const unresolvedQuestions = artifact.nodes
     .filter((node) => node.role === 'doc.question' && node.label.trim())
     .map((node) => ({ id: node.id, question: node.label.trim() }));
-  const unresolvedNotes = (artifact.intentNotes ?? []).filter((note) => note.status !== 'applied' && note.status !== 'dismissed' && !note.resolution);
-  for (const note of unresolvedNotes) {
-    unresolvedQuestions.push({ id: note.id, question: `intent note: ${note.body}` });
-  }
   const brief = [
     `# Implementation handoff: ${artifact.title}`,
     '',

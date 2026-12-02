@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyPatch, buildMockRefinement } from '../src/agent';
-import { createArtifact, makeEdge, makeNode } from '../src/scene';
+import { applyPatch, applyPatchWithResult, buildMockRefinement } from '../src/agent';
+import { createArtifact, makeEdge, makeIntentNote, makeNode } from '../src/scene';
 import { toCompactArtifact } from '../src/serialization';
 
 describe('deterministic mock agent', () => {
@@ -114,5 +114,170 @@ describe('deterministic mock agent', () => {
     expect(replaced.nodes[1].layout).toEqual({ snapped: false, constraints: [] });
     expect(replaced.nodes[1].rawStroke).toEqual([{ x: 24, y: 760, t: 1 }, { x: 184, y: 804, t: 2 }]);
     expect(replaced.edges[0]).toMatchObject({ id: 'flow', fromId: 'cta', toId: 'screen', direction: 'forward' });
+  });
+
+  it('applies note-only replacement as coordination mutation without incrementing visual rev', () => {
+    const artifact = createArtifact('design', 'Note replacement', false);
+    artifact.rev = 7;
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
+    artifact.intentNotes = [makeIntentNote('c1', 'make it clearer', 7, { targetIds: ['n1'], status: 'queued' })];
+    artifact.metadata.nextNote = 2;
+
+    const replacement = structuredClone(artifact);
+    replacement.intentNotes![0].body = 'make it much clearer';
+    replacement.intentNotes![0].status = 'interpreting';
+    const result = applyPatchWithResult(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: replacement, sourceNoteId: 'c1' }] });
+
+    expect(result.visualChanged).toBe(false);
+    expect(result.coordinationChanged).toBe(true);
+    expect(result.artifact.rev).toBe(7);
+    expect(result.artifact.intentNotes).toHaveLength(1);
+    expect(result.artifact.intentNotes![0]).toMatchObject({ id: 'c1', body: 'make it much clearer', status: 'interpreting' });
+    expect(result.artifact.metadata.nextNote).toBe(2);
+    expect(artifact.intentNotes![0].body).toBe('make it clearer');
+
+    const clearing = structuredClone(toCompactArtifact(result.artifact));
+    delete clearing.intentNotes;
+    const cleared = applyPatchWithResult(result.artifact, { baseRev: result.artifact.rev, ops: [{ op: 'replaceArtifact', artifact: clearing }] });
+    expect(cleared.visualChanged).toBe(false);
+    expect(cleared.coordinationChanged).toBe(true);
+    expect(cleared.artifact.rev).toBe(7);
+    expect(cleared.artifact.intentNotes ?? []).toHaveLength(0);
+    expect(cleared.artifact.metadata.nextNote).toBe(2);
+  });
+
+  it('increments visual rev once for mixed visual and note replacement', () => {
+    const artifact = createArtifact('design', 'Mixed replacement', false);
+    artifact.rev = 3;
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
+    artifact.intentNotes = [makeIntentNote('c1', 'make it clearer', 3, { targetIds: ['n1'] })];
+    artifact.metadata.nextNote = 2;
+
+    const replacement = structuredClone(artifact);
+    replacement.nodes[0].label = 'Save changes';
+    replacement.intentNotes![0].status = 'preview-ready';
+    const result = applyPatchWithResult(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] });
+
+    expect(result.visualChanged).toBe(true);
+    expect(result.coordinationChanged).toBe(true);
+    expect(result.artifact.rev).toBe(4);
+    expect(result.artifact.nodes[0].label).toBe('Save changes');
+    expect(result.artifact.intentNotes![0].status).toBe('preview-ready');
+  });
+
+  it('validates replacement notes and patch note provenance', () => {
+    const artifact = createArtifact('design', 'Validation', false);
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
+    const duplicateTargets = structuredClone(artifact);
+    duplicateTargets.nodes[0].label = 'Changed';
+    duplicateTargets.intentNotes = [makeIntentNote('c1', 'broken', 0, { targetIds: ['n1', 'n1'] })];
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: duplicateTargets }] })).toThrow(/targetIds contains duplicates/);
+
+    const malformedProvenance = structuredClone(artifact);
+    malformedProvenance.nodes[0].label = 'Changed';
+    expect(() => applyPatch(artifact, {
+      baseRev: artifact.rev,
+      ops: [{ op: 'replaceArtifact', artifact: malformedProvenance, sourceNoteId: '  ' }]
+    })).toThrow(/sourceNoteId/);
+  });
+
+  it('rejects malformed incremental patch numbers and object schemas without mutating the base artifact', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
+    artifact.edges = [makeEdge('e1', 'arrow', { x: 0, y: 0 }, { x: 24, y: 24 })];
+    const before = structuredClone(artifact);
+
+    for (const op of [
+      { op: 'move', id: 'n1', x: Number.NaN, y: 24 },
+      { op: 'move', id: 'n1', x: 24 },
+      { op: 'move', id: 'n1', x: Infinity, y: 24 },
+      { op: 'resize', id: 'n1', width: 0, height: 24 },
+      { op: 'resize', id: 'n1', width: 24, height: Number.NaN },
+      { op: 'resize', id: 'n1', width: 24 }
+    ]) {
+      expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [op as never] })).toThrow(/finite number|greater than zero/);
+    }
+    expect(artifact).toEqual(before);
+
+    const validNode = makeNode('n2', 'box', { x: 130, y: 10, width: 96, height: 72 }, { label: 'Added' });
+    for (const mutate of [
+      (node: any) => { delete node.bounds; },
+      (node: any) => { node.bounds.x = Number.NaN; },
+      (node: any) => { node.primitive = 'triangle'; },
+      (node: any) => { delete node.style; },
+      (node: any) => { node.style.strokeWidth = Number.NaN; },
+      (node: any) => { delete node.layout; },
+      (node: any) => { node.layout.constraints = 'bad'; }
+    ]) {
+      const node = structuredClone(validNode);
+      mutate(node);
+      expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'addNode', node }] })).toThrow(/addNode|primitive|bounds|style|layout/);
+    }
+
+    const validEdge = makeEdge('e2', 'arrow', { x: 10, y: 10 }, { x: 130, y: 10 }, { fromId: 'n1' });
+    for (const mutate of [
+      (edge: any) => { delete edge.from; },
+      (edge: any) => { edge.to.x = Infinity; },
+      (edge: any) => { edge.kind = 'curve'; },
+      (edge: any) => { delete edge.toId; },
+      (edge: any) => { edge.direction = 'backward'; }
+    ]) {
+      const edge = structuredClone(validEdge);
+      mutate(edge);
+      expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'addEdge', edge }] })).toThrow(/addEdge|endpoint|kind|direction/);
+    }
+    expect(artifact).toEqual(before);
+  });
+
+  it('rejects duplicate cross-namespace ids and dangling references in incremental patches', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 })];
+    artifact.edges = [makeEdge('e1', 'arrow', { x: 0, y: 0 }, { x: 24, y: 24 })];
+    const before = structuredClone(artifact);
+
+    const nodeWithEdgeId = makeNode('e1', 'box', { x: 120, y: 10, width: 96, height: 72 });
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'addNode', node: nodeWithEdgeId }] })).toThrow('reuses object id e1');
+
+    const edgeWithNodeId = makeEdge('n1', 'arrow', { x: 0, y: 0 }, { x: 24, y: 24 });
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'addEdge', edge: edgeWithNodeId }] })).toThrow('reuses object id n1');
+
+    const danglingParent = makeNode('n2', 'box', { x: 120, y: 10, width: 96, height: 72 }, { parentId: 'missing-parent' });
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'addNode', node: danglingParent }] })).toThrow('dangling parent');
+
+    const danglingEndpoint = makeEdge('e2', 'arrow', { x: 0, y: 0 }, { x: 24, y: 24 }, { fromId: 'missing-node' });
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'addEdge', edge: danglingEndpoint }] })).toThrow('missing endpoint node');
+
+    expect(artifact).toEqual(before);
+  });
+
+  it('rejects malformed replacement geometry and schema details', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 }, { label: 'Save' })];
+    const compact = toCompactArtifact(artifact);
+
+    const changed = (mutate: (replacement: any) => void): any => {
+      const replacement = structuredClone(compact) as any;
+      replacement.nodes[0].label = 'Changed';
+      mutate(replacement);
+      return replacement;
+    };
+
+    const cases: Array<[any, RegExp]> = [
+      [changed((replacement) => { replacement.nodes[0].primitive = 'triangle'; }), /primitive/],
+      [changed((replacement) => { replacement.nodes[0].bounds.x = Number.NaN; }), /bounds\.x/],
+      [changed((replacement) => { replacement.nodes[0].bounds.width = 0; }), /width/],
+      [changed((replacement) => { delete replacement.nodes[0].bounds; }), /bounds/],
+      [changed((replacement) => { replacement.nodes[0].style = 'bad'; }), /style/],
+      [changed((replacement) => { replacement.nodes[0].style = { strokeWidth: Number.NaN }; }), /strokeWidth/],
+      [changed((replacement) => { replacement.nodes[0].layout = { constraints: 'bad' }; }), /constraints/],
+      [changed((replacement) => { replacement.edges = [{ id: 'e1', kind: 'curve', from: { x: 0, y: 0 }, to: { x: 10, y: 10 } }]; }), /kind/],
+      [changed((replacement) => { replacement.edges = [{ id: 'e1', kind: 'arrow', from: { x: Number.NaN, y: 0 }, to: { x: 10, y: 10 } }]; }), /endpoint/],
+      [changed((replacement) => { replacement.edges = [{ id: 'e1', kind: 'arrow' }]; }), /endpoint is missing/],
+      [changed((replacement) => { replacement.edges = [{ id: 'n1', kind: 'arrow', from: { x: 0, y: 0 }, to: { x: 10, y: 10 } }]; }), /duplicate object id n1/]
+    ];
+
+    for (const [replacement, pattern] of cases) {
+      expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] })).toThrow(pattern);
+    }
   });
 });

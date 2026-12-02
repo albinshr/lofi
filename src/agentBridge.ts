@@ -39,7 +39,9 @@ const ALLOWED_METHODS = new Set([
   'compare',
   'revert',
   'approve',
-  'implementationHandoff'
+  'implementationHandoff',
+  'intentNotes',
+  'pendingIntentNotes'
 ]);
 
 const ACTIVITY_LABELS: Record<string, string> = {
@@ -63,16 +65,21 @@ const ACTIVITY_LABELS: Record<string, string> = {
   compare: 'changing compare view',
   revert: 'reverting version',
   approve: 'approving artifact',
-  implementationHandoff: 'preparing implementation handoff'
+  implementationHandoff: 'preparing implementation handoff',
+  intentNotes: 'reading intent notes',
+  pendingIntentNotes: 'reading pending intent notes'
 };
+
+export type AgentBridgeEventSender = (event: string, payload: Record<string, unknown>) => boolean;
 
 interface ConnectAgentBridgeOptions {
   getApi: () => LofiHostApi;
   onStatus: (status: AgentBridgeStatus) => void;
   onActivity: (activity: string) => void;
+  onEventChannel?: (sender: AgentBridgeEventSender | null) => void;
 }
 
-export function connectAgentBridge({ getApi, onStatus, onActivity }: ConnectAgentBridgeOptions): () => void {
+export function connectAgentBridge({ getApi, onStatus, onActivity, onEventChannel }: ConnectAgentBridgeOptions): () => void {
   const config = window.lofiAgentBridgeConfig ?? window.wireframeAgentBridgeConfig;
   const bridgeUrl = config?.url;
   if (!bridgeUrl) {
@@ -84,9 +91,13 @@ export function connectAgentBridge({ getApi, onStatus, onActivity }: ConnectAgen
   let socket: WebSocket | null = null;
   let reconnectTimer: number | undefined;
 
-  const send = (value: unknown): void => {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value));
+  const send = (value: unknown): boolean => {
+    if (socket?.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(value));
+    return true;
   };
+
+  const sendEvent: AgentBridgeEventSender = (event, payload) => send({ type: 'event', event, payload });
 
   const handleInvoke = async (message: { id?: unknown; method?: unknown; args?: unknown }): Promise<void> => {
     const id = typeof message.id === 'string' ? message.id : '';
@@ -124,6 +135,7 @@ export function connectAgentBridge({ getApi, onStatus, onActivity }: ConnectAgen
     socket.onopen = () => {
       onStatus({ state: 'connected', message: 'Agent bridge connected' });
       send({ type: 'ready', format: 'lofi-canvas-bridge/v1', api: 'lofi-host-api/v1' });
+      onEventChannel?.(sendEvent);
     };
 
     socket.onmessage = (event) => {
@@ -161,6 +173,7 @@ export function connectAgentBridge({ getApi, onStatus, onActivity }: ConnectAgen
 
   return () => {
     closed = true;
+    onEventChannel?.(null);
     if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
     socket?.close();
     socket = null;

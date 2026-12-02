@@ -8,8 +8,11 @@ export interface ConsumedMark {
   component: 'image_placeholder' | 'dropdown' | 'toggle_switch';
 }
 
-export function consumeControlMark(artifact: Artifact, result: RecognitionResult, scale = 1): ConsumedMark | null {
-  if (isCrossMark(result, scale)) {
+export function consumeControlMark(artifact: Artifact, result: RecognitionResult): ConsumedMark | null;
+/** @deprecated Zoom scale is ignored; control composition uses scene/template units. */
+export function consumeControlMark(artifact: Artifact, result: RecognitionResult, zoomScale?: number): ConsumedMark | null;
+export function consumeControlMark(artifact: Artifact, result: RecognitionResult, _scale = 1): ConsumedMark | null {
+  if (isCrossMark(result)) {
     const host = findContainingNode(artifact, result.bounds, (node) =>
       node.primitive === 'box'
       && node.source !== 'template'
@@ -23,14 +26,14 @@ export function consumeControlMark(artifact: Artifact, result: RecognitionResult
     return { targetId: host.id, component: 'image_placeholder' };
   }
 
-  if (isCaretMark(result, scale)) {
+  if (isCaretMark(result)) {
     const markCenter = center(result.bounds);
     const host = findContainingNode(artifact, result.bounds, (node) => {
       if (node.primitive !== 'box' || node.source === 'template') return false;
       const aspect = node.bounds.width / Math.max(1, node.bounds.height);
       if (aspect < 2.2) return false;
       const rightEdge = node.bounds.x + node.bounds.width;
-      return markCenter.x >= node.bounds.x + node.bounds.width * 0.55 && markCenter.x <= rightEdge + 8 / scale;
+      return markCenter.x >= node.bounds.x + node.bounds.width * 0.55 && markCenter.x <= rightEdge + 8;
     });
     if (!host) return null;
     host.role = 'dropdown';
@@ -44,7 +47,7 @@ export function consumeControlMark(artifact: Artifact, result: RecognitionResult
       if (node.primitive !== 'box' && node.primitive !== 'ellipse') return false;
       if (node.source === 'template' || node.role === 'toggle') return false;
       const aspect = node.bounds.width / Math.max(1, node.bounds.height);
-      const hostHeight = node.bounds.height * scale;
+      const hostHeight = node.bounds.height;
       if (aspect < 1.6 || aspect > 3.4 || hostHeight < 20 || hostHeight > 72) return false;
       const xRatio = (childCenter.x - node.bounds.x) / Math.max(1, node.bounds.width);
       return xRatio > 0.12 && xRatio < 0.88 && Math.abs(xRatio - 0.5) > 0.1;
@@ -61,10 +64,10 @@ export function consumeControlMark(artifact: Artifact, result: RecognitionResult
   return null;
 }
 
-function isCrossMark(result: RecognitionResult, scale: number): boolean {
+function isCrossMark(result: RecognitionResult): boolean {
   if (result.kind !== 'path' || result.features.caret >= 0.55) return false;
-  const width = result.bounds.width * scale;
-  const height = result.bounds.height * scale;
+  const width = result.bounds.width;
+  const height = result.bounds.height;
   const aspect = width / Math.max(1, height);
   return result.features.crossings >= 1
     && result.features.crossings <= 4
@@ -77,10 +80,10 @@ function isCrossMark(result: RecognitionResult, scale: number): boolean {
     && aspect <= 2.2;
 }
 
-function isCaretMark(result: RecognitionResult, scale: number): boolean {
+function isCaretMark(result: RecognitionResult): boolean {
   if (result.kind !== 'path') return false;
-  const width = result.bounds.width * scale;
-  const height = result.bounds.height * scale;
+  const width = result.bounds.width;
+  const height = result.bounds.height;
   return result.features.caret >= 0.55 && width >= 5 && width <= 42 && height >= 4 && height <= 34;
 }
 
@@ -109,12 +112,15 @@ interface MenuLine {
   centerX: number;
 }
 
-export function composeMenuIcon(artifact: Artifact, seedEdgeId: string, scale = 1): string | null {
+export function composeMenuIcon(artifact: Artifact, seedEdgeId: string): string | null;
+/** @deprecated Zoom scale is ignored; menu composition uses scene/template units. */
+export function composeMenuIcon(artifact: Artifact, seedEdgeId: string, zoomScale?: number): string | null;
+export function composeMenuIcon(artifact: Artifact, seedEdgeId: string, _scale = 1): string | null {
   const lines = artifact.edges.map(menuLineForEdge).filter((line): line is MenuLine => Boolean(line));
   const seed = lines.find((line) => line.edge.id === seedEdgeId);
   if (!seed) return null;
   const nearby = lines
-    .filter((line) => Math.abs(line.y - seed.y) * scale <= 48)
+    .filter((line) => Math.abs(line.y - seed.y) <= 48)
     .sort((a, b) => Math.abs(a.y - seed.y) - Math.abs(b.y - seed.y))
     .slice(0, 8);
   if (nearby.length < 3) return null;
@@ -129,21 +135,21 @@ export function composeMenuIcon(artifact: Artifact, seedEdgeId: string, scale = 
   let bestScore = Number.POSITIVE_INFINITY;
   for (const triple of triples) {
     const sorted = [...triple].sort((a, b) => a.y - b.y);
-    const gaps = [Math.abs(sorted[1].y - sorted[0].y) * scale, Math.abs(sorted[2].y - sorted[1].y) * scale];
+    const gaps = [Math.abs(sorted[1].y - sorted[0].y), Math.abs(sorted[2].y - sorted[1].y)];
     if (gaps.some((gap) => gap < 4 || gap > 18)) continue;
-    const lengths = sorted.map((line) => line.length * scale);
+    const lengths = sorted.map((line) => line.length);
     if (lengths.some((length) => length < 16 || length > 72)) continue;
     const minLength = Math.min(...lengths);
     const maxLength = Math.max(...lengths);
     if (minLength / Math.max(1, maxLength) < 0.72) continue;
-    const centers = sorted.map((line) => line.centerX * scale);
+    const centers = sorted.map((line) => line.centerX);
     const centerSpread = Math.max(...centers) - Math.min(...centers);
     if (centerSpread > 10) continue;
     const minX = Math.min(...sorted.map((line) => line.x1));
     const maxX = Math.max(...sorted.map((line) => line.x2));
     const minY = Math.min(...sorted.map((line) => line.y));
     const maxY = Math.max(...sorted.map((line) => line.y));
-    if ((maxX - minX) * scale > 84 || (maxY - minY) * scale > 48) continue;
+    if (maxX - minX > 84 || maxY - minY > 48) continue;
     const score = centerSpread + (maxLength - minLength) + Math.abs(gaps[0] - gaps[1]) * 2;
     if (score < bestScore) {
       bestScore = score;
@@ -154,7 +160,7 @@ export function composeMenuIcon(artifact: Artifact, seedEdgeId: string, scale = 
 
   const remove = new Set(best.map((line) => line.edge.id));
   artifact.edges = artifact.edges.filter((edge) => !remove.has(edge.id));
-  const pad = 4 / scale;
+  const pad = 4;
   const minX = Math.min(...best.map((line) => line.x1)) - pad;
   const maxX = Math.max(...best.map((line) => line.x2)) + pad;
   const minY = Math.min(...best.map((line) => line.y)) - pad;

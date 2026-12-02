@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { applyPatch } from '../src/agent';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from '../src/project';
-import { allocateNodeId, createArtifact, makeNode } from '../src/scene';
+import { allocateNodeId, createArtifact, makeEdge, makeIntentNote, makeNode } from '../src/scene';
 import { normalizeImportedScene } from '../src/sceneimport';
+import { parseWf } from '../src/wf';
 import type { Artifact } from '../src/types';
 
 describe('generated artifact replacement', () => {
@@ -76,5 +77,34 @@ describe('generated artifact replacement', () => {
     expect(op.artifact.nodes.map((node) => node.id)).toEqual(['screen', 'cta']);
     expect(op.artifact.nodes[1].parentId).toBe('screen');
     expect(op.artifact.edges[0]).toMatchObject({ id: 'cta-flow', fromId: 'cta', toId: 'screen' });
+  });
+
+  it('rewrites intent note targets when imported .wf node and edge ids are rebased', () => {
+    const base = createArtifact('design', 'Existing artifact', false);
+    base.nodes.push(makeNode('n1', 'box', { x: 0, y: 0, width: 120, height: 80 }, { label: 'User work' }));
+    base.edges.push(makeEdge('e1', 'arrow', { x: 120, y: 40 }, { x: 180, y: 40 }, { fromId: 'n1', toId: 'n1' }));
+    base.intentNotes = [makeIntentNote('c1', 'existing note', 0, { targetIds: ['n1'] })];
+    const generated = parseWf(`!wf 1
+a|imported|ui-wireframe|mobile|draft|1|Imported replacement|importedVia=wf-file
+n|n1|group|0|0|390|844|screen.mobile|Home||1
+n|cta|box|24|760|160|44|button|Go|n1|2
+e|e1|arrow|cta|n1|opens|
+c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
+`);
+
+    const preview = buildGeneratedReplacementPreview(base, generated);
+    const op = preview.patch.ops[0];
+    if (op.op !== 'replaceArtifact') throw new Error('expected replacement op');
+
+    const replacement = op.artifact as Artifact;
+    expect(replacement.nodes.map((node) => node.id)).toEqual(['n2', 'cta']);
+    expect(replacement.nodes[1].parentId).toBe('n2');
+    expect(replacement.edges[0]).toMatchObject({ id: 'e2', fromId: 'cta', toId: 'n2' });
+    expect(replacement.intentNotes).toHaveLength(1);
+    expect(replacement.intentNotes![0]).toMatchObject({ id: 'c2', targetIds: ['n2', 'e2', 'cta'] });
+    expect(replacement.metadata.nextNote).toBe(3);
+
+    const replaced = applyPatch(base, preview.patch);
+    expect(replaced.intentNotes![0].targetIds).toEqual(['n2', 'e2', 'cta']);
   });
 });

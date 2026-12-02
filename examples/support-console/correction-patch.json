@@ -1,0 +1,38 @@
+{
+  "description": "Example agent patch from the canonical support-console correction proof. baseRev 1 is deterministic only for the fresh-board sequence described in README.md. The host API consumes patch and explanation as separate arguments.",
+  "patch": {
+    "baseRev": 1,
+    "ops": [
+      { "op": "connect", "edge": "assignFlow", "from": "assignBtn", "to": "ownerSelect" },
+      { "op": "set", "id": "assignFlow", "field": "role", "value": "ui.assigns" },
+      { "op": "set", "id": "assignFlow", "field": "label", "value": "assigns owner" },
+      { "op": "connect", "edge": "escalateFlow", "from": "escalateBtn", "to": "tier2Target" },
+      { "op": "set", "id": "escalateFlow", "field": "role", "value": "ui.escalates" },
+      { "op": "set", "id": "escalateFlow", "field": "label", "value": "escalates to tier 2" }
+    ]
+  },
+  "explanation": {
+    "recognizedInput": [
+      "user renamed “Escalate” to “Escalate to Tier 2”",
+      "two floating correction arrows near the ticket actions"
+    ],
+    "inferredActions": [
+      "connect the assignment arrow from Assign to Owner",
+      "connect the escalation arrow from Escalate to Tier 2 support",
+      "label both flows with conservative ui semantics"
+    ],
+    "affectedTargets": [
+      "assignBtn",
+      "ownerSelect",
+      "assignFlow",
+      "escalateBtn",
+      "tier2Target",
+      "escalateFlow"
+    ],
+    "uncertainty": [
+      "the exact assignee is not specified; the patch records flow semantics only"
+    ],
+    "confidence": 0.84,
+    "note": "connect assignment and escalation corrections"
+  }
+}

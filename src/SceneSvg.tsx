@@ -28,6 +28,7 @@ interface SceneSvgProps {
   selectedIds: string[];
   affectedIds?: string[];
   replacementArtifact?: Artifact | null;
+  patchPreviewArtifact?: Artifact | null;
   dimmed?: boolean;
   activeStroke?: Point[];
   arrowDraft?: { from: Point; to: Point } | null;
@@ -48,6 +49,7 @@ export function SceneSvg({
   selectedIds,
   affectedIds = [],
   replacementArtifact = null,
+  patchPreviewArtifact = null,
   dimmed = false,
   activeStroke = [],
   arrowDraft = null,
@@ -125,7 +127,10 @@ export function SceneSvg({
           )) : null}
         </g>
         {replacementArtifact ? (
-          <ReplacementArtifactGhost artifact={replacementArtifact} offsetX={offsetX} offsetY={offsetY} />
+          <ReplacementArtifactGhost artifact={replacementArtifact} offsetX={offsetX} offsetY={offsetY} mode="replacement" affectedIds={affectedIds} />
+        ) : null}
+        {!replacementArtifact && patchPreviewArtifact ? (
+          <ReplacementArtifactGhost artifact={patchPreviewArtifact} baseArtifact={artifact} offsetX={offsetX} offsetY={offsetY} mode="patch" affectedIds={affectedIds} />
         ) : null}
         {activeStroke.length > 1 ? (
           <path
@@ -256,18 +261,28 @@ const replacementGhostShape = {
 
 function ReplacementArtifactGhost({
   artifact,
+  baseArtifact,
   offsetX,
-  offsetY
+  offsetY,
+  mode,
+  affectedIds
 }: {
   artifact: Artifact;
+  baseArtifact?: Artifact;
   offsetX: number;
   offsetY: number;
+  mode: 'replacement' | 'patch';
+  affectedIds: string[];
 }) {
   const nodes = [...artifact.nodes].sort((a, b) => a.zIndex - b.zIndex);
+  const modeProps = mode === 'replacement' ? { 'data-replacement-preview': 'true' } : { 'data-patch-preview': 'true' };
   return (
-    <g data-replacement-preview="true" pointerEvents="none" opacity="0.56">
-      {nodes.map((node) => <ReplacementNodeGhost key={node.id} node={node} offsetX={offsetX} offsetY={offsetY} />)}
-      {artifact.edges.map((edge) => <ReplacementEdgeGhost key={edge.id} artifact={artifact} edge={edge} offsetX={offsetX} offsetY={offsetY} />)}
+    <g {...modeProps} pointerEvents="none" opacity="0.56">
+      {nodes.map((node) => <ReplacementNodeGhost key={node.id} node={node} offsetX={offsetX} offsetY={offsetY} mode={mode} affected={affectedIds.includes(node.id)} />)}
+      {artifact.edges.map((edge) => <ReplacementEdgeGhost key={edge.id} artifact={artifact} edge={edge} offsetX={offsetX} offsetY={offsetY} mode={mode} affected={affectedIds.includes(edge.id)} />)}
+      {mode === 'patch' && baseArtifact ? (
+        <RemovedObjectGhosts baseArtifact={baseArtifact} previewArtifact={artifact} offsetX={offsetX} offsetY={offsetY} />
+      ) : null}
     </g>
   );
 }
@@ -275,22 +290,44 @@ function ReplacementArtifactGhost({
 function ReplacementNodeGhost({
   node,
   offsetX,
-  offsetY
+  offsetY,
+  mode,
+  affected
 }: {
   node: SceneNode;
   offsetX: number;
   offsetY: number;
+  mode: 'replacement' | 'patch';
+  affected: boolean;
 }) {
   const shifted = shiftNode(node, offsetX, offsetY);
+  const corners = cornerMetricsForNode(shifted);
+  const identityProps = mode === 'replacement' ? { 'data-replacement-node': node.id } : { 'data-patch-node': node.id };
   return (
     <g
-      data-replacement-node={node.id}
+      {...identityProps}
       data-primitive={node.primitive}
       data-x={node.bounds.x}
       data-y={node.bounds.y}
       data-width={node.bounds.width}
       data-height={node.bounds.height}
+      data-label={node.label}
     >
+      {affected ? (
+        <path
+          data-preview-halo={node.id}
+          d={continuousSquirclePath(
+            { x: shifted.bounds.x - 5, y: shifted.bounds.y - 5, width: shifted.bounds.width + 10, height: shifted.bounds.height + 10 },
+            corners.radius + 5,
+            corners.smoothing
+          )}
+          fill="none"
+          stroke="var(--lf-color-accent, var(--wf-color-accent))"
+          strokeWidth="4"
+          opacity="0.45"
+          pointerEvents="none"
+        />
+      ) : null}
       {node.primitive === 'ellipse' ? (
         <ellipse
           cx={shifted.bounds.x + shifted.bounds.width / 2}
@@ -303,11 +340,32 @@ function ReplacementNodeGhost({
         <path d={pathData(shifted)} {...replacementGhostShape} />
       ) : (
         <path
-          d={continuousSquirclePath(shifted.bounds, cornerMetricsForNode(shifted).radius, cornerMetricsForNode(shifted).smoothing)}
+          d={continuousSquirclePath(shifted.bounds, corners.radius, corners.smoothing)}
           {...replacementGhostShape}
         />
       )}
+      <GhostNodeLabel node={shifted} />
     </g>
+  );
+}
+
+function GhostNodeLabel({ node }: { node: SceneNode }) {
+  if (!node.label) return null;
+  const size = node.primitive === 'text' ? textFontSize(node.role) : 12;
+  return (
+    <text
+      data-ghost-node-label={node.id}
+      x={node.bounds.x + node.bounds.width / 2}
+      y={node.bounds.y + node.bounds.height / 2}
+      fontSize={size}
+      fontWeight={node.role === 'doc.title' ? 650 : 400}
+      textAnchor="middle"
+      dominantBaseline="middle"
+      fill="var(--lf-color-ink-muted, var(--wf-color-ink-muted))"
+      pointerEvents="none"
+    >
+      {node.label}
+    </text>
   );
 }
 
@@ -315,29 +373,128 @@ function ReplacementEdgeGhost({
   artifact,
   edge,
   offsetX,
-  offsetY
+  offsetY,
+  mode,
+  affected
 }: {
   artifact: Artifact;
   edge: SceneEdge;
   offsetX: number;
   offsetY: number;
+  mode: 'replacement' | 'patch';
+  affected: boolean;
 }) {
   const worldEndpoints = edgeEndpoints(artifact, edge);
   const endpoints = {
     from: { x: worldEndpoints.from.x - offsetX, y: worldEndpoints.from.y - offsetY },
     to: { x: worldEndpoints.to.x - offsetX, y: worldEndpoints.to.y - offsetY }
   };
+  const identityProps = mode === 'replacement' ? { 'data-replacement-edge': edge.id } : { 'data-patch-edge': edge.id };
   return (
     <g
-      data-replacement-edge={edge.id}
+      {...identityProps}
       data-kind={edge.kind}
       data-from-x={worldEndpoints.from.x}
       data-from-y={worldEndpoints.from.y}
       data-to-x={worldEndpoints.to.x}
       data-to-y={worldEndpoints.to.y}
+      data-label={edge.label}
     >
+      {affected ? (
+        <line
+          data-preview-halo={edge.id}
+          x1={endpoints.from.x}
+          y1={endpoints.from.y}
+          x2={endpoints.to.x}
+          y2={endpoints.to.y}
+          stroke="var(--lf-color-accent, var(--wf-color-accent))"
+          strokeWidth={(edge.strokeWidth ?? 2) + 5}
+          opacity="0.28"
+          strokeLinecap="round"
+          pointerEvents="none"
+        />
+      ) : null}
       <line x1={endpoints.from.x} y1={endpoints.from.y} x2={endpoints.to.x} y2={endpoints.to.y} {...replacementGhostShape} />
       {edge.kind === 'arrow' ? <path d={roughArrowheadPath(endpoints.from, endpoints.to, `${edge.id}:replacement`)} {...replacementGhostShape} /> : null}
+      {edge.label ? (
+        <text
+          data-ghost-edge-label={edge.id}
+          x={(endpoints.from.x + endpoints.to.x) / 2}
+          y={(endpoints.from.y + endpoints.to.y) / 2 - 6}
+          fontSize="12"
+          textAnchor="middle"
+          fill="var(--lf-color-ink-muted, var(--wf-color-ink-muted))"
+        >
+          {edge.label}
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
+const removalGhostShape = {
+  fill: 'none',
+  stroke: 'var(--lf-color-accent, var(--wf-color-accent))',
+  strokeWidth: 2,
+  strokeDasharray: '4 4',
+  vectorEffect: 'non-scaling-stroke',
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  opacity: 0.86
+} as const;
+
+function RemovedObjectGhosts({
+  baseArtifact,
+  previewArtifact,
+  offsetX,
+  offsetY
+}: {
+  baseArtifact: Artifact;
+  previewArtifact: Artifact;
+  offsetX: number;
+  offsetY: number;
+}) {
+  const remainingIds = new Set([
+    ...previewArtifact.nodes.map((node) => node.id),
+    ...previewArtifact.edges.map((edge) => edge.id)
+  ]);
+  const removedNodes = baseArtifact.nodes.filter((node) => !remainingIds.has(node.id));
+  const removedEdges = baseArtifact.edges.filter((edge) => !remainingIds.has(edge.id));
+  return (
+    <g data-patch-removals="true">
+      {removedNodes.map((node) => <RemovedNodeGhost key={`removed-node-${node.id}`} node={node} offsetX={offsetX} offsetY={offsetY} />)}
+      {removedEdges.map((edge) => <RemovedEdgeGhost key={`removed-edge-${edge.id}`} artifact={baseArtifact} edge={edge} offsetX={offsetX} offsetY={offsetY} />)}
+    </g>
+  );
+}
+
+function RemovedNodeGhost({ node, offsetX, offsetY }: { node: SceneNode; offsetX: number; offsetY: number }) {
+  const shifted = shiftNode(node, offsetX, offsetY);
+  const { x, y, width, height } = shifted.bounds;
+  return (
+    <g data-patch-remove-node={node.id} data-x={node.bounds.x} data-y={node.bounds.y}>
+      {node.primitive === 'ellipse' ? (
+        <ellipse cx={x + width / 2} cy={y + height / 2} rx={width / 2} ry={height / 2} {...removalGhostShape} />
+      ) : node.primitive === 'path' ? (
+        <path d={pathData(shifted)} {...removalGhostShape} />
+      ) : (
+        <path d={continuousSquirclePath(shifted.bounds, cornerMetricsForNode(shifted).radius, cornerMetricsForNode(shifted).smoothing)} {...removalGhostShape} />
+      )}
+      <path d={`M ${x + 4} ${y + 4} L ${x + width - 4} ${y + height - 4} M ${x + width - 4} ${y + 4} L ${x + 4} ${y + height - 4}`} {...removalGhostShape} />
+    </g>
+  );
+}
+
+function RemovedEdgeGhost({ artifact, edge, offsetX, offsetY }: { artifact: Artifact; edge: SceneEdge; offsetX: number; offsetY: number }) {
+  const worldEndpoints = edgeEndpoints(artifact, edge);
+  const from = { x: worldEndpoints.from.x - offsetX, y: worldEndpoints.from.y - offsetY };
+  const to = { x: worldEndpoints.to.x - offsetX, y: worldEndpoints.to.y - offsetY };
+  const midX = (from.x + to.x) / 2;
+  const midY = (from.y + to.y) / 2;
+  return (
+    <g data-patch-remove-edge={edge.id} data-from-x={worldEndpoints.from.x} data-from-y={worldEndpoints.from.y} data-to-x={worldEndpoints.to.x} data-to-y={worldEndpoints.to.y}>
+      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} {...removalGhostShape} />
+      <path d={`M ${midX - 6} ${midY - 6} L ${midX + 6} ${midY + 6} M ${midX + 6} ${midY - 6} L ${midX - 6} ${midY + 6}`} {...removalGhostShape} />
     </g>
   );
 }

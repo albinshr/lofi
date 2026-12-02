@@ -74,6 +74,13 @@
   check(Boolean(document.querySelector('[data-node-id="cta"]')), 'compact round-trip replacement is not rendered after apply');
   check(history()?.versions.length === 2, `compact round-trip did not create exactly one applied version: ${history()?.versions.length}`);
 
+  const wfEdit = host.sceneWf().replace('Round trip', 'Count check');
+  const countStaged = await host.replaceWf(wfEdit);
+  check(countStaged.ok, `replaceWf count-check patch did not stage: ${countStaged.message}`);
+  check(document.querySelector('.preview-panel')?.textContent.includes('Entire current artifact (1 object)'), `replacement affected-target count is wrong: ${document.querySelector('.preview-panel')?.textContent}`);
+  const countCanceled = await host.cancelPreview();
+  check(countCanceled.ok, `replaceWf count-check preview did not cancel: ${countCanceled.message}`);
+
   if (failures.length) throw new Error(failures.join('; '));
   return 'patch-validation regression checks passed';
 })()

@@ -16,9 +16,10 @@ interface SelectionContextBarProps {
   parentLabel: string | null;
   onCorrectPrimitive: (primitive: CorrectablePrimitive) => void;
   onCommitField: (field: EditableField, value: string) => void;
+  onCreateIntentNote?: () => void;
 }
 
-export function SelectionContextBar({ node, parentLabel, onCorrectPrimitive, onCommitField }: SelectionContextBarProps) {
+export function SelectionContextBar({ node, parentLabel, onCorrectPrimitive, onCommitField, onCreateIntentNote }: SelectionContextBarProps) {
   const correctable = Boolean(node.rawStroke?.length) && primitiveOptions.some((option) => option.id === node.primitive);
   const templateLocked = node.source === 'template';
 
@@ -84,6 +85,9 @@ export function SelectionContextBar({ node, parentLabel, onCorrectPrimitive, onC
       </label>
       <span className="selection-meta">{Math.round(node.bounds.width)} × {Math.round(node.bounds.height)}</span>
       {parentLabel ? <span className="selection-meta">Inside {parentLabel}</span> : null}
+      {onCreateIntentNote ? (
+        <button type="button" aria-label="Create intent note" title="Create intent note (C)" onClick={onCreateIntentNote}>Note</button>
+      ) : null}
     </section>
   );
 }

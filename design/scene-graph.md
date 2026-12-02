@@ -129,6 +129,8 @@ Required node fields:
 
 Optional style fields include `stroke`, `fill`, `strokeWidth`, `cornerRadius`, and `cornerSmoothing`. Omit corner fields when the role-based visual hierarchy should choose them.
 
+All bounds and layout numbers are scene/template units. Design documents sometimes denote those units as `px`; they are not viewport CSS pixels or device pixels. `layout.sizeQuantum` is stable provenance recording the scene-unit quantum used when the node was created or quantized. It must not vary with camera zoom and must be preserved through sync, export, and handoff unless the user or an approved scene mutation intentionally resizes the object.
+
 Recognized wireframe controls use ordinary primitives plus semantic roles rather than separate node types:
 
 | Control | Primitive | Role | Optional state |

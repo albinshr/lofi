@@ -31,11 +31,14 @@ try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     try {
       const page = await context.newPage();
+      const pageErrors = [];
+      page.on('pageerror', (error) => pageErrors.push(error instanceof Error ? error.message : String(error)));
       await page.goto(baseUrl);
       await page.evaluate(() => localStorage.clear());
       await page.reload();
       await page.waitForFunction(() => window.lofiHost?.format === 'lofi-host-api/v1');
       const result = await page.evaluate(readFileSync(join(browserDir, file), 'utf8'));
+      if (pageErrors.length > 0) throw new Error(`browser page error(s): ${pageErrors.join(' | ')}`);
       console.log(`PASS ${file}: ${result}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

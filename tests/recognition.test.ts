@@ -105,14 +105,16 @@ describe('shape recognition fixtures', () => {
   });
 
 
-  it('recognizes the same screen-size box at deep zoom using world coordinates', () => {
-    const zoom = 8;
-    const canonical = rectanglePoints(0, 0, 100, 100, 0);
-    const world = canonical.map((point) => ({ x: 1000 + point.x / zoom, y: -2000 + point.y / zoom }));
-    const [result] = recognizeStrokeAtZoom(stroke(world), zoom);
-    expect(result.kind).toBe('box');
-    expect(result.bounds.width * zoom).toBeCloseTo(96, 5);
-    expect(result.bounds.height * zoom).toBeCloseTo(96, 5);
+  it('emits identical quantized scene-space output for the same world stroke at zooms .5/1/2/8', () => {
+    const input = stroke(rectanglePoints(1000, -2000, 103, 97, 0));
+    const expected = recognizeStroke(input);
+    for (const zoom of [0.5, 1, 2, 8]) {
+      expect(recognizeStrokeAtZoom(input, zoom)).toEqual(expected);
+    }
+    expect(expected[0]).toMatchObject({
+      kind: 'box',
+      bounds: { width: 96, height: 96 }
+    });
   });
 
   it('quantizes 103×97 square-like input to 96×96', () => {
@@ -247,7 +249,7 @@ describe('shape recognition fixtures', () => {
     expect(recognizeStroke(stroke(circlePoints(120, 120, 44)))[0]).toMatchObject({ component: 'circle', primitive: 'ellipse' });
   });
 
-  it('recognizes large viewport-ratio rectangles as screen frames', () => {
+  it('recognizes large device-ratio rectangles as screen frames', () => {
     const [mobile] = recognizeStroke(stroke(rectanglePoints(40, 40, 390, 844, 0)));
     expect(mobile).toMatchObject({ component: 'screen_frame', primitive: 'group', role: 'screen.mobile' });
 

@@ -89,14 +89,28 @@ function rebaseGeneratedArtifactIds(base: Artifact, generated: Artifact, reserve
   const replacement = structuredClone(generated);
   let nextNode = Math.max(Number(base.metadata.nextNode ?? 1), nextCounter(base.nodes.map((node) => node.id), 'n'));
   let nextEdge = Math.max(Number(base.metadata.nextEdge ?? 1), nextCounter(base.edges.map((edge) => edge.id), 'e'));
+  let nextNote = Math.max(Number(base.metadata.nextNote ?? 1), nextCounter((base.intentNotes ?? []).map((note) => note.id), 'c'));
   const usedIds = new Set(reservedIds);
   for (const node of base.nodes) usedIds.add(node.id);
   for (const edge of base.edges) usedIds.add(edge.id);
-  const nodeIds = new Map<string, string>();
+  for (const note of base.intentNotes ?? []) usedIds.add(note.id);
 
+  const notes = replacement.intentNotes ?? [];
+  const incomingCounts = new Map<string, number>();
+  for (const object of [...replacement.nodes, ...replacement.edges, ...notes]) {
+    if (object.id) incomingCounts.set(object.id, (incomingCounts.get(object.id) ?? 0) + 1);
+  }
+  const preservedIds = new Set<string>();
+  for (const [id, count] of incomingCounts) {
+    if (count === 1 && !usedIds.has(id)) preservedIds.add(id);
+  }
+  for (const id of preservedIds) usedIds.add(id);
+
+  const nodeIds = new Map<string, string>();
+  const edgeIds = new Map<string, string>();
   for (const node of replacement.nodes) {
     let id = node.id;
-    if (!id || usedIds.has(id)) {
+    if (!id || !preservedIds.has(id)) {
       do {
         id = `n${nextNode}`;
         nextNode += 1;
@@ -108,14 +122,26 @@ function rebaseGeneratedArtifactIds(base: Artifact, generated: Artifact, reserve
   }
   for (const edge of replacement.edges) {
     let id = edge.id;
-    if (!id || usedIds.has(id)) {
+    if (!id || !preservedIds.has(id)) {
       do {
         id = `e${nextEdge}`;
         nextEdge += 1;
       } while (usedIds.has(id));
     }
     usedIds.add(id);
+    edgeIds.set(edge.id, id);
     edge.id = id;
+  }
+  for (const note of notes) {
+    let id = note.id;
+    if (!id || !preservedIds.has(id)) {
+      do {
+        id = `c${nextNote}`;
+        nextNote += 1;
+      } while (usedIds.has(id));
+    }
+    usedIds.add(id);
+    note.id = id;
   }
   for (const node of replacement.nodes) {
     if (node.parentId) node.parentId = nodeIds.get(node.parentId) ?? node.parentId;
@@ -124,8 +150,14 @@ function rebaseGeneratedArtifactIds(base: Artifact, generated: Artifact, reserve
     if (edge.fromId) edge.fromId = nodeIds.get(edge.fromId) ?? edge.fromId;
     if (edge.toId) edge.toId = nodeIds.get(edge.toId) ?? edge.toId;
   }
+  for (const note of notes) {
+    note.targetIds = note.targetIds.map((targetId) => nodeIds.get(targetId) ?? edgeIds.get(targetId) ?? targetId);
+  }
   replacement.metadata.nextNode = Math.max(nextNode, nextCounter(replacement.nodes.map((node) => node.id), 'n'));
   replacement.metadata.nextEdge = Math.max(nextEdge, nextCounter(replacement.edges.map((edge) => edge.id), 'e'));
+  if (notes.length > 0 || replacement.metadata.nextNote !== undefined) {
+    replacement.metadata.nextNote = Math.max(nextNote, Number(replacement.metadata.nextNote ?? 1), nextCounter(notes.map((note) => note.id), 'c'));
+  }
   return replacement;
 }
 

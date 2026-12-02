@@ -101,6 +101,7 @@ export interface ArtifactMetadata {
   updatedBy: Source;
   nextNode: number;
   nextEdge: number;
+  nextNote?: number;
   [key: string]: string | number | undefined;
 }
 

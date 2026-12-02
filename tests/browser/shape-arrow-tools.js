@@ -62,7 +62,7 @@
   const box = scene().nodes.at(-1);
   check(box?.primitive === 'box' && (box?.role ?? 'unknown') === 'unknown', `rectangle became ${box?.primitive}/${box?.role}, expected box/unknown`);
 
-  await drag(rectangleStroke(220, -120, 36, 36));
+  await drag(rectangleStroke(220, -120, 20, 20));
   const checkbox = scene().nodes.at(-1);
   check(checkbox?.role === 'checkbox' && checkbox?.state === 'unchecked', `small square became ${checkbox?.role}/${checkbox?.state}, expected checkbox/unchecked`);
 

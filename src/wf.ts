@@ -8,14 +8,14 @@ const STATUSES = new Set<Status>(['draft', 'proposed', 'refined']);
 const INTENTS = new Set<Intent>(['artifact', 'command', 'parameter', 'target', 'context', 'unknown']);
 const KINDS = new Set<Artifact['kind']>(['ui-wireframe', 'architecture', 'flow', 'design-doc', 'ai-rd-system', 'mixed']);
 const TEMPLATES = new Set<Artifact['template']>(['mobile', 'tablet', 'desktop', 'design']);
-const ALLOCATION_METADATA = new Set(['nextNode', 'nextEdge', 'nextNote', 'approvedVersionId']);
+const OMITTED_METADATA = new Set(['nextNode', 'nextEdge', 'approvedVersionId']);
 const NOTE_STATUSES = new Set(['open', 'queued', 'interpreting', 'preview-ready', 'applied', 'dismissed', 'stale']);
 
 type OptionEntries = Array<[string, string]>;
 
 export function serializeWf(artifact: Artifact): string {
   const metadata = Object.entries(artifact.metadata)
-    .filter(([key, value]) => value !== undefined && !ALLOCATION_METADATA.has(key) && !(value === 'user' && (key === 'createdBy' || key === 'updatedBy')))
+    .filter(([key, value]) => value !== undefined && !OMITTED_METADATA.has(key) && !(value === 'user' && (key === 'createdBy' || key === 'updatedBy')))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => option(key, primitiveText(value as string | number)));
   const artifactFields = [
@@ -74,7 +74,7 @@ export function serializeWf(artifact: Artifact): string {
       note.id,
       note.status,
       formatNumber(note.createdRev),
-      note.targetIds.join(','),
+      note.targetIds.map(encodeTargetId).join(','),
       note.anchor ? anchorText(note.anchor) : '',
       note.body,
       ...options
@@ -205,7 +205,7 @@ function parseNote(parts: string[], line: number): Record<string, unknown> {
     id,
     body,
     createdRev,
-    targetIds: targetIdsText ? targetIdsText.split(',').filter(Boolean) : []
+    targetIds: targetIdsText ? targetIdsText.split(',').map((targetId) => decodeTargetId(targetId, line)) : []
   };
   if (status !== 'open') note.status = status;
   if (anchorText2) note.anchor = parseAnchorPoint(anchorText2, line);
@@ -225,6 +225,21 @@ function parseNote(parts: string[], line: number): Record<string, unknown> {
   }
   if (Object.keys(resolution).length > 0) note.resolution = resolution;
   return note;
+}
+
+// Inside c-record target lists, percent-encoding keeps commas and literal percent signs unambiguous.
+function encodeTargetId(id: string): string {
+  return encodeURIComponent(id);
+}
+
+function decodeTargetId(value: string, line: number): string {
+  if (!value) throw new Error(`.wf line ${line}: intent note target id is empty`);
+  if (/%(?![0-9A-Fa-f]{2})/.test(value)) throw new Error(`.wf line ${line}: malformed percent-encoded intent note target id`);
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new Error(`.wf line ${line}: malformed percent-encoded intent note target id`);
+  }
 }
 
 function applyObjectOptions(target: CompactNode | CompactEdge, entries: OptionEntries, isNode: boolean, line: number): void {

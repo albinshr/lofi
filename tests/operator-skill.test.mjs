@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const skill = readFileSync('skills/lofi/SKILL.md', 'utf8');
+
+describe('LoFi operator skill contract', () => {
+  it('teaches the required agent safety boundary and core operations', () => {
+    for (const required of [
+      'stage_scene_patch',
+      'implementation_handoff',
+      'baseRev',
+      'import_website',
+      'import_scene',
+      'replace_wf',
+      'get_scene_diff',
+      'sourceNoteId',
+      'targetIds',
+      'never',
+      'preview'
+    ]) {
+      expect(skill.toLowerCase()).toContain(required.toLowerCase());
+    }
+  });
+
+  it('does not instruct agents to bypass user application of previews', () => {
+    expect(skill).not.toMatch(/apply_staged_patch/);
+    expect(skill).toContain('Never bypass the preview boundary');
+  });
+
+  it('documents the trusted host fallback as a boundary rather than a hidden shortcut', () => {
+    expect(skill).toContain('window.lofiHost');
+    expect(skill).toMatch(/trusted|boundary|never/i);
+  });
+});

@@ -18,10 +18,33 @@ async function invokeJson(invokeCanvas, method, args = []) {
   return result(await invokeCanvas(method, compactArgs));
 }
 
+const SERVER_INSTRUCTIONS = `LoFi is a semantic correction canvas. Treat the canvas artifact as source of truth and keep the user in control.
+
+Core safety rules:
+- Never claim a scene mutation is applied merely because a tool staged it. Staging opens a canvas preview; only the user can apply or cancel it in the canvas.
+- There is intentionally no apply_staged_patch tool. Do not try to bypass that boundary.
+- Always stage patches with the current baseRev from the smallest useful read. If staging fails as stale, reread and rebase.
+- Prefer get_artifact_summary, get_scene_diff, get_viewport, get_selection, or get_packet over get_scene for routine synchronization.
+- Preserve user labels, naming, formatting, low-fi grayscale tokens, and explicit uncertainty.
+- When intent notes are present, read get_pending_intent_notes or the intent-notes resources. Treat targetIds as authoritative, include sourceNoteId provenance in patch operations when possible, and never mark notes resolved yourself.
+
+Creation fast paths:
+- For website input, fetch HTML outside the browser when possible and pass it to import_website in one call.
+- For screenshots or sketch images, act as the vision layer: reconstruct a compact semantic scene directly and call import_scene. Include device/screen group nodes when visible.
+- For direct whole-scene edits, read get_scene_wf, edit only needed lines while preserving ids and rev, then call replace_wf.
+- For targeted semantic changes, prefer stage_scene_patch over refine.
+
+Approval and implementation:
+- Use previous_version, next_version, compare, revert, and approve only as host-mediated review actions.
+- implementation_handoff fails while the working copy diverges from the approved immutable version. Reread summary instead of bypassing the failure.
+`;
+
 export function createLofiMcpServer(invokeCanvas) {
   const server = new McpServer({
     name: 'lofi-agent-space',
     version: '0.1.0'
+  }, {
+    instructions: SERVER_INSTRUCTIONS
   });
 
   const tool = (name, description, inputSchema, annotations, run) => {
@@ -45,6 +68,7 @@ export function createLofiMcpServer(invokeCanvas) {
       versions: summary.versions,
       preview: summary.preview,
       viewport: summary.viewport,
+      intentNotes: summary.intentNotes,
       status: summary.status
     });
   });
@@ -53,6 +77,8 @@ export function createLofiMcpServer(invokeCanvas) {
   noArgs('get_scene_wf', 'Read the full scene in token-efficient line-oriented .wf format for direct whole-scene editing.', 'sceneWf');
   noArgs('get_selection', 'Read the IDs currently selected on the canvas.', 'selection');
   noArgs('get_viewport', 'Read the camera, screen size, and world-space viewport rectangle.', 'viewport');
+  noArgs('get_intent_notes', 'Read all structured object-anchored intent notes with status, targets, creation revisions, and resolution provenance.', 'intentNotes');
+  noArgs('get_pending_intent_notes', 'Read queued, interpreting, preview-ready, or stale intent notes awaiting agent/user resolution. Treat targetIds as authoritative and preserve sourceNoteId provenance.', 'pendingIntentNotes');
 
   tool('get_scene_diff', 'Read only changes since a known immutable scene revision. Falls back with an error when that revision is unavailable.', {
     sinceRev: z.number().int().nonnegative().describe('Known artifact revision to diff against')
@@ -128,6 +154,8 @@ export function createLofiMcpServer(invokeCanvas) {
   jsonResource('artifact-scene', 'lofi://artifact/current/scene', 'Compact full scene', 'scene');
   jsonResource('artifact-viewport', 'lofi://artifact/current/viewport', 'Live viewport state', 'viewport');
   jsonResource('artifact-selection', 'lofi://artifact/current/selection', 'Current selection IDs', 'selection');
+  jsonResource('artifact-intent-notes', 'lofi://artifact/current/intent-notes', 'All structured intent notes', 'intentNotes');
+  jsonResource('artifact-pending-intent-notes', 'lofi://artifact/current/pending-intent-notes', 'Pending structured intent notes', 'pendingIntentNotes');
   server.registerResource('artifact-scene-wf', 'lofi://artifact/current/scene.wf', { description: 'Line-oriented .wf scene', mimeType: 'text/plain' }, async () => ({
     contents: [{ uri: 'lofi://artifact/current/scene.wf', mimeType: 'text/plain', text: await invokeCanvas('sceneWf') }]
   }));

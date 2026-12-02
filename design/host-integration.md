@@ -24,39 +24,58 @@ LoFi renders inside a host-provided tab, panel, webview, or companion window. It
 - Capture drawing shortcuts only while the wireframe surface is focused.
 - Store the artifact scene graph in host-appropriate workspace storage.
 - Prefer direct MCP sync when the host supports MCP.
-- Treat MCP writes as staged proposals; apply them only after explicit user confirmation in the host conversation or wireframe surface.
+- Treat MCP scene-content edits as staged proposals; only preview application mutates geometry. Treat version navigation, approval, revert, and preview discard as explicit host-mediated review operations, not hidden autonomous calls.
 - Without MCP, use the smallest portable send packet the host can transport.
 - Use the best available host mechanism for sending context to the active agent.
 
 ### Intent-note transport
 
-Intent notes use capability-dependent activation because a passive MCP server cannot always wake the host agent:
+The current implementation cannot reliably wake a passive MCP host. The canvas **Send batch** action queues the notes, dispatches an in-page `lofi:intent-notes-queued` event, sends a best-effort `intentNotesQueued` bridge event when a bridge socket is connected, and prepares a manual host prompt, attempting to copy it to the clipboard. The agent-space server does not currently convert that bridge event into an MCP notification, so hosts must either poll or receive the manual prompt.
 
-1. **Notification-capable host:** emit a compact `intentNotesQueued` notification with artifact id, visual scene revision, note ids, and count.
-2. **Bridge-connected host without notifications:** forward the same event over the local canvas bridge when the bridge supports events; otherwise keep it queued for polling.
-3. **MCP polling host:** expose pending notes through `get_pending_intent_notes`, `get_intent_notes`, packet projections, or the `lofi://artifact/current/intent-notes` resource.
-4. **Manual fallback:** copy or display a concise host-conversation prompt: “Process the queued LoFi intent notes. Read the current packet, interpret each note against its explicit targetIds, stage a preview patch, and do not mutate the scene directly.”
+- **MCP polling:** read pending notes through `get_pending_intent_notes`, `get_intent_notes`, or the `lofi://artifact/current/intent-notes` and `lofi://artifact/current/pending-intent-notes` resources. Packet projections can also carry active `intentNotes`, but they are not a substitute for the pending-note read when status filtering matters.
+- **Manual fallback:** copy or display a concise host-conversation prompt: “Process the queued LoFi intent notes. Read the current packet, interpret each note against its explicit targetIds, stage one preview patch with sourceNoteId provenance, and do not mutate the scene directly.”
 
-Never claim the agent was triggered when only a queue event was stored. Open-ended conversation remains in the host chat; intent notes carry structured correction intent and review status.
+Never claim the agent was triggered when only a queue event was stored or emitted. Open-ended conversation remains in the host chat; intent notes carry structured correction intent and review status.
+
+Implemented note lifecycle:
+
+1. A user-authored note starts as `open` with explicit `targetIds` and `createdRev`.
+2. The canvas **Send batch** button, or trusted host fallback `sendIntentNotes()`, changes open notes to `queued`, emits the queue event when a bridge event channel exists, and prepares a manual host prompt. This does not prove that any agent was triggered.
+3. Agents read notes through `get_intent_notes`, `get_pending_intent_notes`, the matching MCP resources, or `window.lofiHost.intentNotes()` / `pendingIntentNotes()`. Packet projections can carry active notes, but pending reads are the status-filtered path and include `queued`, `interpreting`, `preview-ready`, and `stale` notes.
+4. When a staged patch carries `sourceNoteId` provenance on a patch operation or accepted explanation field, the canvas marks the referenced unresolved notes `preview-ready`. The patch is still only a preview.
+5. Applying that preview marks the referenced notes `applied` and records resolution provenance (`rev`, `versionId`, `summary`, and `confidence`). If that preview is canceled or replaced before application, the referenced unresolved notes reopen as `open` and their resolution is cleared.
+6. `interpreting`, `stale`, and `dismissed` are valid serialized statuses and can appear in imported or persisted artifacts. The current runtime does not automatically move notes into `interpreting` or `stale`. Apart from trusted-host `sendIntentNotes()` queueing open notes, the MCP/host API exposes no note-status mutation tools; in particular, agents cannot mark notes interpreting, stale, dismissed, applied, or resolved. Do not claim those transitions unless the canvas lifecycle above actually changed the note.
+7. Implementation handoff is blocked while `open`, `queued`, `interpreting`, `preview-ready`, or `stale` notes remain. `applied` and `dismissed` notes do not block handoff and remain as audit metadata in the scene.
 
 ### Cross-agent MCP bridge
 
-`npm run agent-space` builds the standalone canvas, serves it from `127.0.0.1` (default port `4174`), and exposes a tokenized Streamable HTTP MCP endpoint from the same process. The browser canvas remains the scene authority. MCP calls are forwarded to the open canvas over a tokenized WebSocket control channel and execute through the normal `window.lofiHost` implementation, so recognition, patch validation, revision checks, previews, versions, and persistence are not duplicated in the server.
+`npm run agent-space` builds the standalone canvas, serves it from `127.0.0.1` (default port `4174`), and exposes a tokenized Streamable HTTP MCP endpoint from the same process. The browser canvas remains the scene authority. MCP calls are forwarded to the open canvas over a per-process WebSocket control channel and execute through the normal `window.lofiHost` implementation, so recognition, patch validation, revision checks, previews, versions, and persistence are not duplicated in the server.
+
+Local credential boundary:
+
+- By default the stable MCP bearer token is generated and stored at `~/.config/lofi/agent-space.json` and embedded in `~/.config/lofi/mcp-config.generated.json`, both written with user-only permissions where the platform supports them. The stored default remains stable across restarts; `LOFI_BRIDGE_TOKEN` replaces it for a process. The tokenized MCP URL is a local control capability: its holder can read the artifact, generate or import content, stage or discard previews, navigate or revert versions, approve artifacts, and read implementation handoff. It cannot apply a staged scene patch through MCP. The stable MCP token is not embedded in canvas HTML or the canvas WebSocket bootstrap.
+- Loopback binding, exact Host validation, and browser Origin checks narrow exposure to network or cross-origin abuse. They do not protect against software already running as the same OS user; treat both the MCP token and canvas key as local capabilities, not as proof of user identity.
+- The canvas access key in the printed `/?k=...` URL and the WebSocket bootstrap path are random per agent-space process. Only an exact key match on the served canvas route receives HTML with the bootstrap injected. Unkeyed and wrong-key requests receive the static canvas without the bootstrap path or credentials, so they cannot use the live bridge merely by loading `/`.
+- The key gates bridge-bootstrap injection only. It is not access control for static canvas use or `window.lofiHost` inside that page, not a sandbox, and not a substitute for keeping the stable MCP token private. Treat a leaked key as a live canvas-control capability for actors that can reach the loopback service until that agent-space process exits.
+- `~/.config/lofi/canvas-bridge.json` records the keyed canvas URL and per-process WebSocket URL for trusted local discovery. It is user-private where supported, intentionally omits the stable MCP token, and is removed on clean shutdown.
 
 Bridge behavior:
 
-- Any MCP-capable agent space can use the same endpoint after the user configures the tokenized URL.
-- The token is local bearer capability. It is stored user-only at `~/.config/lofi/agent-space.json` by default and can be overridden with `LOFI_BRIDGE_TOKEN`.
-- Keep one canvas connected per agent-space port. When a replacement tab connects, it becomes the control authority and the stale canvas is displaced, so two independent local copies cannot diverge silently.
+- Any MCP-capable agent space can use the same endpoint after the user configures it. Direct HTTP hosts can copy the `mcpServers.lofi` entry from the generated user-private config into their own private configuration.
+- Keep one canvas connected per agent-space port. When a replacement tab or webview connects, it becomes the control authority and the stale canvas is displaced, so two independent local copies cannot diverge silently.
 - MCP reads and staged writes update the visible canvas immediately; no refresh or background full-scene synchronization is needed.
-- MCP exposes reads, generation/import, refinement staging, version navigation, approval, and implementation handoff. It does not expose staged-patch application because the protocol cannot prove that the user confirmed; the canvas **Apply preview** button remains the application boundary.
+- MCP exposes reads, generation/import, refinement staging, version navigation, approval, implementation handoff, and intent-note reads. It does not expose staged-patch application because the protocol cannot prove that the user confirmed; the canvas **Apply preview** button remains the application boundary.
 - If no canvas is connected, MCP calls fail with an explicit connection error instead of mutating hidden state.
 - The canvas displays bridge connectivity and current agent activity in a small status pill.
-- Streamable HTTP is the primary transport. `scripts/lofi-mcp-stdio.mjs <tokenized-mcp-url>` adapts the same tools for hosts that only spawn stdio MCP servers; it is a forwarding client of the running agent-space daemon, not a second scene authority.
+- Streamable HTTP is the primary transport. `scripts/lofi-mcp-stdio.mjs` adapts the same tools for hosts that only spawn stdio MCP servers; it is a forwarding client of the running agent-space daemon, not a second scene authority. With no tokenized argument it reads `~/.config/lofi/mcp-config.generated.json`. Resolution order is a first-argument URL, then `LOFI_MCP_URL`, then the generated config. Keep the overrides for compatibility, but do not normally pass the tokenized URL in argv because process listings can leak it. Environment variables can also be visible to same-user inspection or crash tooling.
 
 ### IDE webview extension
 
-For VS Code-compatible hosts (Devin, Windsurf, Cursor), `extension/` builds a minimal extension that opens LoFi in a webview panel beside the agent conversation. The extension injects the self-contained `dist/lofi.html` build, so the canvas needs no dev server inside the IDE. `npm run extension` rebuilds the bundle and packages `extension/lofi-canvas.vsix`; install it once with the IDE's `--install-extension` CLI and open it with the **LoFi: Open Canvas** command. The panel reuses one instance, keeps state while hidden, and persists scenes in the webview origin's local storage. This is the tier-1 host surface for local drawing; use the agent-space server URL when live MCP control is required, and keep the companion browser bridge below as the fallback for hosts without extension points.
+For VS Code-compatible hosts (Devin, Windsurf, Cursor), `extension/` builds a minimal extension that opens LoFi in a webview panel beside the agent conversation. The extension injects the self-contained `dist/lofi.html` build, so the canvas needs no dev server inside the IDE. `npm run extension` rebuilds the bundle and packages `extension/lofi-canvas.vsix`; install it once with the IDE's `--install-extension` CLI and open it with the **LoFi: Open Canvas** command.
+
+When a valid session file is available (normally because an agent space is running), the extension reads `~/.config/lofi/canvas-bridge.json`, validates its exact session shape, loopback URLs, matching port, and user-private file permissions where the platform exposes them, then injects only `window.lofiAgentBridgeConfig.url` with the per-process canvas WebSocket URL. It does not read `agent-space.json`, read the generated MCP config, or use the stable MCP token. If the session file is missing, malformed, non-private, or otherwise invalid, the webview receives the uninjected static build and remains local-only. The extension does not independently verify that the recorded PID is still alive. Discovery happens when the panel is created; start the agent space first, or close and reopen a panel that already opened in static mode.
+
+The panel reuses one instance, keeps state while hidden, and persists scenes in the webview origin's local storage. This is the tier-1 host surface for local drawing and, when a valid bridge session exists, live MCP control. Keep the companion browser bridge below as the fallback for hosts without extension points.
 
 ### Companion browser bridge
 
@@ -70,11 +89,13 @@ Read methods:
 - `sceneWf()` returns the full scene in the line-oriented `.wf` format when the agent will read or edit the whole scene as text.
 - `sceneDiff(sinceRev)` returns unchanged-object-free changes since a known immutable version revision, or fails when that revision is unavailable.
 - `selection()` returns the current selected object IDs.
-- `intentNotes()` is the planned intent-note MVP read method; it returns open and queued notes with explicit target ids. Do not advertise it in user-facing quickstarts until implemented.
+- `intentNotes()` returns all structured intent notes with explicit target ids, creation revision, status, and resolution provenance. Compact payloads omit the default `status: "open"`; treat a missing status as `open`.
+- `pendingIntentNotes()` returns only `queued`, `interpreting`, `preview-ready`, and `stale` notes awaiting agent/user resolution.
 - `packet(intent, projection, options?)` returns the standard `lofi-agent-packet/v1` payload. `summary` and `viewport` packets default to the live viewport unless `options.viewport` supplies another world-space rectangle.
 
 Mutation and review methods return promises. Await them before reading dependent state:
 
+- `sendIntentNotes()` queues all currently open intent notes and prepares the manual host prompt. It is a trusted companion-browser method, not an MCP tool, and does not guarantee that an agent was triggered.
 - `generate(prompt)` creates the first artifact on an empty board. If content already exists, it stages a replacement preview instead of overwriting the working copy. A standalone URL prompt imports the website instead.
 - `importScene(scene)` imports a tolerant compact scene for image or sketch reconstruction: nodes need only `x`, `y`, `width`, `height`; ids, primitives, edge endpoints, z-order, and style defaults are filled in. The agent is the vision layer; the canvas never interprets pixels.
 - `importWf(text)` imports a `.wf` scene. On an empty board it commits as v1; with content present it stages a replacement preview instead of overwriting the working copy.
@@ -86,7 +107,7 @@ Mutation and review methods return promises. Await them before reading dependent
 - `cancelPreview()` discards the active preview without changing the revision.
 - `previousVersion()`, `nextVersion()`, `compare()`, and `revert()` control version review.
 - `approve()` marks the active version ready for implementation.
-- `implementationHandoff()` returns the approved no-reprompt implementation brief as Markdown, including unresolved `doc.question` nodes. It fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes; approve the current version again or restore the approved version first.
+- `implementationHandoff()` returns the approved no-reprompt implementation brief as Markdown, including unresolved `doc.question` nodes. It fails while unresolved intent notes remain or while the working copy has unapproved node, edge, title, kind, template, or provenance changes. Address applicable notes through the preview lifecycle; otherwise keep handoff blocked and ask the user rather than silently implementing around them. For unapproved artifact changes, approve the current version again or restore the approved version first.
 
 Bridge rules:
 

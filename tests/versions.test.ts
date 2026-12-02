@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cloneArtifact, createArtifact, makeEdge, makeNode } from '../src/scene';
+import { cloneArtifact, createArtifact, makeEdge, makeIntentNote, makeNode } from '../src/scene';
 import {
   appendVersion,
   approveVersion,
@@ -54,6 +54,23 @@ describe('immutable version history', () => {
     const forward = stepVersion(back, 'next');
     expect(forward.activeVersionId).toBe('v2');
     expect(forward.versions).toHaveLength(2);
+  });
+
+  it('checkpoints note-only coordination changes even when the visual scene is equivalent', () => {
+    const artifact = artifactWithObjective();
+    const initial = createVersionHistory(artifact, 'generated', 'Initial');
+    const edited = cloneArtifact(artifact);
+    edited.intentNotes = [makeIntentNote('c1', 'close the feedback loop', artifact.rev, { targetIds: ['n1'], status: 'open' })];
+    edited.metadata.nextNote = 2;
+
+    const checkpointed = checkpointWorkingCopy(initial, edited);
+    expect(checkpointed.checkpoint?.rev).toBe(artifact.rev);
+    expect(checkpointed.history.versions).toHaveLength(2);
+    expect(checkpointed.history.activeVersionId).toBe('v2');
+
+    const unchanged = checkpointWorkingCopy(checkpointed.history, cloneArtifact(edited));
+    expect(unchanged.checkpoint).toBeUndefined();
+    expect(unchanged.history.versions).toHaveLength(2);
   });
 
   it('branches feedback from an older viewed version without deleting later versions', () => {

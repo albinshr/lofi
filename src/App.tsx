@@ -37,20 +37,20 @@ import {
   type Tool
 } from './interaction';
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
-import { exportSceneWf, loadAutosnapPreference, loadLocalPages, loadLocalVersionHistory, saveAutosnapPreference, saveLocalPages, saveLocalVersionHistory } from './persistence';
+import { exportSceneWf, flushPendingWrites, loadAutosnapPreference, loadLocalPages, loadLocalVersionHistory, saveAutosnapPreference, saveLocalPages, saveLocalVersionHistory } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { roughSquirclePath } from './rough';
-import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
+import { cloneArtifact, allocateEdgeId, allocateIntentNoteId, allocateNodeId, makeEdge, makeIntentNote, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, isScreenNode, type ScreenKind } from './screens';
 import { textFontSize, textLayout } from './text';
-import { applyPatch, type PatchOp, type RefinementPreview, type ScenePatch } from './agent';
+import { applyPatchWithResult, type IntentNotePreviewGroup, type PatchOp, type RefinementPreview, type ScenePatch } from './agent';
 import { buildFeedbackRefinement } from './feedback';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from './project';
 import { fetchWebsiteHtml, generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
 import { normalizeImportedScene } from './sceneimport';
 import { createAgentPacket, diffArtifacts, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions, type SceneDiff } from './serialization';
 import { parseWf, serializeWf } from './wf';
-import { connectAgentBridge, type AgentBridgeStatus } from './agentBridge';
+import { connectAgentBridge, type AgentBridgeEventSender, type AgentBridgeStatus } from './agentBridge';
 import type { LofiHostApi, LofiHostPatchExplanation, LofiHostResult, LofiHostSummary, LofiHostViewport } from './host';
 import {
   appendVersion,
@@ -69,7 +69,7 @@ import {
   type ArtifactVersion,
   type VersionHistory
 } from './versions';
-import type { Artifact, Bounds, Point, SceneNode, StrokePoint } from './types';
+import type { Artifact, Bounds, IntentNote, Point, SceneNode, StrokePoint } from './types';
 
 const tools: Array<{ id: Tool; label: string; shortcut: string }> = [
   { id: 'select', label: 'Select', shortcut: 'V' },
@@ -85,6 +85,20 @@ interface TextEditing {
   y: number;
   value: string;
   role: string;
+}
+
+interface IntentNoteComposer {
+  noteId: string | null;
+  targetId: string;
+  targetLabel: string;
+  x: number;
+  y: number;
+  value: string;
+}
+
+interface IntentTarget {
+  label: string;
+  point: Point;
 }
 
 const TEXT_MAX_WIDTH = 480;
@@ -104,6 +118,7 @@ export default function App() {
   const [marquee, setMarquee] = useState<{ start: Point; current: Point } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [editingText, setEditingText] = useState<TextEditing | null>(null);
+  const [intentComposer, setIntentComposerState] = useState<IntentNoteComposer | null>(null);
   const [versionHistory, setVersionHistoryState] = useState<VersionHistory | null>(() => loadLocalVersionHistory(activePage(pagesState).artifact.id));
   const [feedback, setFeedbackState] = useState('');
   const [preview, setPreviewState] = useState<RefinementPreview | null>(null);
@@ -112,7 +127,10 @@ export default function App() {
   const [agentStatus, setAgentStatusState] = useState('');
   const [bridgeStatus, setBridgeStatusState] = useState<AgentBridgeStatus>({ state: 'off', message: 'Agent bridge off' });
   const [bridgeActivity, setBridgeActivityState] = useState('');
+  const [intentBatchMessage, setIntentBatchMessage] = useState('');
+  const [intentHostPrompt, setIntentHostPrompt] = useState('');
   const [showHotkeys, setShowHotkeys] = useState(false);
+  const [emptyStateDismissed, setEmptyStateDismissed] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const pagesStateRef = useRef(pagesState);
@@ -128,6 +146,7 @@ export default function App() {
   const cameraByPage = useRef(new Map<string, CameraState>());
   const strokeZoomRef = useRef(1);
   const editingTextRef = useRef<TextEditing | null>(null);
+  const intentComposerRef = useRef<IntentNoteComposer | null>(null);
   const versionHistoryRef = useRef<VersionHistory | null>(versionHistory);
   const feedbackRef = useRef(feedback);
   const previewRef = useRef<RefinementPreview | null>(preview);
@@ -135,6 +154,7 @@ export default function App() {
   const compareSideRef = useRef<'current' | 'previous'>(compareSide);
   const agentStatusRef = useRef(agentStatus);
   const hostActionsRef = useRef<LofiHostApi | null>(null);
+  const bridgeEventRef = useRef<AgentBridgeEventSender | null>(null);
   const clipboardRef = useRef<SceneClipboardFragment | null>(null);
   const pasteCountRef = useRef(0);
 
@@ -144,8 +164,10 @@ export default function App() {
   }
 
   function setPreview(next: RefinementPreview | null): void {
+    const previous = previewRef.current;
     previewRef.current = next;
     setPreviewState(next);
+    if (previous && previous !== next) reopenPreviewIntentNotes(previous);
   }
 
   function setCompareMode(next: boolean): void {
@@ -190,6 +212,10 @@ export default function App() {
   useEffect(() => {
     artifactRef.current = artifact;
   }, [artifact]);
+
+  useEffect(() => {
+    if (artifact.nodes.length > 0 || artifact.edges.length > 0) setEmptyStateDismissed(false);
+  }, [artifact.nodes.length, artifact.edges.length]);
 
   useEffect(() => {
     cameraRef.current = camera;
@@ -359,9 +385,12 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const activationTarget = isKeyboardActivationTarget(event.target);
       if (event.key === ' ') {
-        setSpaceDown(true);
-        if (!isTextInput(event.target)) event.preventDefault();
+        if (!activationTarget) {
+          setSpaceDown(true);
+          event.preventDefault();
+        }
         return;
       }
       if (isTextInput(event.target)) return;
@@ -404,11 +433,16 @@ export default function App() {
         return;
       }
       if (!mod && key === 'enter' && previewRef.current) {
+        if (activationTarget) return;
         event.preventDefault();
         applyActivePreview();
         return;
       }
       if (!mod && !event.altKey && !event.isComposing) {
+        if (key === 'c') {
+          if (!event.repeat && openSelectionIntentComposer()) event.preventDefault();
+          return;
+        }
         const entry = tools.find(({ shortcut }) => shortcut.toLowerCase() === key);
         if (entry) setTool(entry.id);
         else if (key === 's' && !event.repeat) toggleAutosnap();
@@ -508,7 +542,10 @@ export default function App() {
   }
 
   function fitContent(): void {
-    applyCamera(fitCameraToArtifact(artifactRef.current, viewportSizeRef.current));
+    const compareBase = compareModeRef.current && compareSideRef.current === 'previous'
+      ? compareBaseVersion(versionHistoryRef.current)
+      : null;
+    applyCamera(fitCameraToArtifact(compareBase?.artifact ?? artifactRef.current, viewportSizeRef.current));
   }
 
   function prepareCameraForZoom(targetZoom: number): CameraState {
@@ -563,7 +600,7 @@ export default function App() {
   }
 
   function editingLocked(): boolean {
-    return compareMode;
+    return compareModeRef.current;
   }
 
   function commitScene(next: Artifact): void {
@@ -730,13 +767,13 @@ export default function App() {
     if (drag.type === 'resize') {
       const dx = point.x - drag.start.x;
       const dy = point.y - drag.start.y;
-      const next = resizeNode(drag.original, drag.id, drag.corner, dx, dy, !event.altKey, 8 / cameraRef.current.zoom);
+      const next = resizeNode(drag.original, drag.id, drag.corner, dx, dy, !event.altKey);
       dragRef.current = { ...drag, moved: true };
       setActiveArtifact(next);
       return;
     }
     if (drag.type === 'endpoint') {
-      const next = moveEdgeEndpoint(drag.original, drag.id, drag.end, point, 12 / cameraRef.current.zoom);
+      const next = moveEdgeEndpoint(drag.original, drag.id, drag.end, point);
       dragRef.current = { ...drag, moved: true };
       setActiveArtifact(next);
     }
@@ -798,7 +835,7 @@ export default function App() {
     if (distance(start, end) < 8 / cameraRef.current.zoom || editingLocked()) return;
     const next = cloneArtifact(artifactRef.current);
     const id = allocateEdgeId(next);
-    const radius = 12 / cameraRef.current.zoom;
+    const radius = 12;
     const { fromNode, toNode } = findEdgeConnections(next, start, end, radius);
     next.edges.push(makeEdge(id, 'arrow', start, end, {
       fromId: fromNode?.id ?? null,
@@ -815,13 +852,12 @@ export default function App() {
 
   function finishStroke(stroke: StrokePoint[], rawStroke: StrokePoint[] = stroke): void {
     if (stroke.length < 2 || editingLocked()) return;
-    const strokeZoom = strokeZoomRef.current;
-    const [result] = recognizeStrokeAtZoom(stroke, strokeZoom, { snap: autosnap });
+    const [result] = recognizeStrokeAtZoom(stroke, 1, { snap: autosnap });
     if (!result) return;
     const currentArtifact = artifactRef.current;
     const next = cloneArtifact(currentArtifact);
     const strokeWidth = 2;
-    const consumed = consumeControlMark(next, result, strokeZoom);
+    const consumed = consumeControlMark(next, result);
     if (consumed) {
       commitScene(next);
       setSelection([consumed.targetId]);
@@ -831,18 +867,18 @@ export default function App() {
       const id = allocateEdgeId(next);
       const from = result.from ?? stroke[0];
       const to = result.to ?? stroke[stroke.length - 1];
-      const { fromNode, toNode } = findEdgeConnections(next, from, to, 12 / strokeZoom);
+      const { fromNode, toNode } = findEdgeConnections(next, from, to, 12);
       const kind = edgeKindForConnection(next, result.kind, fromNode, toNode);
       next.edges.push(makeEdge(id, kind, from, to, {
         fromId: fromNode?.id ?? null,
         toId: toNode?.id ?? null,
-        fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, from, 12 / strokeZoom) : undefined,
-        toAnchor: toNode ? boundaryConnectionAnchor(toNode, to, 12 / strokeZoom) : undefined,
+        fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, from, 12) : undefined,
+        toAnchor: toNode ? boundaryConnectionAnchor(toNode, to, 12) : undefined,
         confidence: result.confidence,
         role: kind === 'arrow' ? 'unknown' : 'divider',
         strokeWidth
       }));
-      const menuId = kind === 'line' ? composeMenuIcon(next, id, strokeZoom) : null;
+      const menuId = kind === 'line' ? composeMenuIcon(next, id) : null;
       commitScene(next);
       setSelection([menuId ?? id]);
       return;
@@ -850,8 +886,8 @@ export default function App() {
 
     const id = allocateNodeId(next);
     const primitive = result.primitive ?? (result.kind === 'path' ? 'path' : result.kind);
-    const bounds = snapToSimilarSize(result, currentArtifact.nodes, 12 / strokeZoom);
-    const points = result.points.length ? simplifyPoints(result.points, 2 / strokeZoom) : undefined;
+    const bounds = snapToSimilarSize(result, currentArtifact.nodes, 12);
+    const points = result.points.length ? simplifyPoints(result.points, 2) : undefined;
     next.nodes.push(makeNode(id, primitive, bounds, {
       role: result.role ?? (primitive === 'image' ? 'image' : primitive === 'path' ? 'annotation' : 'unknown'),
       label: primitive === 'group' && result.role?.startsWith('screen.') ? `${result.role.slice(7)} screen` : '',
@@ -860,7 +896,7 @@ export default function App() {
       points,
       rawStroke,
       snapped: primitive !== 'path',
-      sizeQuantum: primitive !== 'path' ? 24 / strokeZoom : undefined,
+      sizeQuantum: primitive !== 'path' ? 24 : undefined,
       zIndex: primitive === 'group' ? 1 : 10 + next.nodes.length,
       style: { strokeWidth }
     }));
@@ -901,6 +937,148 @@ export default function App() {
     node[field] = clean;
     commitScene(next);
     setSelection([id]);
+  }
+
+  function setIntentComposer(next: IntentNoteComposer | null): void {
+    intentComposerRef.current = next;
+    setIntentComposerState(next);
+  }
+
+  function openSelectionIntentComposer(): boolean {
+    if (editingTextRef.current || intentComposerRef.current || editingLocked() || selection.length !== 1) return false;
+    const targetId = selection[0];
+    const target = intentTargetForId(artifactRef.current, targetId);
+    if (!target) return false;
+    setIntentComposer({
+      noteId: null,
+      targetId,
+      targetLabel: target.label,
+      x: target.point.x,
+      y: target.point.y,
+      value: ''
+    });
+    return true;
+  }
+
+  function openIntentNoteComposer(noteId: string): void {
+    if (editingTextRef.current || editingLocked()) return;
+    const currentArtifact = artifactRef.current;
+    const note = currentArtifact.intentNotes?.find((entry) => entry.id === noteId);
+    if (!note || note.status !== 'open' || note.resolution) return;
+    const targetId = note.targetIds.find((id) => intentTargetForId(currentArtifact, id)) ?? note.targetIds[0];
+    if (!targetId) return;
+    const target = intentTargetForId(currentArtifact, targetId);
+    const point = target?.point ?? note.anchor;
+    if (!point) return;
+    setIntentComposer({
+      noteId: note.id,
+      targetId,
+      targetLabel: target?.label ?? targetId,
+      x: point.x,
+      y: point.y,
+      value: note.body
+    });
+  }
+
+  function saveIntentComposer(): void {
+    const composer = intentComposerRef.current;
+    if (!composer) return;
+    const body = composer.value.trim();
+    if (!body) return;
+    const currentArtifact = artifactRef.current;
+    const next = cloneArtifact(currentArtifact);
+    const anchor = {
+      x: composer.x + 12 / cameraRef.current.zoom,
+      y: composer.y - 12 / cameraRef.current.zoom
+    };
+    if (composer.noteId) {
+      const note = next.intentNotes?.find((entry) => entry.id === composer.noteId);
+      if (!note || note.status !== 'open' || note.resolution) return;
+      note.body = body;
+      note.anchor = anchor;
+    } else {
+      const id = allocateIntentNoteId(next);
+      next.intentNotes = [
+        ...(next.intentNotes ?? []),
+        makeIntentNote(id, body, currentArtifact.rev, {
+          targetIds: [composer.targetId],
+          anchor,
+          status: 'open'
+        })
+      ];
+    }
+    setActiveArtifact(next);
+    setIntentComposer(null);
+  }
+
+  function deleteIntentComposerNote(): void {
+    const composer = intentComposerRef.current;
+    if (!composer?.noteId) return;
+    const next = cloneArtifact(artifactRef.current);
+    const remaining = (next.intentNotes ?? []).filter((note) => note.id !== composer.noteId || note.status !== 'open' || Boolean(note.resolution));
+    next.intentNotes = remaining.length > 0 ? remaining : undefined;
+    setActiveArtifact(next);
+    setIntentComposer(null);
+  }
+
+  function cancelIntentComposer(): void {
+    setIntentComposer(null);
+  }
+
+  function sendOpenIntentNotes(): LofiHostResult {
+    if (editingLocked()) return agentResult(false, 'Cannot send intent notes while compare mode locks editing.');
+    const currentArtifact = artifactRef.current;
+    const openNotes = (currentArtifact.intentNotes ?? []).filter((note) => note.status === 'open');
+    if (openNotes.length === 0) return agentResult(false, 'No open intent notes are available to send.');
+    const noteIds = openNotes.map((note) => note.id);
+    const next = cloneArtifact(currentArtifact);
+    for (const note of next.intentNotes ?? []) {
+      if (note.status === 'open') note.status = 'queued';
+    }
+    setActiveArtifact(next);
+
+    const eventPayload = {
+      artifactId: currentArtifact.id,
+      rev: currentArtifact.rev,
+      noteIds,
+      count: noteIds.length
+    };
+    const bridgeEventSent = bridgeEventRef.current?.('intentNotesQueued', eventPayload) ?? false;
+    window.dispatchEvent(new CustomEvent('lofi:intent-notes-queued', { detail: eventPayload }));
+    const prompt = manualIntentNotePrompt(noteIds);
+    setIntentHostPrompt(prompt);
+    const transportDetail = bridgeEventSent
+      ? 'A bridge event was emitted, but the agent may still need to poll or receive the manual prompt.'
+      : 'No agent was triggered; use MCP polling or copy the manual host prompt.';
+    setIntentBatchMessage(`Queued ${noteIds.length} intent ${noteIds.length === 1 ? 'note' : 'notes'}. ${transportDetail}`);
+    void copyTextToClipboard(prompt).then((copied) => {
+      setIntentBatchMessage(`Queued ${noteIds.length} intent ${noteIds.length === 1 ? 'note' : 'notes'}. ${copied ? 'Manual host prompt copied.' : 'Copy the manual host prompt below.'} ${transportDetail}`);
+    });
+    return agentResult(true, `Queued intent notes ${noteIds.join(', ')} for host processing. The agent has not been triggered automatically.`);
+  }
+
+  function copyIntentHostPrompt(): void {
+    if (!intentHostPrompt) return;
+    void copyTextToClipboard(intentHostPrompt).then((copied) => {
+      setIntentBatchMessage(copied ? 'Manual host prompt copied. Notes remain queued until a preview is applied or canceled.' : 'Could not access the clipboard; copy the manual host prompt text below.');
+    });
+  }
+
+  function hostIntentNoteList(pendingOnly: boolean) {
+    const currentArtifact = artifactRef.current;
+    const compact = toCompactArtifact(currentArtifact) as CompactArtifact & { intentNotes?: Array<Record<string, unknown>> };
+    const notes = (compact.intentNotes ?? [])
+      .map((note) => ({ targetIds: [], ...note, status: note.status ?? 'open' }))
+      .filter((note) => {
+        if (!pendingOnly) return true;
+        return note.status === 'queued' || note.status === 'interpreting' || note.status === 'preview-ready' || note.status === 'stale';
+      });
+    return {
+      format: 'lofi-intent-notes/v1' as const,
+      artifactId: currentArtifact.id,
+      rev: currentArtifact.rev,
+      notes
+    };
   }
 
   function setTextEditingState(next: TextEditing | null): void {
@@ -1055,6 +1233,10 @@ export default function App() {
   }
 
   function handleEscape(): void {
+    if (intentComposerRef.current) {
+      cancelIntentComposer();
+      return;
+    }
     if (showHotkeys) {
       setShowHotkeys(false);
       return;
@@ -1149,11 +1331,11 @@ export default function App() {
   function replaceWfArtifact(text: string): LofiHostResult {
     try {
       const replacement = parseWf(text);
-      const objectCount = artifactRef.current.nodes.length + artifactRef.current.edges.length;
+      const affectedTargets = [...artifactRef.current.nodes.map((node) => node.id), ...artifactRef.current.edges.map((edge) => edge.id)].sort();
       return stagePatch({ baseRev: replacement.rev, ops: [{ op: 'replaceArtifact', artifact: replacement }] }, {
         recognizedInput: [`edited .wf scene: ${replacement.title}`, `${replacement.nodes.length} nodes`, `${replacement.edges.length} edges`],
         inferredActions: [`replace the current artifact with edited .wf scene: ${replacement.title}`],
-        affectedTargets: objectCount > 0 ? [`Entire current artifact (${objectCount} objects)`] : [],
+        affectedTargets,
         confidence: 0.9,
         note: `replace with edited .wf scene: ${replacement.title}`
       });
@@ -1184,11 +1366,15 @@ export default function App() {
         for (const node of version.artifact.nodes) reservedIds.add(node.id);
         for (const edge of version.artifact.edges) reservedIds.add(edge.id);
       }
-      const replacementPreview = buildGeneratedReplacementPreview(artifactRef.current, generated, { reservedIds });
-      setCompareMode(false);
-      setCompareSide('current');
-      setPreview(replacementPreview);
-      return agentResult(true, 'Replacement preview ready. Apply it only if the current artifact should be replaced.');
+      try {
+        const replacementPreview = withComputedPreviewArtifact(artifactRef.current, buildGeneratedReplacementPreview(artifactRef.current, generated, { reservedIds }));
+        setCompareMode(false);
+        setCompareSide('current');
+        setPreview(replacementPreview);
+        return agentResult(true, 'Replacement preview ready. Apply it only if the current artifact should be replaced.');
+      } catch (error) {
+        return agentResult(false, `Replacement invalid: ${error instanceof Error ? error.message : 'unknown patch error'}`);
+      }
     }
 
     let history = versionHistoryRef.current;
@@ -1259,24 +1445,86 @@ export default function App() {
       return agentResult(false, 'Generate or draw an artifact before requesting refinement.');
     }
     setFeedback(feedbackText);
-    const nextPreview = buildFeedbackRefinement(artifactRef.current, feedbackText);
+    let nextPreview: RefinementPreview;
+    try {
+      nextPreview = withComputedPreviewArtifact(artifactRef.current, buildFeedbackRefinement(artifactRef.current, feedbackText));
+    } catch (error) {
+      return agentResult(false, `Patch invalid: ${error instanceof Error ? error.message : 'unknown patch error'}`);
+    }
     setCompareMode(false);
     setCompareSide('current');
     setPreview(nextPreview);
     return agentResult(true, nextPreview.patch.ops.length === 0 ? 'Preview ready with no safe changes.' : 'Preview ready. Apply it only if the interpretation is correct.');
   }
 
+  function reopenPreviewIntentNotes(currentPreview: RefinementPreview): void {
+    const noteIds = currentPreview.sourceNoteIds ?? [];
+    if (noteIds.length === 0) return;
+    const idSet = new Set(noteIds);
+    const currentArtifact = artifactRef.current;
+    if (!(currentArtifact.intentNotes ?? []).some((note) => idSet.has(note.id))) return;
+    const next = cloneArtifact(currentArtifact);
+    let changed = false;
+    for (const note of next.intentNotes ?? []) {
+      if (!idSet.has(note.id)) continue;
+      if (note.status !== 'queued' && note.status !== 'interpreting' && note.status !== 'preview-ready' && note.status !== 'stale') continue;
+      note.status = 'open';
+      delete note.resolution;
+      changed = true;
+    }
+    if (changed) setActiveArtifact(next);
+  }
+
+  function markIntentNotesPreviewReady(noteIds: string[]): void {
+    if (noteIds.length === 0) return;
+    const idSet = new Set(noteIds);
+    const currentArtifact = artifactRef.current;
+    if (!(currentArtifact.intentNotes ?? []).some((note) => idSet.has(note.id))) return;
+    const next = cloneArtifact(currentArtifact);
+    let changed = false;
+    for (const note of next.intentNotes ?? []) {
+      if (!idSet.has(note.id) || note.status === 'applied' || note.status === 'dismissed') continue;
+      if (note.status !== 'preview-ready') {
+        note.status = 'preview-ready';
+        changed = true;
+      }
+    }
+    if (changed) setActiveArtifact(next);
+  }
+
+  function resolveIntentNotesApplied(artifactValue: Artifact, noteIds: string[], resolution: { rev: number; versionId: string; summary: string; confidence: number }): void {
+    if (noteIds.length === 0) return;
+    const idSet = new Set(noteIds);
+    for (const note of artifactValue.intentNotes ?? []) {
+      if (!idSet.has(note.id) || note.status === 'dismissed') continue;
+      note.status = 'applied';
+      note.resolution = { ...resolution };
+    }
+  }
+
+  function withComputedPreviewArtifact(base: Artifact, previewValue: RefinementPreview): RefinementPreview {
+    if (previewValue.patch.ops.length === 0) return previewValue;
+    return {
+      ...previewValue,
+      resultArtifact: applyPatchWithResult(base, previewValue.patch).artifact
+    };
+  }
+
   function stagePatch(patch: ScenePatch, explanation: LofiHostPatchExplanation = {}): LofiHostResult {
     if (!patch || !Array.isArray(patch.ops)) return agentResult(false, 'A staged patch must include an ops array.');
-    if (patch.baseRev !== artifactRef.current.rev) {
-      return agentResult(false, `Patch is stale: baseRev ${patch.baseRev}, scene rev ${artifactRef.current.rev}. Read the current scene again.`);
-    }
+    let stagedResultArtifact: Artifact;
     try {
-      applyPatch(artifactRef.current, patch);
+      stagedResultArtifact = applyPatchWithResult(artifactRef.current, patch).artifact;
     } catch (error) {
-      return agentResult(false, `Patch invalid: ${error instanceof Error ? error.message : 'unknown patch error'}`);
+      const message = error instanceof Error ? error.message : 'unknown patch error';
+      if (message.startsWith('stale patch:')) {
+        return agentResult(false, `Patch is stale: baseRev ${patch.baseRev}, scene rev ${artifactRef.current.rev}. Read the current scene again.`);
+      }
+      return agentResult(false, `Patch invalid: ${message}`);
     }
     const stagedPatch = structuredClone(patch);
+    const sourceNoteIds = collectSourceNoteIds(stagedPatch, explanation);
+    const noteGroups = buildIntentNoteGroups(artifactRef.current, stagedPatch, explanation, sourceNoteIds);
     const nextPreview: RefinementPreview = {
       id: `host-preview-${artifactRef.current.rev}`,
       baseRev: artifactRef.current.rev,
@@ -1286,12 +1534,16 @@ export default function App() {
       uncertainty: explanation.uncertainty ?? [],
       changeList: explanation.changeList ?? [],
       patch: stagedPatch,
+      resultArtifact: stagedResultArtifact,
       confidence: explanation.confidence ?? 0.8,
-      note: explanation.note
+      note: explanation.note,
+      ...(sourceNoteIds.length > 0 ? { sourceNoteIds } : {}),
+      ...(noteGroups.length > 0 ? { noteGroups } : {})
     };
     setCompareMode(false);
     setCompareSide('current');
     setPreview(nextPreview);
+    markIntentNotesPreviewReady(sourceNoteIds);
     return agentResult(true, 'Patch preview ready. Apply it only if the interpretation is correct.');
   }
 
@@ -1304,10 +1556,19 @@ export default function App() {
       return agentResult(false, `Preview is stale: baseRev ${currentPreview.baseRev}, scene rev ${base.rev}. Request refinement again.`);
     }
     try {
-      const refined = applyPatch(base, currentPreview.patch);
+      const appliedPatch = applyPatchWithResult(base, currentPreview.patch);
+      const refined = appliedPatch.artifact;
       let history = versionHistoryRef.current ?? createVersionHistory(base, 'checkpoint', 'Initial working artifact');
       history = checkpointWorkingCopy(history, base).history;
-      refined.rev = nextRevisionNumber(history, base.rev);
+      if (appliedPatch.visualChanged) refined.rev = nextRevisionNumber(history, base.rev);
+      const versionId = `v${history.nextVersion}`;
+      const sourceNoteIds = currentPreview.sourceNoteIds ?? [];
+      resolveIntentNotesApplied(refined, sourceNoteIds, {
+        rev: refined.rev,
+        versionId,
+        summary: currentPreview.changeList[0] || currentPreview.inferredActions[0] || 'applied the intent-note preview',
+        confidence: currentPreview.confidence
+      });
       const replacement = currentPreview.patch.ops.some((op) => op.op === 'replaceArtifact');
       const appended = appendVersion(history, refined, {
         origin: replacement ? 'generated' : 'refinement',
@@ -1387,6 +1648,9 @@ export default function App() {
   }
 
   function approveCurrentVersion(): LofiHostResult {
+    if (compareModeRef.current && compareSideRef.current === 'previous') {
+      return agentResult(false, 'Exit the previous-version compare view before approving the current artifact.');
+    }
     if (artifactRef.current.nodes.length === 0 && artifactRef.current.edges.length === 0) {
       return agentResult(false, 'Generate or draw an artifact before approval.');
     }
@@ -1402,6 +1666,10 @@ export default function App() {
   function implementationHandoff(): LofiHostResult & { markdown?: string } {
     const history = versionHistoryRef.current;
     if (!history) return agentResult(false, 'No version history is available.');
+    const blockingWorkingNotes = unresolvedInstructionNotes(artifactRef.current);
+    if (blockingWorkingNotes.length > 0) {
+      return agentResult(false, `Implementation handoff is blocked by unresolved intent notes: ${blockingWorkingNotes.map((note) => note.id).join(', ')}`);
+    }
     const approved = history.approvedVersionId ? getVersion(history, history.approvedVersionId) : null;
     if (approved && !scenesEquivalent(approved.artifact, artifactRef.current)) {
       return agentResult(false, `Working copy has unapproved changes. Approve the current version again or restore ${approved.id} before implementation handoff.`);
@@ -1473,6 +1741,11 @@ export default function App() {
       } : null,
       compare: { mode: compareModeRef.current, side: compareSideRef.current },
       viewport: currentViewportState(),
+      intentNotes: {
+        total: currentArtifact.intentNotes?.length ?? 0,
+        open: (currentArtifact.intentNotes ?? []).filter((note) => note.status === 'open').length,
+        pending: (currentArtifact.intentNotes ?? []).filter((note) => note.status === 'queued' || note.status === 'interpreting' || note.status === 'preview-ready' || note.status === 'stale').length
+      },
       status: agentStatusRef.current
     };
   }
@@ -1494,6 +1767,7 @@ export default function App() {
       Promise.resolve(result).then((value) => {
         saveLocalPages(pagesStateRef.current);
         if (versionHistoryRef.current) saveLocalVersionHistory(versionHistoryRef.current);
+        flushPendingWrites();
         setTimeout(() => resolve(value), 0);
       }, reject);
     });
@@ -1508,6 +1782,9 @@ export default function App() {
       sceneDiff: sceneDiffSince,
       selection: () => [...selection],
       viewport: currentViewportState,
+      intentNotes: () => hostIntentNoteList(false),
+      pendingIntentNotes: () => hostIntentNoteList(true),
+      sendIntentNotes: () => hostAction(() => sendOpenIntentNotes()),
       packet: (intent, projection, options) => currentAgentPacket(intent, projection, options),
       generate: (prompt) => hostAction(() => generateInitialArtifact(prompt)),
       importWebsite: (url, html) => hostAction(() => importWebsiteArtifact(url, html)),
@@ -1536,6 +1813,9 @@ export default function App() {
       sceneDiff: (sinceRev) => requireHostActions().sceneDiff(sinceRev),
       selection: () => requireHostActions().selection(),
       viewport: () => requireHostActions().viewport(),
+      intentNotes: () => requireHostActions().intentNotes(),
+      pendingIntentNotes: () => requireHostActions().pendingIntentNotes(),
+      sendIntentNotes: () => requireHostActions().sendIntentNotes(),
       packet: (intent, projection, options) => requireHostActions().packet(intent, projection, options),
       generate: (prompt) => requireHostActions().generate(prompt),
       importWebsite: (url, html) => requireHostActions().importWebsite(url, html),
@@ -1564,7 +1844,10 @@ export default function App() {
   useEffect(() => connectAgentBridge({
     getApi: requireHostActions,
     onStatus: setBridgeStatusState,
-    onActivity: setBridgeActivityState
+    onActivity: setBridgeActivityState,
+    onEventChannel: (sender) => {
+      bridgeEventRef.current = sender;
+    }
   }), []);
 
   const activeVersion = versionHistory ? getActiveVersion(versionHistory) : null;
@@ -1578,16 +1861,49 @@ export default function App() {
   const hasNextVersion = activeVersionIndex >= 0 && activeVersionIndex < versionCount - 1;
   const approvedVersion = versionHistory?.approvedVersionId ? getVersion(versionHistory, versionHistory.approvedVersionId) : undefined;
   const workingCopyApproved = Boolean(approvedVersion && scenesEquivalent(approvedVersion.artifact, artifact));
-  const showVersionControls = Boolean(versionHistory && versionCount > 0 && hasContent);
+  const workingCopyDirty = Boolean(activeVersion && !scenesEquivalent(activeVersion.artifact, artifact));
+  const showVersionControls = Boolean(versionHistory && versionCount > 0);
+  const showFirstVersionApproval = Boolean(!versionHistory && hasContent);
+  const comparingPrevious = compareMode && compareSide === 'previous';
+  const compareStateText = comparingPrevious ? 'showing previous version' : 'showing current version';
+  const compareAriaLabel = compareMode ? `Compare with previous version: ${compareStateText}` : 'Compare with previous version';
+  const approveDisabled = workingCopyApproved || comparingPrevious;
   const editorMetrics = editingText ? measureTextEditor(editingText, camera, viewportSize) : null;
   const selectedNode = selection.length === 1 ? artifact.nodes.find((node) => node.id === selection[0]) : undefined;
   const selectedParent = selectedNode?.parentId ? artifact.nodes.find((node) => node.id === selectedNode.parentId) : undefined;
   const replacementOp = preview?.patch.ops.find((op): op is Extract<PatchOp, { op: 'replaceArtifact' }> => op.op === 'replaceArtifact');
-  const previewReplacementArtifact = useMemo(() => {
+  const previewPostPatchArtifact = useMemo(() => {
+    if (!preview) return null;
+    if (preview.resultArtifact) return preview.resultArtifact;
     if (!replacementOp) return null;
-    return hydrateCompactArtifact(replacementOp.artifact as Partial<CompactArtifact>);
-  }, [replacementOp]);
+    try {
+      return hydrateCompactArtifact(replacementOp.artifact as Partial<CompactArtifact>);
+    } catch {
+      return null;
+    }
+  }, [preview, replacementOp]);
   const replacementPreview = Boolean(replacementOp);
+  const intentPins = compareMode ? [] : (artifact.intentNotes ?? []).flatMap((note, index) => {
+    if (note.status === 'dismissed') return [];
+    const placement = intentNoteWorldPoint(artifact, note);
+    if (!placement) return [];
+    const screen = worldToScreen(placement.point, camera, viewportSize);
+    const stagger = index % 4;
+    return [{
+      note,
+      targetId: placement.targetId,
+      left: screen.x + 10 + stagger * 4,
+      top: screen.y - 12 - stagger * 3
+    }];
+  });
+  const intentComposerScreen = intentComposer ? worldToScreen({ x: intentComposer.x, y: intentComposer.y }, camera, viewportSize) : null;
+  const intentComposerPosition = intentComposerScreen ? {
+    left: clampOverlay(intentComposerScreen.x + 14, 12, viewportSize.width - 280),
+    top: clampOverlay(intentComposerScreen.y + 14, 68, viewportSize.height - 208)
+  } : null;
+  const openIntentNoteCount = (artifact.intentNotes ?? []).filter((note) => note.status === 'open').length;
+  const pendingIntentNoteCount = (artifact.intentNotes ?? []).filter((note) => note.status === 'queued' || note.status === 'interpreting' || note.status === 'preview-ready' || note.status === 'stale').length;
+  const showIntentBatch = !compareMode && openIntentNoteCount + pendingIntentNoteCount > 0;
 
   return (
     <div className="app-shell">
@@ -1646,6 +1962,8 @@ export default function App() {
           <div className="hotkey-guide" role="dialog" aria-label="Keyboard shortcuts">
             <div className="hotkey-row"><span>Select / Shape / Arrow / Erase / Text</span><kbd>V D A E T</kbd></div>
             <div className="hotkey-row"><span>Autosnap</span><kbd>S</kbd></div>
+            <div className="hotkey-row"><span>Create intent note for selection</span><kbd>C</kbd></div>
+            <div className="hotkey-row"><span>Apply agent preview</span><kbd>Enter</kbd></div>
             <div className="hotkey-row"><span>Copy / Cut / Paste</span><kbd>⌘/Ctrl C X V</kbd></div>
             <div className="hotkey-row"><span>Save .wf</span><kbd>⌘/Ctrl S</kbd></div>
             <div className="hotkey-row"><span>Duplicate screen</span><kbd>⌘/Ctrl D</kbd></div>
@@ -1681,7 +1999,8 @@ export default function App() {
           viewport={viewportSize}
           selectedIds={compareMode ? [] : selection.filter((id) => id !== editingText?.id)}
           affectedIds={preview?.affectedTargets ?? []}
-          replacementArtifact={previewReplacementArtifact}
+          replacementArtifact={replacementPreview ? previewPostPatchArtifact : null}
+          patchPreviewArtifact={replacementPreview ? null : previewPostPatchArtifact}
           dimmed={compareMode && compareSide === 'previous'}
           activeStroke={activeStroke}
           arrowDraft={arrowDraft}
@@ -1694,6 +2013,114 @@ export default function App() {
           onEndpointPointerDown={onEndpointPointerDown}
           onScreenClose={editingLocked() ? undefined : closeScreen}
         />
+        {compareMode && compareBase ? (
+          <div className="compare-chrome" role="group" aria-label="Compare mode" onPointerDown={(event) => event.stopPropagation()}>
+            <span>
+              Compare: {compareSide === 'previous' ? `showing previous ${compareBase.id}` : `showing current ${activeVersion?.id ?? 'working copy'}`} · editing is locked
+            </span>
+            <button
+              type="button"
+              aria-label={`Revert working copy to ${compareBase.id}`}
+              title={`Restore ${compareBase.id} as the working copy`}
+              onClick={revertToCompareBase}
+            >Revert to {compareBase.id}</button>
+            <button
+              type="button"
+              aria-label="Exit compare"
+              title="Exit compare and resume editing"
+              onClick={() => {
+                setCompareMode(false);
+                setCompareSide('current');
+              }}
+            >Exit compare</button>
+          </div>
+        ) : null}
+        {intentPins.map(({ note, targetId, left, top }) => {
+          const open = note.status === 'open' && !note.resolution;
+          const number = note.id.replace(/^c/, '') || note.id;
+          const targetText = targetId ? ` for ${targetId}` : '';
+          return (
+            <button
+              key={note.id}
+              type="button"
+              className={`intent-pin ${open ? 'open' : 'muted'}`}
+              style={{ left, top }}
+              data-intent-note-pin={note.id}
+              data-status={note.status}
+              aria-label={open ? `Edit intent note ${note.id}${targetText}` : `Intent note ${note.id}${targetText}: ${note.body}`}
+              title={note.body}
+              aria-disabled={!open}
+              tabIndex={open ? 0 : -1}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (open) openIntentNoteComposer(note.id);
+              }}
+            >{number}</button>
+          );
+        })}
+        {intentComposer && intentComposerPosition && !compareMode ? (
+          <div
+            className="intent-composer"
+            role="dialog"
+            aria-label={`${intentComposer.noteId ? 'Edit' : 'Create'} intent note for ${intentComposer.targetId}`}
+            style={intentComposerPosition}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <div className="intent-composer-target">
+              <span>{intentComposer.targetLabel}</span>
+              <span className="intent-composer-id">{intentComposer.targetId}</span>
+            </div>
+            <textarea
+              aria-label="Intent note instruction"
+              value={intentComposer.value}
+              autoFocus
+              rows={4}
+              onChange={(event) => setIntentComposer({ ...intentComposer, value: event.target.value })}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  cancelIntentComposer();
+                }
+                if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                  event.preventDefault();
+                  saveIntentComposer();
+                }
+              }}
+            />
+            <div className="intent-composer-actions">
+              {intentComposer.noteId ? (
+                <button type="button" aria-label="Delete intent note" onClick={deleteIntentComposerNote}>Delete</button>
+              ) : null}
+              <span className="intent-composer-spacer" />
+              <button type="button" aria-label="Cancel intent note" onClick={cancelIntentComposer}>Cancel</button>
+              <button type="button" aria-label="Save intent note" disabled={!intentComposer.value.trim()} onClick={saveIntentComposer}>Save</button>
+            </div>
+          </div>
+        ) : null}
+        {showIntentBatch ? (
+          <div className="intent-batch" role="group" aria-label="Intent note batch" onPointerDown={(event) => event.stopPropagation()}>
+            <span className="intent-batch-count">
+              {openIntentNoteCount > 0 ? `${openIntentNoteCount} open` : `${pendingIntentNoteCount} sent`}
+              {openIntentNoteCount > 0 && pendingIntentNoteCount > 0 ? ` · ${pendingIntentNoteCount} sent` : ''}
+            </span>
+            {openIntentNoteCount > 0 ? (
+              <button type="button" aria-label="Send intent note batch" onClick={sendOpenIntentNotes}>Send batch</button>
+            ) : null}
+            {pendingIntentNoteCount > 0 ? <span className="intent-batch-state">waiting for preview</span> : null}
+            {intentHostPrompt ? (
+              <>
+                <button type="button" aria-label="Copy intent note host prompt" onClick={copyIntentHostPrompt}>Copy prompt</button>
+                <details className="intent-batch-prompt">
+                  <summary>Manual host prompt</summary>
+                  <p>{intentHostPrompt}</p>
+                </details>
+              </>
+            ) : null}
+            {intentBatchMessage ? <p className="intent-batch-message" role="status">{intentBatchMessage}</p> : null}
+          </div>
+        ) : null}
         {bridgeStatus.state !== 'off' ? (
           <div className={`bridge-status ${bridgeStatus.state}`} role="status" aria-live="polite">
             <span className="bridge-status-dot" aria-hidden="true" />
@@ -1718,6 +2145,7 @@ export default function App() {
             <span className="version-readout" aria-live="polite">
               {`${activeVersion.id} · ${activeVersionIndex + 1}/${versionCount}`}
               {viewingOlderVersion ? <em className="version-flag">older version</em> : null}
+              {workingCopyDirty ? <em className="version-flag">working copy · unversioned edits based on {activeVersion.id}</em> : null}
               {workingCopyApproved ? <em className="version-flag approved">✓ approved</em> : null}
             </span>
             <button
@@ -1731,20 +2159,39 @@ export default function App() {
             <button
               type="button"
               className={`version-action${compareMode ? ' active' : ''}`}
-              aria-label="Compare with previous version"
+              aria-label={compareAriaLabel}
               aria-pressed={compareMode}
               title="Compare current with previous version"
               disabled={!compareBase}
               onClick={cycleCompare}
-            >Compare</button>
+            >{compareMode ? `Compare: ${compareSide}` : 'Compare'}</button>
+            {comparingPrevious ? <span id="approve-compare-help" className="sr-only">Approve is unavailable while viewing the previous version. Exit compare or switch to the current version before approving.</span> : null}
             <button
               type="button"
               className="version-action"
               aria-label="Approve version"
-              title="Approve this version for implementation"
-              disabled={workingCopyApproved}
+              aria-describedby={comparingPrevious ? 'approve-compare-help' : undefined}
+              title={comparingPrevious ? 'Exit compare or switch to the current version before approving' : 'Approve this version for implementation'}
+              disabled={approveDisabled}
               onClick={approveCurrentVersion}
             >{workingCopyApproved ? 'Approved' : 'Approve'}</button>
+          </div>
+        ) : null}
+        {showFirstVersionApproval ? (
+          <div
+            className="version-controls first-version"
+            role="group"
+            aria-label="Version history"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <span className="version-readout">unversioned working copy</span>
+            <button
+              type="button"
+              className="version-action"
+              aria-label="Approve first version"
+              title="Create and approve v1"
+              onClick={approveCurrentVersion}
+            >Approve v1</button>
           </div>
         ) : null}
         {editingText && editorMetrics ? (
@@ -1779,7 +2226,7 @@ export default function App() {
           </div>
         ) : null}
 
-        {!hasContent ? (
+        {!hasContent && !emptyStateDismissed ? (
           <section className="empty-state" aria-label="Start a wireframe" onPointerDown={(event) => event.stopPropagation()}>
             <div className="empty-brand">
               <BrandMark size={36} decorative />
@@ -1793,7 +2240,10 @@ export default function App() {
             </ol>
             <div className="empty-actions">
               <button type="button" onClick={() => insertScreen('mobile')}>Start mobile screen</button>
-              <button type="button" onClick={() => setTool('shape')}>Draw with Shape</button>
+              <button type="button" onClick={() => {
+                setTool('shape');
+                setEmptyStateDismissed(true);
+              }}>Draw with Shape</button>
             </div>
             <p className="empty-hints">No design-tool knowledge required. Draw shapes with D, arrows with A, edit with T. Cmd/Ctrl+0 fits the board.</p>
           </section>
@@ -1805,6 +2255,7 @@ export default function App() {
             parentLabel={selectedParent?.label || selectedParent?.id || null}
             onCorrectPrimitive={correctSelectedPrimitive}
             onCommitField={commitSelectedNodeField}
+            onCreateIntentNote={openSelectionIntentComposer}
           />
         ) : null}
 
@@ -1815,8 +2266,41 @@ export default function App() {
               Base rev {preview.baseRev}
               {viewingOlderVersion && activeVersion ? ` · branches from ${activeVersion.id}` : ''}
             </p>
+            {preview.noteGroups?.length ? (
+              <div className="preview-note-groups">
+                {preview.noteGroups.map((group) => {
+                  const sourceNote = artifact.intentNotes?.find((note) => note.id === group.noteId);
+                  return (
+                    <section className="preview-note-group" data-intent-note-group={group.noteId} key={group.noteId}>
+                      <h3>Intent note {group.noteId}</h3>
+                      {sourceNote ? <p className="preview-note-body">“{sourceNote.body}”</p> : null}
+                      {group.recognizedInput.length ? (
+                        <>
+                          <h4>Recognized input</h4>
+                          <ul>{group.recognizedInput.map((item) => <li key={item}>{item}</li>)}</ul>
+                        </>
+                      ) : null}
+                      {group.inferredActions.length ? (
+                        <>
+                          <h4>Inferred action</h4>
+                          <ul>{group.inferredActions.map((item) => <li key={item}>{item}</li>)}</ul>
+                        </>
+                      ) : null}
+                      {group.affectedTargets.length ? <p className="preview-note-targets">Targets: {group.affectedTargets.join(', ')}</p> : null}
+                      {group.uncertainty.length ? (
+                        <>
+                          <h4>Uncertainty</h4>
+                          <ul>{group.uncertainty.map((item) => <li key={item}>{item}</li>)}</ul>
+                        </>
+                      ) : null}
+                      {group.rationale ? <p className="preview-note-rationale">{group.rationale}</p> : null}
+                    </section>
+                  );
+                })}
+              </div>
+            ) : null}
             <section>
-              <h3>Recognized input</h3>
+              <h3>{preview.noteGroups?.length ? 'Overall recognized input' : 'Recognized input'}</h3>
               <ul>{preview.recognizedInput.map((item) => <li key={item}>{item}</li>)}</ul>
             </section>
             <section>
@@ -1825,7 +2309,7 @@ export default function App() {
             </section>
             <section>
               <h3>Affected targets</h3>
-              <p>{replacementPreview ? `Entire current artifact (${preview.affectedTargets.length} ${preview.affectedTargets.length === 1 ? 'object' : 'objects'})` : preview.affectedTargets.length ? preview.affectedTargets.join(', ') : 'None'}</p>
+              <p>{replacementPreview ? `Entire current artifact (${artifact.nodes.length + artifact.edges.length} ${artifact.nodes.length + artifact.edges.length === 1 ? 'object' : 'objects'})` : preview.affectedTargets.length ? preview.affectedTargets.join(', ') : 'None'}</p>
             </section>
             <section>
               <h3>Uncertainty</h3>
@@ -1833,13 +2317,171 @@ export default function App() {
             </section>
             <div className="preview-actions">
               <button type="button" disabled={preview.patch.ops.length === 0} onClick={applyActivePreview}>Apply preview</button>
-              <button type="button" onClick={() => setPreview(null)}>Cancel preview</button>
+              <button type="button" onClick={cancelActivePreview}>Cancel preview</button>
             </div>
           </aside>
         ) : null}
       </main>
     </div>
   );
+}
+
+function unresolvedInstructionNotes(artifact: Artifact): IntentNote[] {
+  return (artifact.intentNotes ?? []).filter((note) => (
+    note.status === 'open'
+    || note.status === 'queued'
+    || note.status === 'interpreting'
+    || note.status === 'preview-ready'
+    || note.status === 'stale'
+  ));
+}
+
+function collectSourceNoteIds(patch: ScenePatch, explanation: LofiHostPatchExplanation): string[] {
+  const ids: string[] = [];
+  const add = (value: unknown): void => {
+    if (typeof value !== 'string') return;
+    const id = value.trim();
+    if (id && !ids.includes(id)) ids.push(id);
+  };
+  for (const op of patch.ops) add(op.sourceNoteId);
+  add(explanation.sourceNoteId);
+  for (const id of explanation.sourceNoteIds ?? []) add(id);
+  for (const id of explanation.noteIds ?? []) add(id);
+  for (const entry of explanationNoteEntries(explanation)) {
+    add(entry.noteId);
+    add(entry.sourceNoteId);
+    add(entry.id);
+  }
+  return ids;
+}
+
+function explanationNoteEntries(explanation: LofiHostPatchExplanation): NonNullable<LofiHostPatchExplanation['notes']> {
+  if (Array.isArray(explanation.notes)) return explanation.notes;
+  if (Array.isArray(explanation.noteGroups)) return explanation.noteGroups;
+  if (Array.isArray(explanation.noteExplanations)) return explanation.noteExplanations;
+  return [];
+}
+
+function buildIntentNoteGroups(
+  artifact: Artifact,
+  patch: ScenePatch,
+  explanation: LofiHostPatchExplanation,
+  sourceNoteIds: string[]
+): IntentNotePreviewGroup[] {
+  if (sourceNoteIds.length === 0) return [];
+  const entries = new Map<string, NonNullable<LofiHostPatchExplanation['notes']>[number]>();
+  for (const entry of explanationNoteEntries(explanation)) {
+    const id = firstNonemptyString(entry.noteId, entry.sourceNoteId, entry.id);
+    if (id && !entries.has(id)) entries.set(id, entry);
+  }
+  return sourceNoteIds.map((noteId) => {
+    const entry = entries.get(noteId);
+    const note = artifact.intentNotes?.find((candidate) => candidate.id === noteId);
+    const ops = patch.ops.filter((op) => op.sourceNoteId === noteId);
+    const derivedActions = ops.map(describePatchOp);
+    const derivedTargets = uniqueStrings(ops.flatMap((op) => patchOpTargets(op, artifact)));
+    return {
+      noteId,
+      recognizedInput: stringArrayOr(entry?.recognizedInput, note ? [`${noteId}: “${note.body}”`] : []),
+      inferredActions: stringArrayOr(entry?.inferredActions, derivedActions),
+      affectedTargets: stringArrayOr(entry?.affectedTargets, derivedTargets),
+      uncertainty: stringArrayOr(entry?.uncertainty, []),
+      ...(typeof entry?.rationale === 'string' && entry.rationale.trim() ? { rationale: entry.rationale.trim() } : {})
+    };
+  });
+}
+
+function firstNonemptyString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+function stringArrayOr(value: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(value)) return fallback;
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))].sort();
+}
+
+function patchOpTargets(op: PatchOp, artifact: Artifact): string[] {
+  if (op.op === 'move' || op.op === 'resize' || op.op === 'set' || op.op === 'remove') return [op.id];
+  if (op.op === 'connect') return [op.edge, ...(op.from ? [op.from] : []), ...(op.to ? [op.to] : [])];
+  if (op.op === 'addNode') return [op.node.id];
+  if (op.op === 'addEdge') return [op.edge.id, ...(op.edge.fromId ? [op.edge.fromId] : []), ...(op.edge.toId ? [op.edge.toId] : [])];
+  return [...artifact.nodes.map((node) => node.id), ...artifact.edges.map((edge) => edge.id)];
+}
+
+function describePatchOp(op: PatchOp): string {
+  if (op.op === 'move') return `move ${op.id} to ${op.x},${op.y}`;
+  if (op.op === 'resize') return `resize ${op.id} to ${op.width}×${op.height}`;
+  if (op.op === 'set') return `set ${op.id} ${op.field} to ${op.value}`;
+  if (op.op === 'connect') return `connect ${op.edge}`;
+  if (op.op === 'addNode') return `add node ${op.node.id}`;
+  if (op.op === 'addEdge') return `add edge ${op.edge.id}`;
+  if (op.op === 'remove') return `remove ${op.id}`;
+  return 'replace the artifact';
+}
+
+function manualIntentNotePrompt(noteIds: string[]): string {
+  return `Process the queued LoFi intent notes (${noteIds.join(', ')}). Read the current packet, interpret each note against its explicit targetIds, stage one preview patch with sourceNoteId provenance, and do not mutate the scene directly.`;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the textarea copy fallback.
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    textarea.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
+function intentTargetForId(artifact: Artifact, id: string): IntentTarget | null {
+  const node = artifact.nodes.find((entry) => entry.id === id);
+  if (node) {
+    return {
+      label: node.label.trim() || node.role || node.id,
+      point: { x: node.bounds.x + node.bounds.width, y: node.bounds.y }
+    };
+  }
+  const edge = artifact.edges.find((entry) => entry.id === id);
+  if (!edge) return null;
+  const endpoints = edgeEndpoints(artifact, edge);
+  return {
+    label: edge.label.trim() || (edge.role !== 'unknown' ? edge.role : edge.kind),
+    point: { x: (endpoints.from.x + endpoints.to.x) / 2, y: (endpoints.from.y + endpoints.to.y) / 2 }
+  };
+}
+
+function intentNoteWorldPoint(artifact: Artifact, note: IntentNote): { point: Point; targetId: string | null } | null {
+  for (const targetId of note.targetIds) {
+    const target = intentTargetForId(artifact, targetId);
+    if (target) return { point: target.point, targetId };
+  }
+  return note.anchor ? { point: note.anchor, targetId: null } : null;
+}
+
+function clampOverlay(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
 function patchTargets(patch: ScenePatch, artifact: Artifact): string[] {
@@ -1867,6 +2509,10 @@ function patchTargets(patch: ScenePatch, artifact: Artifact): string[] {
 
 function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
+}
+
+function isKeyboardActivationTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest('button, a, input, textarea, select, [role="button"], [contenteditable]'));
 }
 
 function compareBaseVersion(history: VersionHistory | null): ArtifactVersion | null {
