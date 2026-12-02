@@ -108,13 +108,13 @@ Purpose: continuous autonomous improvement of LoFi toward a presentable, usable,
 
 ### Final repository state
 
-- Latest pushed commit at log completion: `30235cc Allocate agent-space test ports safely`.
+- Latest pushed product/code commit at final log update: `455178e Remove unused event URL assembly`. The overnight handoff document itself was committed in `2e3b8b3`; this final status amendment only updates the log.
 - Working tree should contain only this log until it is committed; all product, security, documentation, test, packaging, and workflow lanes were pushed incrementally.
 - Local final product gate after the audit fixes: **255/255 unit/integration tests passed**, strict typecheck passed, **22/22 browser regression files passed**, production build passed, standalone `dist/lofi.html` build passed.
 - `npm audit --audit-level=high`: **0 vulnerabilities**.
 - `npm run extension`: passed; `extension/lofi-canvas.vsix` packaged successfully.
 - `npm run bench:tokens`: `.wf` measured 551 vs 1,389 estimated compact-JSON tokens on the Amazon fixture (**60.3% reduction**) and 303 vs 663 on the AI R&D fixture (**54.3% reduction**). These are byte/4 estimates, not vendor-token exact counts.
-- CI for `886a4a0 Close release audit contradictions` was green. The final test-port commit was still in CI when this handoff was written.
+- CI for `886a4a0 Close release audit contradictions`, `2e3b8b3 Record overnight improvement handoff`, and `455178e Remove unused event URL assembly` was green, including unit tests, typecheck, production build, and browser regressions in the matrix.
 
 ### What is now true
 
@@ -153,3 +153,4 @@ npm run agent-space
 - The local canvas key and loopback tokens are not protection against malicious software already running as the same OS user; docs state this boundary.
 - Replacement preview ghosts are structural semantic geometry, not pixel-identical high-fidelity renderings.
 - Intent notes are batch-oriented; selective per-note application remains out of MVP scope.
+| 04:52 | Verification heartbeat 20 | automated test/typecheck/browser/build | All verification green | Continue improvement iteration |
