@@ -57,7 +57,9 @@ The kind may be inferred from the template and content, but the user or agent ca
   "style": {
     "stroke": "ink",
     "fill": "paper",
-    "strokeWidth": 2
+    "strokeWidth": 2,
+    "cornerRadius": 12,
+    "cornerSmoothing": 62
   },
   "layout": {
     "snapped": true,
@@ -80,6 +82,8 @@ Required node fields:
 - `source`: `user`, `agent`, or `template`
 - `status`: `draft`, `proposed`, or `refined`
 - `confidence`
+
+Optional style fields include `stroke`, `fill`, `strokeWidth`, `cornerRadius`, and `cornerSmoothing`. Omit corner fields when the role-based visual hierarchy should choose them.
 
 Recognized wireframe controls use ordinary primitives plus semantic roles rather than separate node types:
 

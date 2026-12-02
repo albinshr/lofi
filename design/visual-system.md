@@ -8,18 +8,18 @@ Color, tokens, typography, shell layout, selection UI, motion, and accessibility
 
 ## Visual language
 
-The artifact should look like a hand-drawn low-fidelity software sketch: white paper, black ink, gray placeholders, rough stick-figure-like linework, and no branding.
+The artifact should look like a premium hand-drawn low-fidelity software sketch: white paper, black ink, gray placeholders, confident stick-figure-like linework, continuous squircle corners, and no branding. Geometry is precise; humanity lives in restrained ink variation.
 
 ### Document palette
 
 | Token | Value | Tailwind-style reference | Use |
 |---|---:|---|---|
 | `color.paper` | `#FFFFFF` | `white` | Artboard and closed-shape fill |
-| `color.outside` | `#E5E5E5` | `neutral-200` | Canvas outside artboard |
-| `color.grid` | `#E5E5E5` | `neutral-200` | Grid and template guides |
-| `color.ink` | `#171717` | `neutral-900` | Primary strokes and text |
-| `color.inkMuted` | `#737373` | `neutral-500` | Secondary text and metadata |
-| `color.placeholder` | `#D4D4D4` | `neutral-300` | Placeholder fills |
+| `color.outside` | `#E7E7E5` | `neutral-200` | Canvas outside artboard |
+| `color.grid` | `#E9E9E7` | `neutral-200` | Grid and template guides |
+| `color.ink` | `#181714` | `neutral-900` | Primary strokes and text |
+| `color.inkMuted` | `#6F6D68` | `neutral-500` | Secondary text and metadata |
+| `color.placeholder` | `#D8D6D1` | `neutral-300` | Placeholder fills |
 | `color.accent` | `#2563EB` | `blue-600` | Selection, focus, agent additions |
 | `color.danger` | `#B91C1C` | `red-700` | Errors and destructive warnings |
 
@@ -29,10 +29,10 @@ Chrome should use host theme variables when available. Fallbacks:
 
 | Token | Light | Dark |
 |---|---:|---:|
-| `color.chrome.bg` | `#F7F7F7` | `#1C1C1E` |
-| `color.chrome.bgHover` | `#ECECEC` | `#2C2C2E` |
-| `color.chrome.border` | `#D2D2D2` | `#3A3A3C` |
-| `color.chrome.text` | `#171717` | `#F2F2F2` |
+| `color.chrome.bg` | `#F7F7F6` | `#1C1C1E` |
+| `color.chrome.bgHover` | `#EEEEED` | `#2C2C2E` |
+| `color.chrome.border` | `#D6D6D3` | `#3A3A3C` |
+| `color.chrome.text` | `#181714` | `#F2F2F2` |
 | `color.chrome.textMuted` | `#6F6F6F` | `#A8A8AD` |
 
 ### CSS variable and Tailwind alignment
@@ -49,6 +49,8 @@ Document tokens are emitted as CSS custom properties:
 | `color.placeholder` | `--wf-color-placeholder` |
 | `color.accent` | `--wf-color-accent` |
 | `color.danger` | `--wf-color-danger` |
+
+`--lf-*` variables are the primary LoFi token aliases. `--wf-*` variables remain supported compatibility aliases for existing hosts.
 
 Token rules:
 
@@ -68,19 +70,36 @@ Token rules:
 | Stroke quality | deterministic smooth rough ink; slight bow and jitter; underlying scene geometry stays exact |
 | Box fill | `color.paper` |
 | Placeholder fill | `color.placeholder` |
-| Box corner radius | `4px` |
+| Box corner geometry | continuous squircle; role-based radius plus `0–100` smoothing |
 | Line cap | round |
-| Rectangle construction | four independent edge strokes with small deterministic corner overdraw |
+| Rectangle construction | one continuous squircle outline; deterministic low-amplitude ink undulation |
 | Structure rule | no semantic rotation, skew, or noise; hand-drawn character lives only in rendered strokes |
 | Arrowhead length | `10px` |
 | Image placeholder | rectangle with diagonal X |
+
+Corner hierarchy:
+
+| Element class | Radius | Smoothing | Examples |
+|---|---:|---:|---|
+| Micro controls | `8px` | `60` | badges, chips, checkboxes, menu controls |
+| Small controls | `12px` | `62` | buttons, inputs, dropdowns |
+| Medium containers | `16–22px` | `72–78` | rows, cards, panels, media frames |
+| Large surfaces | `24–32px` | `80–85` | modals, sheets, desktop frames |
+| Mobile screen frames | `36px` | `86` | `screen.mobile` |
+| Capsules | half height | `65` | toggles and pills |
+
+`cornerRadius` and `cornerSmoothing` are optional node style fields. Radius is world-space pixels. Smoothing uses `0` for a circular corner and `100` for the deepest supported squircle. Missing values use the role hierarchy above. Nested elements should approximately follow `child radius = parent radius - inset`, clamped to the control minimum.
+
+Squircle outlines use translated superellipse corners. Straight sides remain straight; curvature starts at zero at the tangent point and increases continuously through the corner. Rendered ink may vary by about `±0.18–0.45px`, deterministically seeded by object ID. Scene geometry never carries that noise.
+
+Chrome surfaces use continuous corners where the rendering engine supports them. Elevated chrome uses a hairline low-opacity boundary, a `1px` inner top highlight, and layered graphite-tinted contact plus ambient shadows. Artifact rectangles, controls, and labels do not cast shadows.
 
 ### Color rules
 
 - Default sketch content is grayscale.
 - Accent blue is functional only: selection, focus, and agent additions.
 - No gradients.
-- No decorative shadows.
+- No decorative shadows or gloss on artifact objects. Drawn controls read as ink on paper. Depth is reserved for artboards, floating chrome, popovers, and modals.
 - Imported project colors remain available as tokens but are not applied unless the user or agent intentionally raises fidelity.
 - Exported low-fi output uses the document palette only.
 

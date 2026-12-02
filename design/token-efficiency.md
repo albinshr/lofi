@@ -56,7 +56,7 @@ Rules:
 - Empty node `role` means `unknown`; empty `parentId` means no parent; empty `zIndex` means the default z-order.
 - Connected edge endpoints are node IDs. Floating endpoints use `@x,y`.
 - Default object fields are omitted. When every object shares the same nondefault `source`, `status`, `confidence`, or `intent`, the optional `d|` record stores it once.
-- Node options include `stroke`, `fill`, `strokeWidth`, `snapped`, `snapTarget`, `sizeQuantum`, repeated `constraint`, and `points=x,y;x,y` when nondefault.
+- Node options include `stroke`, `fill`, `strokeWidth`, `cornerRadius`, `cornerSmoothing`, `snapped`, `snapTarget`, `sizeQuantum`, repeated `constraint`, and `points=x,y;x,y` when nondefault.
 - Edge options include `strokeWidth` when nondefault. Connected edges include `fromAnchor=x,y` and `toAnchor=x,y` when the user chose a specific normalized attachment point. Meaningful provenance such as `source=agent` is preserved; `rawStroke` and ID-allocation metadata stay out of the interchange format.
 - Escape `\` as `\\`, `|` as `\|`, newline as `\n`, and carriage return as `\r` inside fields.
 - Importers must reject duplicate object IDs, dangling parents, dangling edge endpoints, malformed endpoints, and invalid enum values.
