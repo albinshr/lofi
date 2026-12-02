@@ -1,7 +1,7 @@
 import { definePreview } from '@storybook/react-vite';
 import { createPagesState } from '../src/pages';
 import { serializePagesState } from '../src/persistence';
-import '../src/styles.css';
+import '../src/styles.scss';
 
 export default definePreview({
   addons: [],

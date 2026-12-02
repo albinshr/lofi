@@ -41,7 +41,7 @@ describe('text layout', () => {
   });
 
   it('uses one hand font stack across chrome, canvas measurement, and export', () => {
-    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/styles.scss', import.meta.url), 'utf8');
     const persistence = readFileSync(new URL('../src/persistence.ts', import.meta.url), 'utf8');
 
     expect(css).toContain(`--wf-font-hand: ${HAND_FONT_STACK};`);

@@ -118,16 +118,19 @@ function AgentStatus({
   error,
   embedded = false,
   style,
+  elementRef,
   onDismiss
 }: {
   message: string;
   error: boolean;
   embedded?: boolean;
   style?: React.CSSProperties;
+  elementRef?: React.Ref<HTMLDivElement>;
   onDismiss: () => void;
 }) {
   return (
     <div
+      ref={elementRef}
       className={`agent-status ${error ? 'error' : 'ok'}${embedded ? ' embedded' : ''}`}
       role={error ? 'alert' : 'status'}
       aria-live={error ? 'assertive' : 'polite'}
@@ -175,11 +178,13 @@ export default function App() {
   const [creationArm, setCreationArmState] = useState<Tool | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState<{ seq: number; text: string } | null>(null);
   const [versionControlsHeight, setVersionControlsHeight] = useState(0);
+  const [agentStatusHeight, setAgentStatusHeight] = useState(0);
   const [topChromeOffsets, setTopChromeOffsets] = useState<{ bridge?: number; compare?: number; intent?: number }>({});
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const previewPanelRef = useRef<HTMLElement>(null);
   const versionControlsRef = useRef<HTMLDivElement>(null);
+  const agentStatusElementRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLElement>(null);
   const bridgeStatusRef = useRef<HTMLDivElement>(null);
   const compareChromeRef = useRef<HTMLDivElement>(null);
@@ -2315,7 +2320,28 @@ export default function App() {
     return () => observer.disconnect();
   }, [hasVersionChrome, activeVersion?.id, versionCount, workingCopyDirty, workingCopyApproved, compareMode, viewportSize.width, viewportSize.height]);
 
+  const standaloneAgentStatus = Boolean(agentStatus && !preview);
+  useEffect(() => {
+    const element = agentStatusElementRef.current;
+    if (!standaloneAgentStatus || !element) {
+      setAgentStatusHeight(0);
+      return;
+    }
+    const update = () => {
+      const next = element.getBoundingClientRect().height;
+      setAgentStatusHeight((current) => Math.abs(current - next) > 0.5 ? next : current);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [standaloneAgentStatus, agentStatus, viewportSize.width, viewportSize.height]);
+
   const bottomChromeOffset = versionControlsHeight > 0 ? Math.ceil(versionControlsHeight + 20) : 56;
+  const selectionContextBottom = standaloneAgentStatus && agentStatusHeight > 0
+    ? bottomChromeOffset + Math.ceil(agentStatusHeight + 8)
+    : hasVersionChrome ? bottomChromeOffset : 12;
   const narrowTopChrome = viewportSize.width <= 560;
 
   useEffect(() => {
@@ -2403,21 +2429,21 @@ export default function App() {
         >?</button>
         {showHotkeys ? (
           <div className="hotkey-guide" role="region" aria-label="Keyboard shortcuts">
-            <div className="hotkey-row"><span>Select / Shape / Arrow / Erase / Text</span><kbd>V D A E T</kbd></div>
-            <div className="hotkey-row"><span>Previous / next scene object</span><kbd>[ ]</kbd></div>
-            <div className="hotkey-row"><span>Select focused object / multi-toggle</span><kbd>Enter Space · ⇧Enter</kbd></div>
-            <div className="hotkey-row"><span>Add centered text / shape / arrow</span><kbd>T D A then Enter</kbd></div>
-            <div className="hotkey-row"><span>Autosnap</span><kbd>S</kbd></div>
-            <div className="hotkey-row"><span>Create intent note for selection</span><kbd>C</kbd></div>
-            <div className="hotkey-row"><span>Apply agent preview</span><kbd>Enter</kbd></div>
-            <div className="hotkey-row"><span>Copy / Cut / Paste</span><kbd>⌘/Ctrl C X V</kbd></div>
-            <div className="hotkey-row"><span>Save .wf</span><kbd>⌘/Ctrl S</kbd></div>
-            <div className="hotkey-row"><span>Duplicate screen</span><kbd>⌘/Ctrl D</kbd></div>
-            <div className="hotkey-row"><span>Undo / Redo</span><kbd>⌘/Ctrl Z · ⇧Z</kbd></div>
-            <div className="hotkey-row"><span>Move selection</span><kbd>Arrows · ⇧Arrows</kbd></div>
-            <div className="hotkey-row"><span>Zoom / Fit</span><kbd>⌘/Ctrl + - 0</kbd></div>
-            <div className="hotkey-row"><span>Pan</span><kbd>Space + drag</kbd></div>
-            <div className="hotkey-row"><span>Delete / Cancel</span><kbd>Del · Esc</kbd></div>
+            <HotkeyRow action="Select / Shape / Arrow / Erase / Text" keys="V D A E T" />
+            <HotkeyRow action="Previous / next scene object" keys="[ ]" />
+            <HotkeyRow action="Select focused object / multi-toggle" keys="Enter Space · ⇧Enter" />
+            <HotkeyRow action="Add centered text / shape / arrow" keys="T D A then Enter" />
+            <HotkeyRow action="Autosnap" keys="S" />
+            <HotkeyRow action="Create intent note for selection" keys="C" />
+            <HotkeyRow action="Apply agent preview" keys="Enter" />
+            <HotkeyRow action="Copy / Cut / Paste" keys="⌘/Ctrl C X V" />
+            <HotkeyRow action="Save .wf" keys="⌘/Ctrl S" />
+            <HotkeyRow action="Duplicate screen" keys="⌘/Ctrl D" />
+            <HotkeyRow action="Undo / Redo" keys="⌘/Ctrl Z · ⇧Z" />
+            <HotkeyRow action="Move selection" keys="Arrows · ⇧Arrows" />
+            <HotkeyRow action="Zoom / Fit" keys="⌘/Ctrl + - 0" />
+            <HotkeyRow action="Pan" keys="Space + drag" />
+            <HotkeyRow action="Delete / Cancel" keys="Del · Esc" />
           </div>
         ) : null}
       </header>
@@ -2618,6 +2644,7 @@ export default function App() {
             message={agentStatus}
             error={agentStatusError}
             style={{ bottom: bottomChromeOffset }}
+            elementRef={agentStatusElementRef}
             onDismiss={() => setAgentStatus('')}
           />
         ) : null}
@@ -2759,7 +2786,7 @@ export default function App() {
             onCorrectPrimitive={correctSelectedPrimitive}
             onCommitField={commitSelectedNodeField}
             onCreateIntentNote={openSelectionIntentComposer}
-            style={{ bottom: hasVersionChrome ? bottomChromeOffset : 12 }}
+            style={{ bottom: selectionContextBottom }}
           />
         ) : null}
 
@@ -2857,6 +2884,23 @@ export default function App() {
           </aside>
         ) : null}
       </main>
+    </div>
+  );
+}
+
+function HotkeyRow({ action, keys }: { action: string; keys: string }) {
+  const parts = keys.split(' ');
+  return (
+    <div className="hotkey-row">
+      <span>{action}</span>
+      <span className="hotkey-keys">
+        {parts.map((part, index) => {
+          const isJoiner = part === '+' && parts[index - 1] !== '⌘/Ctrl';
+          if (part === '·' || part === 'then' || isJoiner) return <span className="hotkey-key-separator" key={`${part}-${index}`}>{part}</span>;
+          if (part === 'drag') return <span className="hotkey-key-note" key={`${part}-${index}`}>{part}</span>;
+          return <kbd key={`${part}-${index}`}>{part}</kbd>;
+        })}
+      </span>
     </div>
   );
 }

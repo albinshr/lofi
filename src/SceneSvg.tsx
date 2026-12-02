@@ -669,7 +669,7 @@ function GridBackground({ camera, viewport }: { camera: CameraState; viewport: V
           <path
             d={`M 0 0 H ${screenSpacing} M 0 0 V ${screenSpacing}`}
             fill="none"
-            stroke="var(--lf-color-grid, var(--wf-color-grid))"
+            stroke="var(--lf-color-workspace-grid, var(--lf-color-grid, var(--wf-color-grid)))"
             strokeWidth="1"
             opacity="0.55"
           />

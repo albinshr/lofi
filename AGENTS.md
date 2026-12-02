@@ -40,6 +40,10 @@ Start with the row matching the task. Do not read every design file by default.
 15. Do not embed agent conversation in LoFi. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
 16. Intent notes are structured object-anchored correction metadata with explicit targets, status, provenance, and resolution. They are not chat comments, threaded conversations, or a new drawing tool.
 
+## Local implementation preferences
+
+- Styles live in `src/styles.scss`; write new or changed style rules as SCSS. Do not bulk-refactor flat CSS solely for syntax compaction.
+
 ## User-facing tool principles
 
 - Treat the README as an adoption path: outcome first, install or run instructions second, quickstart third, advanced architecture after that.

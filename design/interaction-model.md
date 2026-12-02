@@ -42,7 +42,8 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - Drag empty space marquee-selects.
 - Drag object moves it. Dragging an object that is already part of a multi-selection preserves and moves the whole selection; dragging an unselected object selects only that object first.
 - Dragging a screen frame moves the objects contained in that frame.
-- Drag handles resizes it. Screen frames keep fixed template dimensions.
+- Drag corner handles resizes it. Screen frames keep fixed template dimensions.
+- Hovering or selecting a connectable object reveals cardinal midpoint connector handles. Dragging a midpoint handle starts an arrow from that exact anchor; dropping near another object snaps the arrow to that object's nearest cardinal anchor. Corner handles always remain resize handles.
 - Drag arrow endpoints to connect or disconnect them. Dropping near an object boundary snaps the endpoint to a cardinal attachment point as the object moves or resizes.
 - `Delete` or `Backspace` removes selected objects.
 - Erase removes drawn objects and edges, but never screen frames.

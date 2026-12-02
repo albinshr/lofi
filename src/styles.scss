@@ -16,6 +16,7 @@
   --lf-color-paper: var(--wf-color-paper);
   --lf-color-outside: var(--wf-color-outside);
   --lf-color-grid: var(--wf-color-grid);
+  --lf-color-workspace-grid: var(--lf-color-grid);
   --lf-color-ink: var(--wf-color-ink);
   --lf-color-ink-muted: var(--wf-color-ink-muted);
   --lf-color-placeholder: var(--wf-color-placeholder);
@@ -65,12 +66,19 @@
   --lf-space-7: 16px;
   --lf-space-8: 24px;
 
-  /* Chrome hairlines, inner highlights, and surface materials. */
+  /* Chrome hairlines, inner highlights, and surface materials.
+     Chrome surfaces derive from their own surface base, never from the artifact
+     paper token, so dark chrome can adapt without touching artifact ink/paper. */
+  --lf-color-chrome-text-muted: #6f6f6f;
+  --lf-color-chrome-surface-base: #ffffff;
   --lf-chrome-hairline: rgb(24 23 20 / 0.075);
   --lf-chrome-hairline-strong: rgb(24 23 20 / 0.12);
   --lf-chrome-inner-highlight: inset 0 1px 0 rgb(255 255 255 / 0.52);
-  --lf-chrome-surface: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 92%, transparent);
-  --lf-chrome-surface-strong: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 96%, transparent);
+  --lf-chrome-surface: color-mix(in srgb, var(--lf-color-chrome-surface-base) 92%, transparent);
+  --lf-chrome-surface-strong: color-mix(in srgb, var(--lf-color-chrome-surface-base) 96%, transparent);
+  /* Inset materials: keycaps, inputs, nested cards sitting on chrome surfaces. */
+  --lf-chrome-inset: color-mix(in srgb, var(--lf-color-chrome-surface-base) 58%, transparent);
+  --lf-chrome-inset-deep: color-mix(in srgb, var(--lf-color-chrome-surface-base) 32%, transparent);
   --lf-chrome-blur: blur(18px) saturate(1.05);
   --lf-chrome-blur-strong: blur(20px) saturate(1.1);
 
@@ -89,6 +97,39 @@
   --lf-motion-panel: 260ms;
   --lf-motion-spring: cubic-bezier(0.32, 1.2, 0.4, 1);
   --lf-motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    /* Adaptive dark chrome: layered graphite shell, never flat pure black.
+       Artifact tokens (paper, ink, grid, placeholder) intentionally do not
+       change — the artifact stays white paper with dark ink in dark chrome. */
+    --wf-color-outside: #131314;
+    /* The infinite workspace grid is canvas chrome, so it quiets down with the
+       dark shell. Template/grid strokes inside artifacts still use color.grid. */
+    --lf-color-workspace-grid: #242428;
+    --lf-color-chrome-bg: #1c1c1e;
+    --lf-color-chrome-bg-hover: #2c2c2e;
+    --lf-color-chrome-border: #3a3a3c;
+    --lf-color-chrome-text: #f2f2f2;
+    --lf-color-chrome-text-muted: #a8a8ad;
+    --lf-color-danger: #ff6961;
+    --wf-color-danger: #ff6961;
+    --lf-color-chrome-surface-base: #242428;
+    --lf-chrome-hairline: rgb(255 255 255 / 0.12);
+    --lf-chrome-hairline-strong: rgb(255 255 255 / 0.2);
+    --lf-chrome-inner-highlight: inset 0 1px 0 rgb(255 255 255 / 0.09);
+    --lf-chrome-inset: rgb(255 255 255 / 0.07);
+    --lf-chrome-inset-deep: rgb(255 255 255 / 0.045);
+    --lf-shadow-rgb: 0 0 0;
+    --lf-chrome-shadow-low:
+      0 1px 2px rgb(0 0 0 / 0.5),
+      0 8px 24px rgb(0 0 0 / 0.38);
+    --lf-chrome-shadow-high:
+      0 2px 4px rgb(0 0 0 / 0.5),
+      0 16px 44px rgb(0 0 0 / 0.44);
+  }
 }
 
 * {
@@ -217,7 +258,7 @@ button.active:hover {
   font-family: inherit;
   font-size: 8px;
   line-height: 1;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   pointer-events: none;
 }
 
@@ -281,26 +322,42 @@ button.active:hover {
   border-top: 1px solid var(--lf-chrome-hairline);
 }
 
-.hotkey-row span {
+.hotkey-row > span:first-child {
   min-width: 0;
 }
 
+.hotkey-keys {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 116px;
+  text-align: right;
+}
+
 .hotkey-row kbd {
-  flex: 0 0 auto;
-  max-width: 112px;
+  min-width: 18px;
   border: 1px solid var(--lf-chrome-hairline);
   border-radius: var(--lf-radius-control-sm);
   corner-shape: squircle;
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 58%, transparent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.34);
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  padding: 2px 5px;
+  background: var(--lf-chrome-inset);
+  box-shadow: var(--lf-chrome-inner-highlight);
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
+  padding: 1px 5px 2px;
   font-family: var(--lf-font-chrome);
   font-size: var(--lf-font-chrome-size-xs);
   font-weight: var(--lf-font-chrome-weight-medium);
   line-height: 1.25;
   text-align: center;
-  white-space: normal;
+  white-space: nowrap;
+}
+
+.hotkey-key-separator,
+.hotkey-key-note {
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
+  font-size: var(--lf-font-chrome-size-xs);
 }
 
 
@@ -501,7 +558,7 @@ button.active:hover {
   margin-top: var(--lf-space-3);
   font-size: var(--lf-font-chrome-size-sm);
   font-weight: var(--lf-font-chrome-weight-semibold);
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   letter-spacing: 0.01em;
 }
 
@@ -518,7 +575,7 @@ button.active:hover {
 
 .preview-base {
   margin-top: 3px;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-sm);
 }
 
@@ -560,7 +617,7 @@ button.active:hover {
   justify-content: center;
   gap: 9px;
   margin-bottom: 14px;
-  color: var(--lf-color-ink, var(--wf-color-ink));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   font-family: var(--lf-font-hand, var(--wf-font-hand));
   font-size: 20px;
   font-weight: 700;
@@ -586,7 +643,7 @@ button.active:hover {
 
 .empty-state p {
   margin-top: 10px;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-body);
   line-height: 1.45;
 }
@@ -619,7 +676,7 @@ button.active:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 24%, transparent);
 }
 
-.preview-actions button:first-child:hover {
+.preview-actions button:first-child:not(:disabled):hover {
   background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 14%, transparent);
 }
 
@@ -634,7 +691,7 @@ button.active:hover {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--lf-space-2);
-  max-width: calc(100% - 24px);
+  max-width: min(500px, calc(100% - 24px));
   padding: var(--lf-space-2);
   border: 1px solid var(--lf-chrome-hairline);
   border-radius: var(--lf-radius-panel-sm);
@@ -670,7 +727,7 @@ button.active:hover {
 .primitive-corrections > span,
 .selection-field span,
 .selection-meta {
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-sm);
   white-space: nowrap;
 }
@@ -694,7 +751,7 @@ button.active:hover {
   padding: 0 var(--lf-space-2);
   border-color: transparent;
   border-radius: var(--lf-radius-control-sm);
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-sm);
   font-weight: var(--lf-font-chrome-weight-medium);
 }
@@ -705,29 +762,38 @@ button.active:hover {
 
 .selection-field {
   display: flex;
-  align-items: center;
-  gap: var(--lf-space-1);
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
+.selection-field > span {
+  font-size: var(--lf-font-chrome-size-xs);
+  line-height: 1;
+}
+
 .selection-field input {
-  width: 132px;
-  height: 30px;
-  border: 1px solid var(--lf-chrome-hairline-strong);
+  height: 26px;
+  border: 1px solid var(--lf-chrome-hairline);
   border-radius: var(--lf-radius-control-lg);
   corner-shape: squircle;
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 58%, transparent);
+  background: var(--lf-chrome-inset);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   padding: 0 9px;
   font-family: var(--lf-font-chrome);
+}
+
+.selection-label input {
+  width: 126px;
   font-size: var(--lf-font-chrome-size-body);
   font-weight: var(--lf-font-chrome-weight-medium);
 }
 
 .selection-role input {
-  width: 92px;
-  height: 28px;
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 38%, transparent);
+  width: 96px;
+  height: 24px;
+  background: var(--lf-chrome-inset-deep);
   font-size: var(--lf-font-chrome-size-ui);
   font-weight: var(--lf-font-chrome-weight-regular);
 }
@@ -760,11 +826,11 @@ button.active:hover {
   }
 
   .selection-field input {
-    width: 118px;
+    width: 104px;
   }
 
   .selection-role input {
-    width: 84px;
+    width: 72px;
   }
 }
 
@@ -779,18 +845,17 @@ button.active:hover {
   max-width: min(360px, calc(100% - 24px));
   min-height: 28px;
   padding: 5px 10px;
-  border: 1px solid rgb(24 23 20 / 0.075);
+  border: 1px solid var(--lf-chrome-hairline);
   border-radius: 14px;
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 90%, transparent);
+  background: var(--lf-chrome-surface);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.05);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: 11px;
   line-height: 1.25;
   white-space: nowrap;
@@ -803,15 +868,15 @@ button.active:hover {
   height: 7px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  background: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
 }
 
 .bridge-status.connected {
-  color: var(--lf-color-ink, var(--wf-color-ink));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
 }
 
 .bridge-status.connected .bridge-status-dot {
-  background: var(--lf-color-accent, var(--wf-color-accent));
+  background: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
 }
 
 .bridge-status.connecting .bridge-status-dot,
@@ -821,7 +886,7 @@ button.active:hover {
 
 .bridge-status.busy,
 .bridge-status.unauthorized {
-  color: var(--lf-color-ink, var(--wf-color-ink));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
 }
 
 .agent-status {
@@ -870,7 +935,7 @@ button.active:hover {
 
 .agent-status-label {
   flex: 0 0 auto;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-weight: var(--lf-font-chrome-weight-semibold);
 }
 
@@ -888,7 +953,7 @@ button.active:hover {
   width: 22px;
   height: 22px;
   padding: 0;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: 14px;
   line-height: 1;
 }
@@ -935,7 +1000,7 @@ button.active:hover {
 .compare-chrome span {
   min-width: 0;
   overflow: hidden;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-sm);
   text-overflow: ellipsis;
 }
@@ -979,7 +1044,7 @@ button.active:hover {
 }
 
 .version-controls.stale {
-  border-color: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 45%, transparent);
+  border-color: var(--lf-chrome-hairline-strong);
 }
 
 .version-controls button {
@@ -1006,7 +1071,7 @@ button.active:hover {
   place-items: center;
   width: 28px;
   padding: 0;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: 15px;
   line-height: 1;
 }
@@ -1035,12 +1100,14 @@ button.active:hover {
   align-items: center;
   gap: 6px;
   padding: 0 var(--lf-space-1);
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-sm);
 }
 
 .version-flag {
-  color: var(--lf-color-accent, var(--wf-color-accent));
+  /* Version metadata stays neutral; accent is reserved for interactive,
+     selected, focused, and agent-proposed states. */
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-style: normal;
 }
 
@@ -1060,7 +1127,7 @@ button.active:hover {
   align-items: baseline;
   gap: 9px;
   counter-increment: empty-step;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-body);
   line-height: 1.4;
 }
@@ -1075,7 +1142,7 @@ button.active:hover {
   border: 1px solid var(--lf-chrome-hairline);
   border-radius: var(--lf-radius-control-sm);
   corner-shape: squircle;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-xs);
   transform: translateY(2px);
 }
@@ -1116,7 +1183,7 @@ button.active:hover {
   /* Quiet secondary: ghost label, no fill, no border. */
   border-color: transparent;
   background: transparent;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
 }
 
 .empty-actions .empty-secondary:hover {
@@ -1147,7 +1214,7 @@ button.active:hover {
 .intent-pin.muted {
   border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   background: var(--lf-color-paper, var(--wf-color-paper));
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   opacity: 0.72;
 }
 
@@ -1197,7 +1264,7 @@ button.active:hover {
 
 .intent-composer-id {
   flex: 0 0 auto;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-xs);
 }
 
@@ -1208,7 +1275,7 @@ button.active:hover {
   border: 1px solid var(--lf-chrome-hairline-strong);
   border-radius: var(--lf-radius-control-lg);
   corner-shape: squircle;
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 58%, transparent);
+  background: var(--lf-chrome-inset);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   padding: 9px;
   font-family: var(--lf-font-chrome);
@@ -1246,7 +1313,7 @@ button.active:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 24%, transparent);
 }
 
-.intent-composer-actions button[aria-label="Save intent note"]:hover {
+.intent-composer-actions button[aria-label="Save intent note"]:not(:disabled):hover {
   background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 14%, transparent);
 }
 
@@ -1322,7 +1389,7 @@ button.active:hover {
 
 .intent-batch-prompt {
   position: relative;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
 }
 
 .intent-batch-prompt summary {
@@ -1365,23 +1432,24 @@ button.active:hover {
 .intent-batch-message {
   flex-basis: 100%;
   margin: 2px 0 0;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
   font-size: var(--lf-font-chrome-size-sm);
   line-height: 1.3;
 }
 
 .preview-note-groups {
   display: grid;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--lf-space-3);
+  margin-top: var(--lf-space-3);
 }
 
 .preview-note-group {
-  padding: 8px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 12px;
+  padding: var(--lf-space-4);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-inner);
   corner-shape: squircle;
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 78%, transparent);
+  background: var(--lf-chrome-inset);
+  box-shadow: var(--lf-chrome-inner-highlight);
 }
 
 .preview-note-group h3,
@@ -1392,12 +1460,11 @@ button.active:hover {
 }
 
 .preview-note-group h4 {
-  margin-top: 6px;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  font-size: 10px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  margin-top: var(--lf-space-2);
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
+  font-size: var(--lf-font-chrome-size-xs);
+  font-weight: var(--lf-font-chrome-weight-semibold);
+  letter-spacing: 0.01em;
 }
 
 .preview-note-group ul {
@@ -1406,14 +1473,14 @@ button.active:hover {
 
 .preview-note-body {
   margin-top: 3px !important;
-  color: var(--lf-color-ink, var(--wf-color-ink));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   font-weight: 600;
 }
 
 .preview-note-targets,
 .preview-note-rationale {
   margin-top: 6px !important;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  color: var(--lf-color-chrome-text-muted, var(--wf-color-ink-muted));
 }
 
 @media (max-width: 700px) {
@@ -1423,6 +1490,18 @@ button.active:hover {
     left: 8px;
     flex-wrap: wrap;
     max-width: none;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 1400px) {
+  /* Below this width the centered toolbar and a full compare pill cannot share
+     the top row; keep compare in the same top-right lane as the other stacked chrome. */
+  .compare-chrome {
+    top: 64px;
+  }
+
+  .compare-chrome ~ .intent-batch {
+    top: 110px;
   }
 }
 
@@ -1455,11 +1534,23 @@ button.active:hover {
   width: auto;
   height: 32px;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 var(--lf-space-5);
   clip: auto;
-  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  border-color: var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-inner);
   background: var(--lf-color-paper, var(--wf-color-paper));
-  box-shadow: 0 4px 18px rgb(var(--lf-shadow-rgb) / 0.16);
+  background: var(--lf-chrome-surface-strong);
+  box-shadow:
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  font-weight: var(--lf-font-chrome-weight-medium);
+  outline: 2px solid var(--lf-color-accent, var(--wf-color-accent));
+  outline-offset: 2px;
 }
 
 .preview-panel:focus {
@@ -1485,7 +1576,7 @@ button.active:hover {
 
   .hotkey-guide {
     right: 0;
-    width: min(250px, calc(100vw - 32px));
+    width: min(278px, calc(100vw - 32px));
   }
 
   .version-controls {
@@ -1514,5 +1605,73 @@ button.active:hover {
     flex-wrap: wrap;
     justify-content: center;
     white-space: normal;
+  }
+}
+
+/* Tactile chrome motion: press compression with spring recovery and restrained
+   mount presentation for floating panels/popovers/status. Transform motion uses
+   the individual `scale` property so it composes with positioning transforms
+   (translateX(-50%) etc.) instead of clobbering them. Everything lives inside
+   no-preference so reduced-motion users get instant state changes; color and
+   opacity transitions stay on the calm ease, springs are reserved for scale. */
+@keyframes lf-chrome-pop {
+  /* Scale-only presentation: opacity stays at 1 so chrome never becomes
+     transiently invisible to users or assistive/test tooling. */
+  from {
+    scale: 0.965;
+  }
+
+  to {
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  select {
+    transition:
+      background-color var(--lf-motion-fast) var(--lf-motion-ease),
+      border-color var(--lf-motion-fast) var(--lf-motion-ease),
+      color var(--lf-motion-fast) var(--lf-motion-ease),
+      box-shadow var(--lf-motion-fast) var(--lf-motion-ease),
+      scale var(--lf-motion-ui) var(--lf-motion-spring);
+  }
+
+  /* These components declare their own transition shorthand earlier in the
+     file; restate them here so press compression participates too. Later
+     source order wins at equal specificity when the media query matches. */
+  .tool-button,
+  .icon-button,
+  .version-controls button,
+  .empty-actions button {
+    transition:
+      background-color var(--lf-motion-fast) var(--lf-motion-ease),
+      color var(--lf-motion-fast) var(--lf-motion-ease),
+      box-shadow var(--lf-motion-fast) var(--lf-motion-ease),
+      scale var(--lf-motion-ui) var(--lf-motion-spring);
+  }
+
+  button:not(:disabled):active {
+    scale: 0.94;
+  }
+
+  /* Intent pins are canvas-anchored chrome: keep the press subtle and let the
+     pin compose with its own centering transform via the scale property. */
+  .intent-pin:not(:disabled):active {
+    scale: 0.9;
+  }
+
+  .toolbar,
+  .hotkey-guide,
+  .preview-panel,
+  .empty-state,
+  .selection-context,
+  .bridge-status,
+  .agent-status,
+  .compare-chrome,
+  .version-controls,
+  .intent-composer,
+  .intent-batch {
+    animation: lf-chrome-pop var(--lf-motion-panel) var(--lf-motion-spring) both;
   }
 }

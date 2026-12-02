@@ -55,6 +55,8 @@ Chrome should use host theme variables when available. Fallbacks:
 | `color.chrome.text` | `#181714` | `#F2F2F2` |
 | `color.chrome.textMuted` | `#6F6F6F` | `#A8A8AD` |
 
+Chrome adapts to the system `prefers-color-scheme`; there is no in-app theme toggle. Dark chrome is layered graphite, never flat pure black: surfaces derive from a chrome surface base token (`--lf-color-chrome-surface-base`), never from the artifact paper token, so shell chrome can darken while artifact paper, ink, grid, and placeholders stay exactly as drawn — white paper with dark ink even in dark chrome. Nested inset materials (keycaps, inputs, nested cards) use `--lf-chrome-inset`/`--lf-chrome-inset-deep`, and muted chrome text uses `--lf-color-chrome-text-muted` rather than the artifact muted-ink token.
+
 ### CSS variable and Tailwind alignment
 
 Document tokens are emitted as CSS custom properties:

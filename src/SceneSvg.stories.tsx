@@ -100,7 +100,7 @@ export const CssCheck: Story = {
   args: { artifact: primitiveArtifact() },
   play: async ({ canvas }) => {
     const scene = canvas.getByLabelText('Primitive inventory scene');
-    // .scene-svg is positioned by src/styles.css; static positioning means the app stylesheet did not load.
+    // .scene-svg is positioned by src/styles.scss; static positioning means the app stylesheet did not load.
     await expect(getComputedStyle(scene).position).toBe('absolute');
   }
 };
