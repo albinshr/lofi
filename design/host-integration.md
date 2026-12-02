@@ -97,11 +97,11 @@ Read methods:
 Mutation and review methods return promises. Await them before reading dependent state:
 
 - `sendIntentNotes()` queues all currently open intent notes and prepares the manual host prompt. It is a trusted companion-browser method, not an MCP tool, and does not guarantee that an agent was triggered.
-- `generate(prompt)` creates the first artifact on an empty board. If content already exists, it stages a replacement preview instead of overwriting the working copy. A standalone URL prompt imports the website instead.
+- `generate(prompt)` creates the first artifact on an empty board. If content already exists, it stages a replacement preview instead of overwriting the working copy. A standalone URL prompt returns the website host-fetch instruction because the canvas never makes network requests.
 - `importScene(scene)` imports a tolerant compact scene for image or sketch reconstruction: nodes need only `x`, `y`, `width`, `height`; ids, primitives, edge endpoints, z-order, and style defaults are filled in. The agent is the vision layer; the canvas never interprets pixels.
 - `importWf(text)` imports a `.wf` scene. On an empty board it commits as v1; with content present it stages a replacement preview instead of overwriting the working copy.
 - `replaceWf(text)` stages edited `.wf` text as a whole-scene replacement patch. The artifact `rev` embedded in the text becomes `baseRev`, so stale edits are rejected before preview; object IDs survive instead of being rebased as newly imported content.
-- `importWebsite(url, html?)` converts website HTML into a semantic desktop wireframe. Host agents should fetch the HTML outside the browser and pass it, because browser-side fetch usually fails on cross-origin reads. Without `html`, LoFi attempts a direct browser fetch first.
+- `importWebsite(url, html)` converts host-fetched website HTML into a semantic desktop wireframe. Host agents must fetch the HTML outside the browser and pass it; the canvas never makes network requests.
 - `refine(feedback)` builds a deterministic interpretation preview from conversation feedback.
 - `stagePatch(patch, explanation)` stages an agent-authored scene patch with recognized input, inferred action, affected targets, uncertainty, and confidence. Missing-target, duplicate-ID, dangling-endpoint, and no-effect patches are rejected before preview instead of creating phantom versions.
 - `cancelPreview()` discards the active preview without changing the revision.

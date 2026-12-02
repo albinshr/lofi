@@ -20,8 +20,11 @@
   const url = `${location.origin}/examples/customer-service.html`;
 
   check(host?.format === 'lofi-host-api/v1', 'host bridge missing');
-  const generated = await host.generate(url);
-  check(generated.ok, `URL generation failed: ${generated.message}`);
+  const unassisted = await host.importWebsite(url);
+  check(!unassisted.ok && unassisted.message.includes('does not make network requests'), `URL-only website import was not refused: ${unassisted.message}`);
+  const fixtureHtml = await (await fetch(url)).text();
+  const generated = await host.importWebsite(url, fixtureHtml);
+  check(generated.ok, `host-fetched HTML import failed: ${generated.message}`);
   await settle();
   check(scene().kind === 'ui-wireframe', `expected UI wireframe, got ${scene().kind}`);
   check(scene().template === 'desktop', `expected desktop template, got ${scene().template}`);

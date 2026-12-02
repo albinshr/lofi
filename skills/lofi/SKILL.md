@@ -33,7 +33,7 @@ Use the input-specific fast path. On an empty board these operations normally co
 | User input | MCP creation call | Notes |
 |---|---|---|
 | Project prompt | `generate({ prompt })` | Generate a simple editable wireframe or AI R&D system diagram. Do not implement afterward. |
-| Website URL | `import_website({ url, html })` | Fetch HTML outside the browser when possible; browser cross-origin reads often fail. |
+| Website URL | `import_website({ url, html })` | Fetch HTML outside the browser and pass it. The canvas never makes network requests. |
 | Screenshot, sketch, mockup | `import_scene({ scene })` | The agent is the vision layer. Read the image, author the compact semantic scene, and include a `screen.mobile`/`screen.tablet`/`screen.desktop` group when the source shows a device frame. |
 | `.wf` text/file | `import_wf({ text })` | Use for a separate `.wf` artifact or initial scene, not for round-trip edits of the current scene. |
 

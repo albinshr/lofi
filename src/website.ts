@@ -58,15 +58,6 @@ export function normalizeWebsiteUrl(input: string, baseUrl?: string): string {
   return parsed.toString();
 }
 
-export async function fetchWebsiteHtml(url: string): Promise<{ html: string; finalUrl: string }> {
-  const response = await fetch(url, { credentials: 'omit' });
-  if (!response.ok) throw new Error(`Website request failed with HTTP ${response.status}.`);
-  const html = await response.text();
-  if (!html.trim()) throw new Error('Website response was empty.');
-  if (html.length > MAX_HTML_LENGTH) throw new Error('Website HTML is too large to import safely.');
-  return { html, finalUrl: response.url || url };
-}
-
 export function extractWebsite(html: string, url: string): WebsiteExtraction {
   if (!html.trim()) throw new Error('Website HTML is empty.');
   if (html.length > MAX_HTML_LENGTH) throw new Error('Website HTML is too large to import safely.');

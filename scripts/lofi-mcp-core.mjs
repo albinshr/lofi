@@ -30,7 +30,7 @@ Core safety rules:
 - When intent notes are present, read get_pending_intent_notes or the intent-notes resources. Treat targetIds as authoritative, include sourceNoteId provenance in patch operations when possible, and never mark notes resolved yourself.
 
 Creation fast paths:
-- For website input, fetch HTML outside the browser when possible and pass it to import_website in one call.
+- For website input, fetch HTML outside the browser and pass it to import_website in one call. The canvas never fetches remote sites itself.
 - For screenshots or sketch images, act as the vision layer: reconstruct a compact semantic scene directly and call import_scene. Include device/screen group nodes when visible.
 - For direct whole-scene edits, read get_scene_wf, edit only needed lines while preserving ids and rev, then call replace_wf.
 - For targeted semantic changes, prefer stage_scene_patch over refine.
@@ -95,9 +95,9 @@ export function createLofiMcpServer(invokeCanvas) {
     prompt: z.string().min(1)
   }, MUTATION, async ({ prompt }) => invokeJson(invokeCanvas, 'generate', [prompt]));
 
-  tool('import_website', 'Convert website HTML into an editable semantic desktop wireframe. Prefer passing host-fetched HTML because browser cross-origin reads often fail.', {
+  tool('import_website', 'Convert host-fetched website HTML into an editable semantic desktop wireframe. The canvas never makes network requests; fetch HTML outside the browser first.', {
     url: z.string().min(1),
-    html: z.string().optional()
+    html: z.string().min(1)
   }, MUTATION, async ({ url, html }) => invokeJson(invokeCanvas, 'importWebsite', [url, html]));
 
   tool('import_scene', 'Import a tolerant compact scene reconstructed by the agent from an image, screenshot, sketch, or description.', {

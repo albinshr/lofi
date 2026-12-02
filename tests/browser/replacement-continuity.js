@@ -27,8 +27,9 @@
   };
   const url = `${location.origin}/examples/customer-service.html`;
 
-  const imported = await host.generate(url);
-  check(imported.ok, `website import failed: ${imported.message}`);
+  const fixtureHtml = await (await fetch(url)).text();
+  const imported = await host.importWebsite(url, fixtureHtml);
+  check(imported.ok, `host-fetched website import failed: ${imported.message}`);
   check(scene().template === 'desktop', `expected desktop website scene, got ${scene().template}`);
   const agentTargetId = scene().nodes.find(node => node.source === 'agent')?.id;
   check(Boolean(agentTargetId), 'website import did not create an agent-generated target');

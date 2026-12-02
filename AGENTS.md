@@ -76,7 +76,7 @@ When the LoFi MCP server is connected, prefer its tools (`import_website`, `impo
 await window.lofiHost.importWebsite('https://example.com', html);
 ```
 
-Browser-side fetch usually fails on cross-origin reads, so host-side fetching is the fast default. `generate(prompt)` also auto-detects a standalone URL, but prefer the explicit host-side fetch. Import runs in milliseconds; the total budget is dominated by the fetch.
+The canvas never makes network requests. Host-side fetching is required for website import. `generate(prompt)` still recognizes a standalone URL, but it returns the same host-fetch instruction unless HTML is supplied through `importWebsite(url, html)`. Import runs in milliseconds; the total budget is dominated by the host fetch.
 
 **Image input (screenshot, photo of a sketch, mockup).** The agent is the vision layer — the canvas never interprets pixels. Read the image directly, author the compact scene in one pass, and import it in one call:
 

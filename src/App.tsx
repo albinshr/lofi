@@ -46,7 +46,7 @@ import { textFontSize, textLayout } from './text';
 import { applyPatchWithResult, type IntentNotePreviewGroup, type PatchOp, type RefinementPreview, type ReplacementNoteChanges, type ScenePatch } from './agent';
 import { buildFeedbackRefinement } from './feedback';
 import { buildGeneratedReplacementPreview, generateProjectArtifact } from './project';
-import { fetchWebsiteHtml, generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
+import { generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
 import { normalizeImportedScene } from './sceneimport';
 import { createAgentPacket, diffArtifacts, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions, type SceneDiff } from './serialization';
 import { parseWf, serializeWf } from './wf';
@@ -1591,18 +1591,11 @@ export default function App() {
       return agentResult(false, error instanceof Error ? error.message : 'The website URL is invalid.');
     }
 
-    let html = suppliedHtml;
-    let finalUrl = normalizedUrl;
-    if (html === undefined) {
-      try {
-        const fetched = await fetchWebsiteHtml(normalizedUrl);
-        html = fetched.html;
-        finalUrl = fetched.finalUrl;
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : 'unknown browser fetch error';
-        return agentResult(false, `Could not read ${normalizedUrl} from the browser: ${detail}. If the site blocks cross-origin reads, the host agent can fetch the HTML outside the browser and call importWebsite(url, html).`);
-      }
+    if (suppliedHtml === undefined) {
+      return agentResult(false, `Website HTML is required. Fetch ${normalizedUrl} with the host agent's approved web capability, then call importWebsite(url, html); the canvas does not make network requests.`);
     }
+    const html = suppliedHtml;
+    const finalUrl = normalizedUrl;
 
     try {
       const generated = generateWebsiteWireframeArtifact(html, finalUrl);
