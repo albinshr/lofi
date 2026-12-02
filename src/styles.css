@@ -396,6 +396,24 @@ button.active {
   text-align: center;
 }
 
+.empty-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--lf-color-ink, var(--wf-color-ink));
+  font-family: var(--lf-font-hand, var(--wf-font-hand));
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.empty-brand svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
 .empty-state h1,
 .empty-state p {
   margin: 0;

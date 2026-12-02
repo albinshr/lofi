@@ -15,6 +15,7 @@ import {
 import { clipboardFragmentBounds, createClipboardFragment, parseClipboardFragment, pasteClipboardFragment, serializeClipboardFragment, type SceneClipboardFragment } from './clipboard';
 import { composeMenuIcon, consumeControlMark, isStatefulControl, toggleControlState } from './controlComposition';
 import { SceneSvg } from './SceneSvg';
+import { BrandMark } from './BrandMark';
 import { SelectionContextBar } from './selectionContext';
 import { boundsIntersect, boundaryConnectionAnchor, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
 import {
@@ -1727,6 +1728,10 @@ export default function App() {
 
         {!hasContent ? (
           <section className="empty-state" aria-label="Start a wireframe" onPointerDown={(event) => event.stopPropagation()}>
+            <div className="empty-brand">
+              <BrandMark size={36} decorative />
+              <span>LoFi</span>
+            </div>
             <h1>Ask your agent for a wireframe</h1>
             <p>Describe the project in the host agent conversation. The agent stages previews here; this canvas stays for drawing, review, and correction.</p>
             <p className="empty-hints">Draw shapes with D, arrows with A, edit with T. Cmd/Ctrl+0 fits the board.</p>

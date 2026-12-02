@@ -10,6 +10,26 @@ Color, tokens, typography, shell layout, selection UI, motion, and accessibility
 
 The artifact should look like a premium hand-drawn low-fidelity software sketch: white paper, black ink, gray placeholders, confident stick-figure-like linework, continuous squircle corners, and no branding. Geometry is precise; humanity lives in restrained ink variation.
 
+## Brand mark
+
+The LoFi mark is the letterform LF wave inside a continuous hand-drawn squircle. It uses the same ink, paper, curvature, and restrained irregularity as canvas artifacts. Production assets live in `public/`:
+
+- `lofi-mark.svg`: primary square mark.
+- `lofi-lockup.svg`: vector mark plus wordmark.
+- `lofi-lockup.png`: stable raster lockup for README and external documentation.
+- `lofi-icon-32.png`, `lofi-icon-180.png`, `lofi-icon-192.png`, and `lofi-icon-512.png`: raster icon sizes.
+- `lofi-social.png`: social preview image.
+
+Usage rules:
+
+- Minimum mark size: `16px` digital.
+- Minimum lockup width: `120px` digital.
+- Keep clear space around the mark at least half the mark width.
+- Use the black-on-paper version by default. Do not recolor the mark with the functional blue accent.
+- Do not add shadows, gradients, extra strokes, or decorative effects to the mark.
+- Do not redraw or randomize the letterforms per surface; the same deterministic geometry is the brand.
+- Use the raster lockup where font availability cannot be controlled.
+
 ### Document palette
 
 | Token | Value | Tailwind-style reference | Use |

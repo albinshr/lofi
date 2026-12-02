@@ -1,5 +1,7 @@
 # LoFi
 
+<img src="public/lofi-lockup.png" alt="LoFi logo" width="258">
+
 [![CI](https://github.com/albinshr/lofi/actions/workflows/ci.yml/badge.svg)](https://github.com/albinshr/lofi/actions/workflows/ci.yml)
 
 LoFi is a semantic sketchpad for low-fidelity wireframes, flows, and system diagrams. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and implementation ideas, then send structured artifacts to coding agents.

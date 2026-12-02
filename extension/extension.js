@@ -20,6 +20,7 @@ function activate(context) {
         localResourceRoots: []
       }
     );
+    panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'lofi-icon.png');
     panel.onDidDispose(() => {
       panel = undefined;
     });
