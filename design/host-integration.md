@@ -28,9 +28,23 @@ LoFi renders inside a host-provided tab, panel, webview, or companion window. It
 - Without MCP, use the smallest portable send packet the host can transport.
 - Use the best available host mechanism for sending context to the active agent.
 
+### Cross-agent MCP bridge
+
+`npm run agent-space` builds the standalone canvas, serves it from `127.0.0.1` (default port `4174`), and exposes a tokenized Streamable HTTP MCP endpoint from the same process. The browser canvas remains the scene authority. MCP calls are forwarded to the open canvas over a tokenized WebSocket control channel and execute through the normal `window.lofiHost` implementation, so recognition, patch validation, revision checks, previews, versions, and persistence are not duplicated in the server.
+
+Bridge behavior:
+
+- Any MCP-capable agent space can use the same endpoint after the user configures the tokenized URL.
+- The token is local bearer capability. It is stored user-only at `~/.config/lofi/agent-space.json` by default and can be overridden with `LOFI_BRIDGE_TOKEN`.
+- Keep one canvas connected per agent-space port. When a replacement tab connects, it becomes the control authority and the stale canvas is displaced, so two independent local copies cannot diverge silently.
+- MCP reads and staged writes update the visible canvas immediately; no refresh or background full-scene synchronization is needed.
+- MCP exposes reads, generation/import, refinement staging, version navigation, approval, and implementation handoff. It does not expose staged-patch application because the protocol cannot prove that the user confirmed; the canvas **Apply preview** button remains the application boundary.
+- If no canvas is connected, MCP calls fail with an explicit connection error instead of mutating hidden state.
+- The canvas displays bridge connectivity and current agent activity in a small status pill.
+
 ### IDE webview extension
 
-For VS Code-compatible hosts (Devin, Windsurf, Cursor), `extension/` builds a minimal extension that opens LoFi in a webview panel beside the agent conversation. The extension injects the self-contained `dist/lofi.html` build, so the canvas needs no dev server inside the IDE. `npm run extension` rebuilds the bundle and packages `extension/lofi-canvas.vsix`; install it once with the IDE's `--install-extension` CLI and open it with the **LoFi: Open Canvas** command. The panel reuses one instance, keeps state while hidden, and persists scenes in the webview origin's local storage. This is the tier-1 host surface; the companion browser bridge below remains the fallback for hosts without extension points.
+For VS Code-compatible hosts (Devin, Windsurf, Cursor), `extension/` builds a minimal extension that opens LoFi in a webview panel beside the agent conversation. The extension injects the self-contained `dist/lofi.html` build, so the canvas needs no dev server inside the IDE. `npm run extension` rebuilds the bundle and packages `extension/lofi-canvas.vsix`; install it once with the IDE's `--install-extension` CLI and open it with the **LoFi: Open Canvas** command. The panel reuses one instance, keeps state while hidden, and persists scenes in the webview origin's local storage. This is the tier-1 host surface for local drawing; use the agent-space server URL when live MCP control is required, and keep the companion browser bridge below as the fallback for hosts without extension points.
 
 ### Companion browser bridge
 
@@ -42,6 +56,8 @@ Read methods:
 - `viewport()` returns camera state, screen size, and the current world-space viewport rectangle.
 - `scene()` returns the compact full scene when the agent needs exact offscreen geometry.
 - `sceneWf()` returns the full scene in the line-oriented `.wf` format when the agent will read or edit the whole scene as text.
+- `sceneDiff(sinceRev)` returns unchanged-object-free changes since a known immutable version revision, or fails when that revision is unavailable.
+- `selection()` returns the current selected object IDs.
 - `packet(intent, projection, options?)` returns the standard `lofi-agent-packet/v1` payload. `summary` and `viewport` packets default to the live viewport unless `options.viewport` supplies another world-space rectangle.
 
 Mutation and review methods return promises. Await them before reading dependent state:

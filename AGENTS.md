@@ -65,6 +65,8 @@ For AI research or model-development projects, prefer a simple AI R&D system dia
 
 Create time should stay under a few seconds. Use the input-specific fast path; do not re-read the scene merely to confirm a successful import. Read it only when a follow-on mutation needs current generated IDs or geometry.
 
+When the LoFi MCP server is connected, prefer its tools (`import_website`, `import_scene`, `replace_wf`, `stage_scene_patch`) over JavaScript evaluation. The `window.lofiHost` examples below are the equivalent companion-browser fallback.
+
 **Website URL input.** Fetch the HTML outside the browser (`curl`, `webfetch`, or the harness's fetch tool — typically a few hundred milliseconds) and pass it in one call:
 
 ```js

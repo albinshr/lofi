@@ -118,38 +118,55 @@ Patch operations use semantic verbs:
 
 ### Direct MCP sync
 
-LoFi exposes an MCP server so agents can pull and push canvas changes directly. MCP is the preferred transport when the host supports it.
+LoFi exposes an MCP server so agents can pull and push canvas changes directly. MCP is the preferred transport when the host supports it. `npm run agent-space` serves the canvas plus a tokenized Streamable HTTP endpoint on loopback; the open browser canvas remains the scene authority and executes each mutation through the normal preview boundary.
 
-Core resources:
+Current resources use the connected artifact:
 
 - `lofi://artifacts`
-- `lofi://artifact/{id}/summary`
-- `lofi://artifact/{id}/scene`
-- `lofi://artifact/{id}/tokens`
-- `lofi://artifact/{id}/render.svg`
+- `lofi://artifact/current/summary`
+- `lofi://artifact/current/scene`
+- `lofi://artifact/current/scene.wf`
+- `lofi://artifact/current/viewport`
+- `lofi://artifact/current/selection`
 
-Core tools:
+Planned resources remain `lofi://artifact/{id}/tokens` and `lofi://artifact/{id}/render.svg`.
+
+Core read tools:
 
 - `list_artifacts`
 - `get_artifact_summary`
+- `get_scene`
+- `get_scene_wf`
 - `get_scene_diff`
 - `get_selection`
 - `get_viewport`
+- `get_packet`
+
+Core creation and review tools:
+
+- `generate`
+- `import_website`
+- `import_scene`
+- `import_wf`
+- `replace_wf`
+- `refine`
 - `stage_scene_patch`
-- `apply_staged_patch`
 - `discard_staged_patch`
-- `get_tokens`
-- `upsert_tokens`
-- `import_codebase_tokens`
-- `render_snapshot`
+- `previous_version`
+- `next_version`
+- `compare`
+- `revert`
+- `approve`
+- `implementation_handoff`
+
+Planned token and rendering tools remain `get_tokens`, `upsert_tokens`, `import_codebase_tokens`, and `render_snapshot`; they are not part of the current MCP MVP.
 
 MCP rules:
 
 - `get_scene_diff` requires `sinceRev` when the agent has prior state.
 - `stage_scene_patch` requires `baseRev` and does not mutate the working scene.
-- `apply_staged_patch` is a user-confirmed client operation. Untrusted agent sessions must not be able to apply their own staged patches directly.
+- Do not expose staged-patch application over MCP unless the transport can prove user confirmation. The current MCP server intentionally omits it; the user applies previews through the visible canvas control.
 - `discard_staged_patch` drops a rejected proposal without changing `rev`.
-- If the transport cannot enforce that boundary, do not expose staged-patch application over MCP.
 - Reads default to `summary`; agents explicitly opt into heavier projections.
 - Subscriptions or notifications may be used when both client and server support them; otherwise agents poll `rev` cheaply.
 - MCP responses use the same compact serialization rules as the send packet.

@@ -81,12 +81,15 @@ npm run build-storybook            # produce the static workbench
 
 Quickstart:
 
-1. Run `npm run dev` and open the local URL in the browser surface your agent can inspect.
-2. In the host agent conversation, describe the app or AI research system, send only a website URL, or provide a reference image. The agent calls `window.lofiHost.generate(prompt)`, imports the website, or imports the reconstructed scene and the first wireframe appears on the board.
-3. Move blocks, edit text, draw shapes, or connect arrows.
-4. Give feedback in the same agent conversation. The agent calls `refine(feedback)` or stages a structured patch. Review the preview on the canvas, then choose **Apply preview** only if the interpretation is correct.
-5. Ask the agent to move backward or forward through versions, compare versions, or revert. The canvas renders the selected review state while the conversation stays in the host agent.
-6. Ask the agent to approve the final wireframe. `implementationHandoff()` then returns a no-reprompt implementation brief with the approved scene embedded as token-efficient `.wf` text.
+1. Run `npm run agent-space`. The command builds the self-contained canvas and starts a loopback agent-space server. Open the printed canvas URL, usually `http://127.0.0.1:4174/`, in a browser or IDE preview surface.
+2. Add the printed tokenized MCP endpoint to each agent space that should use the canvas. For Devin CLI, copy the printed URL and run `devin mcp add -s user lofi "http://127.0.0.1:4174/mcp/<token>"` once. User scope makes the server available across spaces; use `-s project` for one repository. Generic MCP hosts use `{ "mcpServers": { "lofi": { "url": "http://127.0.0.1:4174/mcp/<token>", "transport": "http" } } }`.
+3. In the host agent conversation, describe the app or AI research system, send only a website URL, or provide a reference image. The agent uses `generate`, `import_website`, or `import_scene`; the first wireframe appears on the open canvas immediately.
+4. Move blocks, edit text, draw shapes, or connect arrows. Agents read the current revision with `get_artifact_summary`, `get_viewport`, `get_scene_diff`, `get_scene`, or `get_scene_wf`.
+5. Give feedback in the same agent conversation. The agent uses `refine` or `stage_scene_patch`. The preview appears live on the canvas; review it, then choose **Apply preview** only if the interpretation is correct. MCP intentionally has no apply tool, so an agent cannot silently apply its own staged patch.
+6. Ask the agent to move backward or forward through versions, compare versions, or revert. The canvas renders the selected review state while the conversation stays in the host agent.
+7. Ask the agent to approve the final wireframe. `implementation_handoff` then returns a no-reprompt implementation brief with the approved scene embedded as token-efficient `.wf` text.
+
+The agent-space server binds only to `127.0.0.1`. The MCP and canvas control URLs carry a local bearer token. By default the token is stored as user-only JSON at `~/.config/lofi/agent-space.json` and remains stable across restarts; set `LOFI_BRIDGE_TOKEN` to override it, or `LOFI_PORT` to change the default port `4174`. Treat the endpoint as a local capability: any agent given the tokenized URL can read the canvas and stage changes. Keep one canvas tab open per agent-space port; the canvas remains the scene authority and shows connection and agent activity status in the upper-left corner.
 
 If the board already has content, `generate(prompt)` does not overwrite it. It stages a replacement preview first. The preview shows incoming geometry as a dotted gray ghost at its exact world-space position and scale; applying that preview is the only action that changes the working copy. Earlier content remains available in immutable versions.
 
@@ -113,6 +116,24 @@ Install once with your IDE's CLI, for example:
 Then reload the window once (**Developer: Reload Window**) and run **LoFi: Open Canvas** from the command palette. The panel keeps its state while hidden, and scenes persist in the panel's local storage. Re-run `npm run extension` and reinstall to pick up canvas changes.
 
 Tagged releases attach the portable `lofi.html`, the packaged `lofi-canvas.vsix`, and SHA-256 checksums.
+
+## Cross-agent MCP bridge
+
+`npm run agent-space` is the portable agent transport. It serves the self-contained canvas and a Streamable HTTP MCP endpoint from the same loopback process. The browser canvas remains the scene authority; the MCP server forwards validated tool calls to that open canvas over a tokenized WebSocket control channel. This keeps patch validation, revision checks, preview rendering, version history, and user confirmation in one implementation instead of cloning scene logic into the server.
+
+Because every MCP-capable agent space connects to the same endpoint, separate conversations can inspect or refine the same visible artifact. Reads and writes use the existing revision rules: agents pass `baseRev` when staging writes, stale writes are rejected, and `get_scene_diff` avoids resending unchanged objects. The canvas updates as soon as the agent call executes—there is no refresh or separate sync step.
+
+Read tools:
+
+- `list_artifacts`, `get_artifact_summary`, `get_scene`, `get_scene_wf`, `get_scene_diff`, `get_selection`, `get_viewport`, `get_packet`
+- MCP resources: `lofi://artifacts`, `lofi://artifact/current/summary`, `lofi://artifact/current/scene`, `lofi://artifact/current/scene.wf`, `lofi://artifact/current/viewport`, `lofi://artifact/current/selection`
+
+Creation and review tools:
+
+- `generate`, `import_website`, `import_scene`, `import_wf`, `replace_wf`, `refine`, `stage_scene_patch`
+- `discard_staged_patch`, `previous_version`, `next_version`, `compare`, `revert`, `approve`, `implementation_handoff`
+
+`stage_scene_patch` and replacement imports only stage a visible preview. The MCP server deliberately does not expose `apply_staged_patch`; application requires the canvas **Apply preview** control. If the canvas is closed, MCP tools return a clear “No LoFi canvas is connected” error rather than mutating hidden state.
 
 ## Host agent bridge
 
@@ -155,13 +176,13 @@ await host.approve();
 await host.implementationHandoff();
 ```
 
-Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. An edited object returned by `scene()` can be passed directly as a `replaceArtifact` artifact. LoFi fills omitted default fields during patch validation, so agents do not need to reconstruct the full object shape manually. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. MCP remains the preferred host transport when available; this bridge is the companion-browser transport.
+Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. An edited object returned by `scene()` can be passed directly as a `replaceArtifact` artifact. LoFi fills omitted default fields during patch validation, so agents do not need to reconstruct the full object shape manually. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. Use the MCP bridge when available; this JavaScript bridge remains the companion-browser transport for hosts that can evaluate code in the canvas but cannot use MCP.
 
 Website import keeps the user workflow URL-only. A URL-only `generate` call first tries a browser fetch, but most cross-origin websites block browser reads with CORS. When that fails, the host agent should fetch the URL with its own approved web capability, then call `importWebsite(url, html)`. LoFi parses the HTML into editable navigation, hero, input, action, card, section, media-placeholder, and footer blocks. It does not execute page JavaScript, copy brand styling, capture screenshots, bypass authentication or paywalls, or promise pixel-perfect layout fidelity. If the board already has content, website replacement goes through the same preview boundary as every other generated artifact.
 
 ## Portable build
 
-`npm run build` creates `dist/lofi.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness.
+`npm run build` creates `dist/lofi.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness. Direct static use is local-only; use `npm run agent-space` and open the server URL when the canvas should receive live MCP control.
 
 For Devin Desktop's in-IDE preview tab, run:
 
