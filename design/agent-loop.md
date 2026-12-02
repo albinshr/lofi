@@ -19,7 +19,6 @@ The send packet contains:
 - Artifact metadata and revision.
 - Compact plain-language summary of nodes, labels, roles, edges, and sketch intents.
 - Scene graph reference or smallest useful projection.
-- Rendered SVG reference when visual context is useful.
 - User intent when available.
 - Open questions detected by the agent or user.
 - Available context needed to avoid reprompting: project prompt, active or approved version, and pending feedback. Omit empty fields.
@@ -32,10 +31,6 @@ Packet format:
   "intent": "interpret",
   "artifact": { "id": "a1", "rev": 12, "kind": "architecture" },
   "scene": "lofi://artifact/a1/scene",
-  "rendered": {
-    "svg": "lofi://artifact/a1/render.svg",
-    "png": null
-  },
   "summaryMarkdown": "",
   "context": {
     "projectPrompt": "Train a small model with evaluation feedback",

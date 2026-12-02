@@ -460,7 +460,6 @@ export function createAgentPacket(
     intent,
     artifact: { id: artifact.id, rev: artifact.rev, kind: artifact.kind },
     scene: `lofi://artifact/${artifact.id}/scene`,
-    rendered: { svg: `lofi://artifact/${artifact.id}/render.svg`, png: null },
     summaryMarkdown: diff
       ? `rev ${artifact.rev}: upsert ${diff.upsertNodes.length} nodes, ${diff.upsertEdges.length} edges; delete ${diff.deleteNodes.length} nodes, ${diff.deleteEdges.length} edges`
       : projectionMode === 'summary'

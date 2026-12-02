@@ -129,7 +129,7 @@ Current resources use the connected artifact:
 - `lofi://artifact/current/viewport`
 - `lofi://artifact/current/selection`
 
-Planned resources remain `lofi://artifact/{id}/tokens` and `lofi://artifact/{id}/render.svg`.
+Planned resources remain `lofi://artifact/{id}/tokens`. There is no `render.svg` resource: SVG is the most token-expensive scene representation, while `.wf` covers structure and editing and `render_snapshot` covers visual verification.
 
 Core read tools:
 
