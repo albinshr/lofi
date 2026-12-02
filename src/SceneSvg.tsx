@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type React from 'react';
 import { viewportWorldBounds, type CameraState, type ViewportSize, type WorldBounds } from './camera';
 import { connectionSnapPoints, edgeEndpoints } from './geometry';
@@ -41,6 +41,7 @@ interface SceneSvgProps {
   onEdgePointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
   onResizeHandlePointerDown?: (event: React.PointerEvent<SVGElement>, id: string, corner: ResizeCorner) => void;
   onEndpointPointerDown?: (event: React.PointerEvent<SVGElement>, id: string, end: EdgeEnd) => void;
+  onConnectionPointPointerDown?: (event: React.PointerEvent<SVGElement>, id: string, pointIndex: number) => void;
   onScreenClose?: (id: string) => void;
 }
 
@@ -64,8 +65,10 @@ export function SceneSvg({
   onEdgePointerDown,
   onResizeHandlePointerDown,
   onEndpointPointerDown,
+  onConnectionPointPointerDown,
   onScreenClose
 }: SceneSvgProps) {
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const viewportSize = viewport ?? { width: 1280, height: 720 };
   const renderCamera = camera ?? { x: 0, y: 0, zoom: 1 };
   const entries = useMemo(() => sceneEntries(artifact), [artifact]);
@@ -85,7 +88,7 @@ export function SceneSvg({
   const offsetY = renderCamera.y;
   const renderTransform = `translate(${viewportSize.width / 2} ${viewportSize.height / 2}) scale(${renderCamera.zoom})`;
   const activeConnectionPreview = activeStroke.length > 1 ? connectionPreviewForStroke(artifact, activeStroke, 12 / renderCamera.zoom) : null;
-  const arrowConnectionPreview = arrowDraft ? connectionPreviewForStroke(artifact, [arrowDraft.from, arrowDraft.to], 12 / renderCamera.zoom) : null;
+  const arrowConnectionPreview = arrowDraft ? connectionPreviewForStroke(artifact, [arrowDraft.from, arrowDraft.to], 12 / renderCamera.zoom, 8 / renderCamera.zoom) : null;
   const connectionPreview = activeConnectionPreview ?? arrowConnectionPreview;
   const renderArrowDraft = arrowDraft
     ? {
@@ -93,8 +96,20 @@ export function SceneSvg({
         to: arrowConnectionPreview?.to ?? arrowDraft.to
       }
     : null;
-  const showConnectionAnchors = interactionMode === 'arrow' || Boolean(connectionPreview) || selectedIds.some((id) => edges.some((edge) => edge.id === id));
+  const connectableNodeIds = new Set(nodes.filter(isConnectableNode).map((node) => node.id));
+  const showAllConnectionAnchors = interactionMode === 'arrow' || Boolean(connectionPreview) || selectedIds.some((id) => edges.some((edge) => edge.id === id));
+  const contextualConnectionNodeIds = new Set(selectedIds.filter((id) => connectableNodeIds.has(id)));
+  if (interactionMode === 'select' && hoveredNodeId && connectableNodeIds.has(hoveredNodeId)) contextualConnectionNodeIds.add(hoveredNodeId);
+  const showConnectionAnchors = showAllConnectionAnchors || contextualConnectionNodeIds.size > 0;
   const shadowId = `artboard-shadow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  function updateHoveredNode(event: React.PointerEvent<SVGSVGElement>): void {
+    const target = event.target instanceof Element ? event.target : null;
+    const connectionNodeId = target?.closest('[data-connection-node]')?.getAttribute('data-connection-node');
+    const nodeId = connectionNodeId ?? target?.closest('[data-node-id]')?.getAttribute('data-node-id') ?? null;
+    const nextHoveredId = nodeId && connectableNodeIds.has(nodeId) ? nodeId : null;
+    if (nextHoveredId !== hoveredNodeId) setHoveredNodeId(nextHoveredId);
+  }
 
   return (
     <svg
@@ -109,6 +124,8 @@ export function SceneSvg({
       height="100%"
       viewBox={`0 0 ${viewportSize.width} ${viewportSize.height}`}
       onPointerDown={onBackgroundPointerDown}
+      onPointerMove={updateHoveredNode}
+      onPointerLeave={() => setHoveredNodeId(null)}
       role="img"
       aria-label={`${artifact.title} scene`}
     >
@@ -137,7 +154,17 @@ export function SceneSvg({
           {edges.map((edge) => (
             <EdgeShape key={edge.id} artifact={artifact} edge={edge} zoom={renderCamera.zoom} offsetX={offsetX} offsetY={offsetY} affected={affectedIds.includes(edge.id)} onPointerDown={onEdgePointerDown} />
           ))}
-          {showConnectionAnchors ? <ConnectionSnapGuides nodes={nodes} zoom={renderCamera.zoom} offsetX={offsetX} offsetY={offsetY} /> : null}
+          {showConnectionAnchors ? (
+            <ConnectionSnapGuides
+              nodes={nodes}
+              zoom={renderCamera.zoom}
+              offsetX={offsetX}
+              offsetY={offsetY}
+              visibleNodeIds={showAllConnectionAnchors ? undefined : contextualConnectionNodeIds}
+              interactive={interactionMode === 'select' || interactionMode === 'arrow'}
+              onPointPointerDown={onConnectionPointPointerDown}
+            />
+          ) : null}
           {onScreenClose ? nodes.filter(isScreenNode).map((node) => (
             <ScreenCloseControl key={`close-${node.id}`} node={shiftNode(node, offsetX, offsetY)} zoom={renderCamera.zoom} onClose={onScreenClose} />
           )) : null}
@@ -516,37 +543,63 @@ function RemovedEdgeGhost({ artifact, edge, offsetX, offsetY }: { artifact: Arti
   );
 }
 
+function isConnectableNode(node: SceneNode): boolean {
+  return node.source !== 'template' && node.primitive !== 'text' && node.primitive !== 'path';
+}
+
 function ConnectionSnapGuides({
   nodes,
   zoom,
   offsetX,
-  offsetY
+  offsetY,
+  visibleNodeIds,
+  interactive = false,
+  onPointPointerDown
 }: {
   nodes: SceneNode[];
   zoom: number;
   offsetX: number;
   offsetY: number;
+  visibleNodeIds?: Set<string>;
+  interactive?: boolean;
+  onPointPointerDown?: (event: React.PointerEvent<SVGElement>, id: string, pointIndex: number) => void;
 }) {
   const size = 7 / zoom;
   const strokeWidth = 1.4 / zoom;
   return (
-    <g data-connection-snap-guides="true" pointerEvents="none">
+    <g data-connection-snap-guides="true">
       {nodes.flatMap((node) => {
-        if (node.source === 'template' || node.primitive === 'text' || node.primitive === 'path') return [];
+        if (!isConnectableNode(node) || (visibleNodeIds && !visibleNodeIds.has(node.id))) return [];
+        const hitRadius = Math.min(7 / zoom, Math.max(1 / zoom, Math.min(node.bounds.width, node.bounds.height) * 0.35));
         return connectionSnapPoints(shiftNode(node, offsetX, offsetY)).map((point, index) => (
-          <rect
-            key={`${node.id}:snap:${index}`}
-            data-snap-node={node.id}
-            data-snap-index={index}
-            x={point.x - size / 2}
-            y={point.y - size / 2}
-            width={size}
-            height={size}
-            fill="var(--lf-color-accent, var(--wf-color-accent))"
-            stroke="var(--lf-color-paper, var(--wf-color-paper))"
-            strokeWidth={strokeWidth}
-            opacity="0.78"
-          />
+          <g key={`${node.id}:snap:${index}`}>
+            {interactive ? (
+              <circle
+                data-connection-node={node.id}
+                data-connection-index={index}
+                className="connection-hit"
+                cx={point.x}
+                cy={point.y}
+                r={hitRadius}
+                fill="transparent"
+                pointerEvents="all"
+                onPointerDown={(event) => onPointPointerDown?.(event, node.id, index)}
+              />
+            ) : null}
+            <rect
+              data-snap-node={node.id}
+              data-snap-index={index}
+              x={point.x - size / 2}
+              y={point.y - size / 2}
+              width={size}
+              height={size}
+              fill="var(--lf-color-accent, var(--wf-color-accent))"
+              stroke="var(--lf-color-paper, var(--wf-color-paper))"
+              strokeWidth={strokeWidth}
+              opacity="0.78"
+              pointerEvents="none"
+            />
+          </g>
         ));
       })}
     </g>

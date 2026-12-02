@@ -34,15 +34,18 @@ export default async function chromeInteractionRegression(page) {
     const preview = rect('.preview-panel');
     const actions = rect('.preview-actions');
     const version = rect('.version-controls');
+    const selection = rect('.selection-context');
     return {
       status,
       preview,
       actions,
       version,
+      selection,
       embedded: Boolean(document.querySelector('.preview-panel .agent-status')),
       statusOverlapsActions: intersects(status, actions),
       statusOverlapsVersion: intersects(status, version),
-      previewOverlapsVersion: intersects(preview, version)
+      previewOverlapsVersion: intersects(preview, version),
+      selectionOverlapsVersion: intersects(selection, version)
     };
   });
   const expectChromeSeparated = async (widthLabel) => {
@@ -54,6 +57,7 @@ export default async function chromeInteractionRegression(page) {
     check(!report.statusOverlapsActions, `${widthLabel}: agent status intersects preview actions ${JSON.stringify(report)}`);
     check(!report.statusOverlapsVersion, `${widthLabel}: agent status intersects version controls ${JSON.stringify(report)}`);
     check(!report.previewOverlapsVersion, `${widthLabel}: preview panel intersects version controls ${JSON.stringify(report)}`);
+    check(!report.selectionOverlapsVersion, `${widthLabel}: selection context intersects version controls ${JSON.stringify(report)}`);
   };
 
   const imported = await page.evaluate(() => window.lofiHost.importScene({
@@ -99,6 +103,28 @@ export default async function chromeInteractionRegression(page) {
   await page.locator('button', { hasText: 'Cancel preview' }).click();
   await settle();
   check(await page.locator('.text-editor').count() === 0, 'clicking narrow preview chrome with Text active opened a canvas text editor');
+
+  const applyStaged = await stageMovePatch();
+  check(applyStaged.ok, `apply-preview staging failed: ${applyStaged.message}`);
+  await settle();
+  await page.locator('button', { hasText: 'Apply preview' }).click();
+  await settle();
+  await page.locator('.version-controls [aria-label="Compare with previous version"]').click();
+  await settle();
+  const topChrome = await page.evaluate(() => {
+    const rect = (selector) => {
+      const element = document.querySelector(selector);
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+    };
+    const intersects = (a, b) => Boolean(a && b && a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5);
+    const toolbar = rect('.toolbar');
+    const compare = rect('.compare-chrome');
+    return { toolbar, compare, overlaps: intersects(toolbar, compare) };
+  });
+  check(Boolean(topChrome.compare), 'compare chrome missing at 360px');
+  check(!topChrome.overlaps, `compare chrome intersects narrow toolbar ${JSON.stringify(topChrome)}`);
 
   if (failures.length) throw new Error(failures.join('; '));
   return 'chrome overlap and text-tool pointer boundary regression checks passed';

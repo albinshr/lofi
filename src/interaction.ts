@@ -167,7 +167,8 @@ function connectionScreenId(artifact: Artifact, node: SceneNode): string | null 
 export function connectionPreviewForStroke(
   artifact: Artifact,
   points: Point[],
-  radius: number
+  radius: number,
+  minimumLength = 8
 ): { from: Point; to: Point; fromNode?: SceneNode; toNode?: SceneNode } | null {
   if (points.length < 2) return null;
   const start = points[0];
@@ -180,7 +181,7 @@ export function connectionPreviewForStroke(
       tipIndex = index;
     }
   }
-  if (tipIndex === 0 || farthest < 8) return null;
+  if (tipIndex === 0 || farthest < minimumLength) return null;
   let bodyLength = 0;
   for (let index = 1; index <= tipIndex; index += 1) bodyLength += distance(points[index - 1], points[index]);
   const bodyStraightness = bodyLength === 0 ? 0 : farthest / bodyLength;

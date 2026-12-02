@@ -17,7 +17,7 @@ import { composeMenuIcon, consumeControlMark, isStatefulControl, toggleControlSt
 import { SceneSvg } from './SceneSvg';
 import { BrandMark } from './BrandMark';
 import { SelectionContextBar } from './selectionContext';
-import { boundsIntersect, boundaryConnectionAnchor, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
+import { boundsIntersect, boundaryConnectionAnchor, connectionSnapPoints, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
 import {
   containsBounds,
   adaptiveSmoothStrokePoint,
@@ -175,10 +175,15 @@ export default function App() {
   const [creationArm, setCreationArmState] = useState<Tool | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState<{ seq: number; text: string } | null>(null);
   const [versionControlsHeight, setVersionControlsHeight] = useState(0);
+  const [topChromeOffsets, setTopChromeOffsets] = useState<{ bridge?: number; compare?: number; intent?: number }>({});
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const previewPanelRef = useRef<HTMLElement>(null);
   const versionControlsRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLElement>(null);
+  const bridgeStatusRef = useRef<HTMLDivElement>(null);
+  const compareChromeRef = useRef<HTMLDivElement>(null);
+  const intentBatchRef = useRef<HTMLDivElement>(null);
   const previewRestoreFocusRef = useRef<HTMLElement | null>(null);
   const composerRestoreFocusRef = useRef<HTMLElement | null>(null);
   const textRestoreFocusRef = useRef<HTMLElement | null>(null);
@@ -1548,6 +1553,18 @@ export default function App() {
     dragRef.current = { type: 'resize', start: toWorld(event), original: cloneArtifact(artifactRef.current), id, corner, moved: false };
   }
 
+  function onConnectionPointPointerDown(event: React.PointerEvent<SVGElement>, id: string, pointIndex: number): void {
+    if (spaceDown || editingLocked() || (tool !== 'select' && tool !== 'arrow')) return;
+    const node = artifactRef.current.nodes.find((entry) => entry.id === id);
+    const point = node ? connectionSnapPoints(node)[pointIndex] : undefined;
+    if (!point) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { type: 'arrow', start: { x: point.x, y: point.y }, moved: false };
+    setArrowDraft({ from: { x: point.x, y: point.y }, to: { x: point.x, y: point.y } });
+  }
+
   function onEndpointPointerDown(event: React.PointerEvent<SVGElement>, id: string, end: EdgeEnd): void {
     if (spaceDown || tool !== 'select' || editingLocked()) return;
     event.stopPropagation();
@@ -2299,10 +2316,38 @@ export default function App() {
   }, [hasVersionChrome, activeVersion?.id, versionCount, workingCopyDirty, workingCopyApproved, compareMode, viewportSize.width, viewportSize.height]);
 
   const bottomChromeOffset = versionControlsHeight > 0 ? Math.ceil(versionControlsHeight + 20) : 56;
+  const narrowTopChrome = viewportSize.width <= 560;
+
+  useEffect(() => {
+    if (!narrowTopChrome) return;
+    const chrome = [
+      ['bridge', bridgeStatusRef.current],
+      ['compare', compareChromeRef.current],
+      ['intent', intentBatchRef.current]
+    ].filter((entry): entry is ['bridge' | 'compare' | 'intent', HTMLDivElement] => Boolean(entry[1]));
+    const update = () => {
+      const toolbarHeight = toolbarRef.current?.getBoundingClientRect().height ?? 46;
+      let top = 12 + toolbarHeight + 8;
+      const next: { bridge?: number; compare?: number; intent?: number } = {};
+      for (const [key, element] of chrome) {
+        next[key] = Math.ceil(top);
+        top += element.getBoundingClientRect().height + 8;
+      }
+      setTopChromeOffsets((current) => (
+        current.bridge === next.bridge && current.compare === next.compare && current.intent === next.intent ? current : next
+      ));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    if (toolbarRef.current) observer.observe(toolbarRef.current);
+    for (const [, element] of chrome) observer.observe(element);
+    return () => observer.disconnect();
+  }, [narrowTopChrome, viewportSize.width, bridgeStatus.state, bridgeStatus.message, bridgeActivity, compareMode, compareSide, compareBase?.id, activeVersion?.id, showIntentBatch, openIntentNoteCount, pendingIntentNoteCount, intentHostPrompt, intentBatchMessage]);
 
   return (
     <div className="app-shell">
-      <header className="toolbar">
+      <header className="toolbar" ref={toolbarRef}>
         <div className="tool-group" aria-label="Tools">
           {tools.map((entry) => (
             <button
@@ -2446,10 +2491,11 @@ export default function App() {
           onEdgePointerDown={onEdgePointerDown}
           onResizeHandlePointerDown={onResizeHandlePointerDown}
           onEndpointPointerDown={onEndpointPointerDown}
+          onConnectionPointPointerDown={onConnectionPointPointerDown}
           onScreenClose={editingLocked() ? undefined : closeScreen}
         />
         {compareMode && compareBase ? (
-          <div className="compare-chrome" role="group" aria-label="Compare mode" onPointerDown={(event) => event.stopPropagation()}>
+          <div ref={compareChromeRef} className="compare-chrome" role="group" aria-label="Compare mode" style={narrowTopChrome ? { top: topChromeOffsets.compare } : undefined} onPointerDown={(event) => event.stopPropagation()}>
             <span>
               Compare: {compareSide === 'previous' ? `showing previous ${compareBase.id}` : `showing current ${activeVersion?.id ?? 'working copy'}`} · editing is locked
             </span>
@@ -2540,7 +2586,7 @@ export default function App() {
           </div>
         ) : null}
         {showIntentBatch ? (
-          <div className="intent-batch" role="group" aria-label="Intent note batch" onPointerDown={(event) => event.stopPropagation()}>
+          <div ref={intentBatchRef} className="intent-batch" role="group" aria-label="Intent note batch" style={narrowTopChrome ? { top: topChromeOffsets.intent } : undefined} onPointerDown={(event) => event.stopPropagation()}>
             <span className="intent-batch-count">
               {openIntentNoteCount > 0 ? `${openIntentNoteCount} open` : `${pendingIntentNoteCount} sent`}
               {openIntentNoteCount > 0 && pendingIntentNoteCount > 0 ? ` · ${pendingIntentNoteCount} sent` : ''}
@@ -2576,7 +2622,7 @@ export default function App() {
           />
         ) : null}
         {bridgeStatus.state !== 'off' ? (
-          <div className={`bridge-status ${bridgeStatus.state}`} role="status" aria-live="polite">
+          <div ref={bridgeStatusRef} className={`bridge-status ${bridgeStatus.state}`} role="status" aria-live="polite" style={narrowTopChrome ? { top: topChromeOffsets.bridge } : undefined}>
             <span className="bridge-status-dot" aria-hidden="true" />
             {bridgeActivity ? `Agent ${bridgeActivity}` : bridgeStatus.message}
           </div>
@@ -2695,8 +2741,8 @@ export default function App() {
               <li>{agentCanvasAvailable ? 'Review each agent preview, then approve the version.' : 'Export a structured .wf file when it is ready to hand off.'}</li>
             </ol>
             <div className="empty-actions">
-              <button type="button" onClick={() => insertScreen('mobile')}>Start mobile screen</button>
-              <button type="button" onClick={() => {
+              <button type="button" className="empty-primary" onClick={() => insertScreen('mobile')}>Start mobile screen</button>
+              <button type="button" className="empty-secondary" onClick={() => {
                 setTool('shape');
                 saveEmptyStateDismissedPreference();
                 setEmptyStateDismissed(true);
@@ -2713,6 +2759,7 @@ export default function App() {
             onCorrectPrimitive={correctSelectedPrimitive}
             onCommitField={commitSelectedNodeField}
             onCreateIntentNote={openSelectionIntentComposer}
+            style={{ bottom: hasVersionChrome ? bottomChromeOffset : 12 }}
           />
         ) : null}
 

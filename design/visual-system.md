@@ -112,12 +112,16 @@ Corner hierarchy:
 
 Squircle outlines use translated superellipse corners. Straight sides remain straight; curvature starts at zero at the tangent point and increases continuously through the corner. Rendered ink may vary by about `±0.18–0.45px`, deterministically seeded by object ID. Scene geometry never carries that noise.
 
-Chrome surfaces use continuous corners where the rendering engine supports them. Elevated chrome uses a hairline low-opacity boundary, a `1px` inner top highlight, and layered graphite-tinted contact plus ambient shadows. Artifact rectangles, controls, and labels do not cast shadows.
+Chrome surfaces use continuous corners where the rendering engine supports them. Chrome corners form a concentric squircle family: the floating toolbar uses about `22px` outer radius with `6px` padding and `16px` inner controls; panels and popovers use `20–24px` outer radius with `12–16px` inner controls; small standalone controls use `8–10px`. Nested chrome follows `child radius = parent radius - inset` so curvature stays concentric.
+
+Elevated chrome uses a hairline low-opacity boundary, a `1px` inner top highlight, and tonal elevation: one tight contact shadow plus one soft ambient shadow. Do not stack many diffuse shadow layers. Artifact rectangles, controls, and labels do not cast shadows. These values are exposed as tokens: `--lf-radius-*` for the radius scale, `--lf-chrome-hairline`, `--lf-chrome-inner-highlight`, `--lf-chrome-surface`, and `--lf-chrome-shadow-low`/`--lf-chrome-shadow-high`.
 
 ### Color rules
 
 - Default sketch content is grayscale.
-- Accent blue is functional only: selection, focus, intent-note chrome, and agent additions.
+- Accent blue is functional only: interactive and selected chrome states, keyboard focus, intent-note chrome, and agent-proposed changes. It never appears as decoration.
+- Errors and destructive warnings use `color.danger` red, not accent blue.
+- Approving or accepting an agent proposal is a mostly neutral action; reserve accent blue for the proposed content and interactive affordances, not for large filled approval buttons.
 - No gradients.
 - No decorative shadows or gloss on artifact objects. Drawn controls read as ink on paper. Depth is reserved for artboards, floating chrome, popovers, and modals.
 - Imported project colors remain available as tokens but are not applied unless the user or agent intentionally raises fidelity.
@@ -125,14 +129,15 @@ Chrome surfaces use continuous corners where the rendering engine supports them.
 
 ## Typography
 
-LoFi uses one legible hand-print font stack across toolbar chrome, menus, canvas text, editing overlays, and exports. The whole application should read as one paper surface. Snapped geometry stays exact in the scene graph; only rendered strokes and lettering carry the hand-drawn character. The stack is consistent, but the exact fallback font file can still vary by platform because LoFi does not bundle a font yet.
+LoFi uses two font stacks with a strict split. Artifact and canvas object text — recognized labels, free text, document titles, exports — always uses the legible hand-print stack so the artifact reads as ink on paper. Chrome text — toolbar, menus, popovers, panels, status chrome — uses the system UI stack (`-apple-system`/`SF Pro Text` and fallbacks, exposed as `--lf-font-chrome`) for Apple-grade legibility at small sizes. The hand-drawn character belongs to the artifact, not the shell. Snapped geometry stays exact in the scene graph; only rendered artifact strokes and lettering carry the hand-drawn character. The exact hand-print fallback font file can still vary by platform because LoFi does not bundle a font yet.
 
 Use one shared semantic ink width for screen frames, recognized shapes, paths, lines, and arrows. Camera zoom scales those strokes together so their relative thickness stays consistent. Interface overlays such as selection handles and grid lines may use zoom-compensated widths because they are chrome, not artifact ink.
 
 | Token | Value | Use |
 |---|---|---|
-| `font.family` | `"Noteworthy", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive` | All application text |
+| `font.family` | `"Noteworthy", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive` | Artifact and canvas object text |
 | `font.family.hand` | Alias of `font.family` | Compatibility for artifact-label and canvas-text references |
+| `font.family.chrome` | `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif` | Toolbar, menus, panels, popovers, status chrome |
 | `font.size.ui` | `12px` | Toolbar and status text |
 | `font.size.body` | `13px` | Menus and popovers |
 | `font.size.canvas` | `16px` | Default canvas text |
@@ -197,7 +202,9 @@ This is the only semantic editing surface needed for the MVP.
 - Snapping happens immediately on pointer-up.
 - A short 120ms settle animation may show the difference between rough stroke and snapped shape.
 - Tool activation feedback is immediate.
+- Chrome motion is short and tactile: fast control feedback around `120ms`, general UI transitions around `180ms`, and panel presentation up to `260ms`, using the spring-like `cubic-bezier(0.32, 1.2, 0.4, 1)` token (`--lf-motion-spring`) for small-scale movement and a calm ease (`--lf-motion-ease`) for color and opacity changes. Durations are exposed as `--lf-motion-fast`, `--lf-motion-ui`, and `--lf-motion-panel`.
 - Compare toggles without animation in reduced-motion mode.
+- Reduced-motion disables settle, fade, and spring animation; chrome state changes become instant.
 - No ambient animation.
 - No animated drawing effects.
 

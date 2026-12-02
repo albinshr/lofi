@@ -22,6 +22,8 @@ export default async function interactionAffordancesRegression(page) {
       resizeHit: element.getAttribute('data-resize-hit'),
       endpointHit: element.getAttribute('data-endpoint-hit'),
       edgeHit: element.getAttribute('data-edge-hit'),
+      connectionNode: element.getAttribute('data-connection-node'),
+      connectionIndex: element.getAttribute('data-connection-index'),
       nodeId: element.closest('[data-node-id]')?.getAttribute('data-node-id') ?? null,
       edgeId: element.closest('[data-edge-id]')?.getAttribute('data-edge-id') ?? null
     } : null;
@@ -36,6 +38,7 @@ export default async function interactionAffordancesRegression(page) {
     title: 'Interaction affordances',
     nodes: [
       { id: 'box', role: 'card', label: 'Card', x: 0, y: 0, width: 120, height: 80 },
+      { id: 'target', role: 'panel', label: 'Target', x: 0, y: 180, width: 120, height: 80 },
       { id: 'tiny', role: 'checkbox', label: '', x: 400, y: 0, width: 8, height: 8 },
       { id: 'screen', primitive: 'group', role: 'screen.mobile', label: 'Mobile', x: -600, y: -240, width: 390, height: 844 }
     ],
@@ -58,6 +61,24 @@ export default async function interactionAffordancesRegression(page) {
   await page.mouse.move(boxScreen.x, boxScreen.y);
   const hoveredNode = await elementAt(boxScreen);
   check(hoveredNode?.nodeId === 'box' && hoveredNode.cursor === 'move', `select hover over node produced ${JSON.stringify(hoveredNode)}, expected move cursor on box`);
+  await settle();
+  check(await page.locator('[data-connection-node="box"]').count() === 4, 'hovering a select-mode shape did not reveal four midpoint connector handles');
+
+  const sourceMidpoint = await screenPoint({ x: 60, y: 80 });
+  const targetMidpoint = await screenPoint({ x: 60, y: 180 });
+  await page.mouse.move(sourceMidpoint.x, sourceMidpoint.y);
+  await settle();
+  const midpointTarget = await elementAt(sourceMidpoint);
+  check(midpointTarget?.connectionNode === 'box' && midpointTarget.connectionIndex === '2', `bottom midpoint hit ${JSON.stringify(midpointTarget)}, expected box connector index 2`);
+  check(midpointTarget?.cursor === 'crosshair', `midpoint connector cursor was ${midpointTarget?.cursor}, expected crosshair`);
+  await page.mouse.down();
+  await page.mouse.move(targetMidpoint.x, targetMidpoint.y, { steps: 8 });
+  await page.mouse.up();
+  await settle();
+  const hoverDrawnArrow = (await scene()).edges.at(-1);
+  check(hoverDrawnArrow?.kind === 'arrow' && hoverDrawnArrow.fromId === 'box' && hoverDrawnArrow.toId === 'target', `midpoint drag created ${JSON.stringify(hoverDrawnArrow)}, expected box→target arrow`);
+  check(hoverDrawnArrow?.fromAnchor?.x === 0.5 && hoverDrawnArrow.fromAnchor?.y === 1, `midpoint drag fromAnchor ${JSON.stringify(hoverDrawnArrow?.fromAnchor)}, expected bottom cardinal anchor`);
+  check(hoverDrawnArrow?.toAnchor?.x === 0.5 && hoverDrawnArrow.toAnchor?.y === 0, `midpoint drag toAnchor ${JSON.stringify(hoverDrawnArrow?.toAnchor)}, expected top cardinal anchor`);
 
   await clickWorld(boxCenter);
   check(JSON.stringify(await page.evaluate(() => window.lofiHost.selection())) === JSON.stringify(['box']), 'box was not selected before resize hit test');

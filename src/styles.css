@@ -27,6 +27,68 @@
   --lf-font-family: var(--wf-font-family);
   --lf-font-hand: var(--wf-font-hand);
   --lf-shadow-rgb: 31 32 38;
+
+  /* Chrome design tokens: Apple-grade floating chrome around the canvas.
+     These tokens style shell chrome only (toolbar, panels, popovers).
+     Artifact ink inside the canvas keeps the hand-print font and paper palette. */
+  --lf-color-danger: #b91c1c;
+  --wf-color-danger: #b91c1c;
+
+  /* Chrome typography: system UI stack, distinct from the hand-print artifact font. */
+  --lf-font-chrome: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --lf-font-chrome-size-xs: 10px;
+  --lf-font-chrome-size-sm: 11px;
+  --lf-font-chrome-size-ui: 12px;
+  --lf-font-chrome-size-body: 13px;
+  --lf-font-chrome-size-title: 14px;
+  --lf-font-chrome-weight-regular: 400;
+  --lf-font-chrome-weight-medium: 500;
+  --lf-font-chrome-weight-semibold: 600;
+
+  /* Chrome radius scale: concentric squircle family.
+     child radius ≈ parent radius - inset. */
+  --lf-radius-control-sm: 8px;   /* micro controls: badges, chips, kbd */
+  --lf-radius-control: 10px;     /* small controls: buttons, inputs */
+  --lf-radius-control-lg: 12px;  /* nested panel controls */
+  --lf-radius-inner: 16px;       /* controls inside toolbar (22 - 6 padding) */
+  --lf-radius-panel-sm: 20px;    /* compact panels, popovers */
+  --lf-radius-toolbar: 22px;     /* floating toolbar outer */
+  --lf-radius-panel: 24px;       /* large panels, sheets */
+
+  /* Chrome spacing scale: 4px base. */
+  --lf-space-1: 4px;
+  --lf-space-2: 6px;
+  --lf-space-3: 8px;
+  --lf-space-4: 10px;
+  --lf-space-5: 12px;
+  --lf-space-6: 14px;
+  --lf-space-7: 16px;
+  --lf-space-8: 24px;
+
+  /* Chrome hairlines, inner highlights, and surface materials. */
+  --lf-chrome-hairline: rgb(24 23 20 / 0.075);
+  --lf-chrome-hairline-strong: rgb(24 23 20 / 0.12);
+  --lf-chrome-inner-highlight: inset 0 1px 0 rgb(255 255 255 / 0.52);
+  --lf-chrome-surface: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 92%, transparent);
+  --lf-chrome-surface-strong: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 96%, transparent);
+  --lf-chrome-blur: blur(18px) saturate(1.05);
+  --lf-chrome-blur-strong: blur(20px) saturate(1.1);
+
+  /* Chrome elevation: tight contact shadow plus one soft ambient shadow.
+     Never more than two shadow layers; artifacts never cast shadows. */
+  --lf-chrome-shadow-low:
+    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.08),
+    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.06);
+  --lf-chrome-shadow-high:
+    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.08),
+    0 16px 44px rgb(var(--lf-shadow-rgb) / 0.08);
+
+  /* Chrome motion: short spring-like tactile feedback. */
+  --lf-motion-fast: 120ms;
+  --lf-motion-ui: 180ms;
+  --lf-motion-panel: 260ms;
+  --lf-motion-spring: cubic-bezier(0.32, 1.2, 0.4, 1);
+  --lf-motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 * {
@@ -72,10 +134,16 @@ select:focus-visible {
 }
 
 button.active {
-  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  /* Precision selected state: soft tonal accent wash plus a subtle inner rim.
+     No harsh rectangular outline; geometry stays concentric with the control. */
+  border-color: transparent;
   color: var(--lf-color-accent, var(--wf-color-accent));
-  background: var(--lf-color-paper, var(--wf-color-paper));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.52);
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 26%, transparent);
+}
+
+button.active:hover {
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 14%, transparent);
 }
 
 .app-shell {
@@ -92,20 +160,21 @@ button.active {
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 16px;
+  gap: var(--lf-space-1);
+  padding: var(--lf-space-2);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-toolbar);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 90%, transparent);
+  background: var(--lf-chrome-surface);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.55),
-    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.08),
-    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 24px 70px rgb(var(--lf-shadow-rgb) / 0.04);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  font-weight: var(--lf-font-chrome-weight-medium);
   white-space: nowrap;
   transform: translateX(-50%);
 }
@@ -123,13 +192,26 @@ button.active {
   width: 32px;
   height: 32px;
   padding: 0;
+  border-radius: var(--lf-radius-inner);
+  corner-shape: squircle;
+  transition:
+    background-color var(--lf-motion-fast) var(--lf-motion-ease),
+    color var(--lf-motion-fast) var(--lf-motion-ease),
+    box-shadow var(--lf-motion-fast) var(--lf-motion-ease);
 }
 
 .shortcut-badge {
+  /* Shortcuts live in the hotkey guide; badges stay in the DOM (tests rely on
+     the markup) but are visually hidden and were already aria-hidden. */
   position: absolute;
-  right: 2px;
-  bottom: 1px;
+  width: 1px;
+  height: 1px;
   padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
   border: 0;
   background: transparent;
   font-family: inherit;
@@ -141,47 +223,49 @@ button.active {
 
 .tool-button svg,
 .icon-button svg {
-  width: 19px;
-  height: 19px;
+  /* 18px glyphs on a 24px grid inside a 32px hit target: normalized stroke
+     weight and density, optically centered via grid place-items. */
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .toolbar-divider {
   width: 1px;
-  height: 22px;
-  margin: 0 4px;
-  background: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  height: 20px;
+  margin: 0 var(--lf-space-1);
+  background: var(--lf-chrome-hairline-strong);
 }
 
 .guide-button {
-  font-weight: 700;
+  font-weight: var(--lf-font-chrome-weight-semibold);
 }
 
 .hotkey-guide {
   position: absolute;
-  top: calc(100% + 7px);
+  top: calc(100% + var(--lf-space-3));
   right: 0;
   z-index: 30;
-  width: 250px;
-  padding: 10px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 18px;
+  width: 278px;
+  padding: var(--lf-space-3);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-panel-sm);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 94%, transparent);
+  background: var(--lf-chrome-surface-strong);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.55),
-    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.08),
-    0 12px 32px rgb(var(--lf-shadow-rgb) / 0.08),
-    0 32px 80px rgb(var(--lf-shadow-rgb) / 0.05);
-  -webkit-backdrop-filter: blur(20px) saturate(1.05);
-  backdrop-filter: blur(20px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-high);
+  -webkit-backdrop-filter: var(--lf-chrome-blur-strong);
+  backdrop-filter: var(--lf-chrome-blur-strong);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 11px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  line-height: 1.35;
   white-space: normal;
 }
 
@@ -189,23 +273,34 @@ button.active {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 2px;
+  gap: var(--lf-space-4);
+  padding: 5px var(--lf-space-1);
 }
 
 .hotkey-row + .hotkey-row {
-  border-top: 1px solid var(--lf-color-grid, var(--wf-color-grid));
+  border-top: 1px solid var(--lf-chrome-hairline);
+}
+
+.hotkey-row span {
+  min-width: 0;
 }
 
 .hotkey-row kbd {
-  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  border-radius: 6px;
+  flex: 0 0 auto;
+  max-width: 112px;
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-control-sm);
   corner-shape: squircle;
-  background: var(--lf-color-chrome-bg, var(--wf-color-chrome-bg));
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 58%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.34);
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
   padding: 2px 5px;
-  font-family: inherit;
-  font-size: 10px;
-  white-space: nowrap;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-xs);
+  font-weight: var(--lf-font-chrome-weight-medium);
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
 }
 
 
@@ -262,6 +357,10 @@ button.active {
 .scene-tool-select [data-edge-id],
 .endpoint-hit {
   cursor: move;
+}
+
+.connection-hit {
+  cursor: crosshair;
 }
 
 .scene-tool-text [data-node-id][data-primitive="text"] {
@@ -351,20 +450,20 @@ button.active {
 .preview-panel {
   position: absolute;
   z-index: 18;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 20px;
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-panel);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 94%, transparent);
+  background: var(--lf-chrome-surface-strong);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.08),
-    0 12px 32px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 32px 84px rgb(var(--lf-shadow-rgb) / 0.045);
-  -webkit-backdrop-filter: blur(20px) saturate(1.05);
-  backdrop-filter: blur(20px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-high);
+  -webkit-backdrop-filter: var(--lf-chrome-blur-strong);
+  backdrop-filter: var(--lf-chrome-blur-strong);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 12px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  line-height: 1.4;
 }
 
 .preview-panel button:disabled {
@@ -378,7 +477,7 @@ button.active {
   width: min(400px, calc(100% - 24px));
   max-height: min(70vh, 560px);
   overflow: auto;
-  padding: 14px;
+  padding: var(--lf-space-7);
 }
 
 .preview-panel h2,
@@ -389,59 +488,69 @@ button.active {
 }
 
 .preview-panel h2 {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: var(--lf-font-chrome-size-title);
+  font-weight: var(--lf-font-chrome-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.preview-panel section + section {
+  margin-top: var(--lf-space-5);
 }
 
 .preview-panel h3 {
-  margin-top: 8px;
-  font-size: 11px;
-  font-weight: 650;
+  margin-top: var(--lf-space-3);
+  font-size: var(--lf-font-chrome-size-sm);
+  font-weight: var(--lf-font-chrome-weight-semibold);
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
 }
 
 .preview-panel ul {
-  padding-left: 18px;
+  margin-top: var(--lf-space-1);
+  padding-left: 17px;
 }
 
 .preview-panel li,
 .preview-panel p {
-  font-size: 12px;
+  font-size: var(--lf-font-chrome-size-ui);
   line-height: 1.4;
 }
 
 .preview-base {
   margin-top: 3px;
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  font-size: 11px;
+  font-size: var(--lf-font-chrome-size-sm);
 }
 
 .preview-actions {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--lf-space-3);
+  margin-top: var(--lf-space-6);
 }
 
 .empty-state {
+  /* Calm paper/chrome onboarding surface: one confident headline, a short
+     explanation, one obvious primary action. Tonal elevation only — hairline,
+     inner highlight, and the shared two-layer high shadow. */
   position: absolute;
   left: 50%;
   top: 42%;
   z-index: 16;
-  width: min(460px, calc(100% - 48px));
+  width: min(440px, calc(100% - 48px));
   transform: translate(-50%, -50%);
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 24px;
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-panel);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
+  background: var(--lf-chrome-surface-strong);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.58),
-    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 16px 44px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 40px 110px rgb(var(--lf-shadow-rgb) / 0.045);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-high);
+  -webkit-backdrop-filter: var(--lf-chrome-blur-strong);
+  backdrop-filter: var(--lf-chrome-blur-strong);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  padding: 24px;
+  font-family: var(--lf-font-chrome);
+  padding: 30px 32px 26px;
   text-align: center;
 }
 
@@ -449,11 +558,11 @@ button.active {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 9px;
+  margin-bottom: 14px;
   color: var(--lf-color-ink, var(--wf-color-ink));
   font-family: var(--lf-font-hand, var(--wf-font-hand));
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1;
 }
@@ -469,19 +578,23 @@ button.active {
 }
 
 .empty-state h1 {
-  font-size: 18px;
-  font-weight: 650;
+  font-size: 17px;
+  font-weight: var(--lf-font-chrome-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.35;
 }
 
 .empty-state p {
   margin-top: 10px;
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  font-size: 13px;
+  font-size: var(--lf-font-chrome-size-body);
   line-height: 1.45;
 }
 
 .empty-state .empty-hints {
-  font-size: 11px;
+  margin-top: 16px;
+  font-size: var(--lf-font-chrome-size-sm);
+  line-height: 1.4;
 }
 
 .fit-button {
@@ -490,8 +603,24 @@ button.active {
 }
 
 .preview-panel button {
-  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  background: var(--lf-color-paper, var(--wf-color-paper));
+  height: 30px;
+  border-color: var(--lf-chrome-hairline-strong);
+  border-radius: var(--lf-radius-control-lg);
+  background: transparent;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  font-weight: var(--lf-font-chrome-weight-medium);
+}
+
+.preview-actions button:first-child {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 10%, transparent);
+  color: var(--lf-color-accent, var(--wf-color-accent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 24%, transparent);
+}
+
+.preview-actions button:first-child:hover {
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 14%, transparent);
 }
 
 
@@ -504,36 +633,37 @@ button.active {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--lf-space-2);
   max-width: calc(100% - 24px);
-  padding: 8px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 16px;
+  padding: var(--lf-space-2);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-panel-sm);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 92%, transparent);
+  background: var(--lf-chrome-surface);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.06),
-    0 24px 70px rgb(var(--lf-shadow-rgb) / 0.04);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 12px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  line-height: 1.3;
 }
 
 .selection-summary {
   display: flex;
   align-items: baseline;
-  gap: 5px;
-  padding: 0 2px;
+  gap: var(--lf-space-2);
+  padding: 0 var(--lf-space-1);
   white-space: nowrap;
 }
 
 .selection-summary strong {
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--lf-font-chrome-size-ui);
+  font-weight: var(--lf-font-chrome-weight-semibold);
+  letter-spacing: -0.01em;
 }
 
 .selection-summary span,
@@ -541,48 +671,69 @@ button.active {
 .selection-field span,
 .selection-meta {
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  font-size: 11px;
+  font-size: var(--lf-font-chrome-size-sm);
   white-space: nowrap;
+}
+
+.selection-meta {
+  max-width: 132px;
+  overflow: hidden;
+  padding: 0 var(--lf-space-1);
+  text-overflow: ellipsis;
 }
 
 .primitive-corrections {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .primitive-corrections button {
-  height: 28px;
-  padding: 0 8px;
-  border-color: rgb(24 23 20 / 0.09);
-  font-size: 11px;
+  height: 24px;
+  padding: 0 var(--lf-space-2);
+  border-color: transparent;
+  border-radius: var(--lf-radius-control-sm);
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: var(--lf-font-chrome-size-sm);
+  font-weight: var(--lf-font-chrome-weight-medium);
+}
+
+.primitive-corrections button.active {
+  color: var(--lf-color-accent, var(--wf-color-accent));
 }
 
 .selection-field {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--lf-space-1);
   min-width: 0;
 }
 
 .selection-field input {
-  width: 110px;
-  height: 28px;
-  border: 1px solid rgb(24 23 20 / 0.09);
-  border-radius: 10px;
+  width: 132px;
+  height: 30px;
+  border: 1px solid var(--lf-chrome-hairline-strong);
+  border-radius: var(--lf-radius-control-lg);
   corner-shape: squircle;
-  background: var(--lf-color-paper, var(--wf-color-paper));
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 58%, transparent);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  padding: 0 8px;
-  font: inherit;
-  font-size: 11px;
+  padding: 0 9px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-body);
+  font-weight: var(--lf-font-chrome-weight-medium);
 }
 
 .selection-role input {
-  width: 96px;
+  width: 92px;
+  height: 28px;
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 38%, transparent);
+  font-size: var(--lf-font-chrome-size-ui);
+  font-weight: var(--lf-font-chrome-weight-regular);
 }
 
 .selection-field input:focus-visible {
+  border-color: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 62%, transparent);
   outline: 2px solid var(--lf-color-accent, var(--wf-color-accent));
   outline-offset: 1px;
 }
@@ -591,11 +742,29 @@ button.active {
   opacity: 0.55;
 }
 
+.selection-note-button {
+  height: 26px;
+  margin-left: 2px;
+  padding: 0 var(--lf-space-3);
+  border-color: var(--lf-chrome-hairline-strong);
+  border-radius: var(--lf-radius-control);
+  background: transparent;
+  font-size: var(--lf-font-chrome-size-sm);
+  font-weight: var(--lf-font-chrome-weight-medium);
+}
+
 @media (max-width: 760px) {
   .selection-context {
     right: 12px;
-    align-items: flex-start;
-    flex-direction: column;
+    gap: var(--lf-space-1);
+  }
+
+  .selection-field input {
+    width: 118px;
+  }
+
+  .selection-role input {
+    width: 84px;
   }
 }
 
@@ -656,29 +825,33 @@ button.active {
 }
 
 .agent-status {
+  /* Transient status pill: centered horizontally and stacked directly above
+     the bottom-center version dock (the inline bottom offset is measured from
+     the dock), instead of competing as a separate bottom-right island. */
   position: absolute;
-  right: 12px;
+  left: 50%;
   bottom: 56px;
   z-index: 20;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--lf-space-3);
   max-width: min(430px, calc(100% - 24px));
-  padding: 8px 8px 8px 10px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 16px;
+  padding: 7px 8px 7px 10px;
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-inner);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 93%, transparent);
+  background: var(--lf-chrome-surface);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.06);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 11px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-sm);
   line-height: 1.35;
+  transform: translateX(-50%);
 }
 
 .agent-status.embedded {
@@ -688,20 +861,21 @@ button.active {
   max-width: none;
   margin: 0 0 10px;
   box-shadow: none;
+  transform: none;
 }
 
 .agent-status.error {
-  border-color: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 48%, transparent);
+  border-color: color-mix(in srgb, var(--lf-color-danger) 42%, transparent);
 }
 
 .agent-status-label {
   flex: 0 0 auto;
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  font-weight: 650;
+  font-weight: var(--lf-font-chrome-weight-semibold);
 }
 
 .agent-status.error .agent-status-label {
-  color: var(--lf-color-accent, var(--wf-color-accent));
+  color: var(--lf-color-danger);
 }
 
 .agent-status-message {
@@ -738,60 +912,68 @@ button.active {
   z-index: 19;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--lf-space-2);
   max-width: calc(100% - 24px);
-  padding: 6px 8px;
-  border: 1px solid color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 38%, transparent);
-  border-radius: 14px;
+  padding: var(--lf-space-2);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-panel-sm);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 92%, transparent);
+  background: var(--lf-chrome-surface);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.05);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 11px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  line-height: 1.3;
   white-space: nowrap;
 }
 
 .compare-chrome span {
+  min-width: 0;
+  overflow: hidden;
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: var(--lf-font-chrome-size-sm);
+  text-overflow: ellipsis;
 }
 
 .compare-chrome button {
   height: 26px;
-  padding: 0 8px;
-  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  background: var(--lf-color-paper, var(--wf-color-paper));
-  font-size: 11px;
+  padding: 0 var(--lf-space-3);
+  border-color: var(--lf-chrome-hairline-strong);
+  border-radius: var(--lf-radius-control);
+  background: transparent;
+  font-size: var(--lf-font-chrome-size-sm);
+  font-weight: var(--lf-font-chrome-weight-medium);
 }
 
 .version-controls {
+  /* Single bottom-center floating dock: calm tonal surface, hairline,
+     inner highlight, one low two-layer shadow. */
   position: absolute;
   bottom: 12px;
   left: 50%;
   z-index: 17;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 6px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 16px;
+  gap: var(--lf-space-1);
+  padding: var(--lf-space-2);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-panel-sm);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 92%, transparent);
+  background: var(--lf-chrome-surface);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 1px 2px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 8px 24px rgb(var(--lf-shadow-rgb) / 0.06),
-    0 24px 70px rgb(var(--lf-shadow-rgb) / 0.04);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 11px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-sm);
   white-space: nowrap;
   transform: translateX(-50%);
 }
@@ -801,8 +983,13 @@ button.active {
 }
 
 .version-controls button {
-  height: 26px;
-  font-size: 11px;
+  height: 28px;
+  border-radius: var(--lf-radius-control-lg);
+  font-size: var(--lf-font-chrome-size-ui);
+  font-weight: var(--lf-font-chrome-weight-medium);
+  transition:
+    background-color var(--lf-motion-fast) var(--lf-motion-ease),
+    color var(--lf-motion-fast) var(--lf-motion-ease);
 }
 
 .version-controls button:disabled {
@@ -817,30 +1004,39 @@ button.active {
 .version-nav {
   display: grid;
   place-items: center;
-  width: 26px;
+  width: 28px;
   padding: 0;
-  font-size: 14px;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: 15px;
   line-height: 1;
 }
 
+.version-nav:hover {
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+}
+
 .version-action {
-  padding: 0 9px;
-  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  background: var(--lf-color-paper, var(--wf-color-paper));
+  /* Approval and compare stay neutral: hairline outline, no fill.
+     Accent is reserved for the active compare state below. */
+  padding: 0 10px;
+  border-color: var(--lf-chrome-hairline-strong);
+  background: transparent;
 }
 
 .version-action.active {
-  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  border-color: transparent;
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 10%, transparent);
   color: var(--lf-color-accent, var(--wf-color-accent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 26%, transparent);
 }
 
 .version-readout {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 4px;
+  padding: 0 var(--lf-space-1);
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  font-size: 11px;
+  font-size: var(--lf-font-chrome-size-sm);
 }
 
 .version-flag {
@@ -850,8 +1046,9 @@ button.active {
 
 .empty-steps {
   display: grid;
-  gap: 7px;
-  margin: 14px 0 0;
+  gap: 6px;
+  margin: 14px auto 0;
+  max-width: 340px;
   padding: 0;
   list-style: none;
   counter-reset: empty-step;
@@ -863,8 +1060,8 @@ button.active {
   align-items: baseline;
   gap: 9px;
   counter-increment: empty-step;
-  color: var(--lf-color-ink, var(--wf-color-ink));
-  font-size: 13px;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: var(--lf-font-chrome-size-body);
   line-height: 1.4;
 }
 
@@ -872,28 +1069,59 @@ button.active {
   content: counter(empty-step);
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   flex: 0 0 auto;
-  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  border-radius: 7px;
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-control-sm);
   corner-shape: squircle;
-  background: var(--lf-color-chrome-bg, var(--wf-color-chrome-bg));
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  font-size: 10px;
+  font-size: var(--lf-font-chrome-size-xs);
   transform: translateY(2px);
 }
 
 .empty-actions {
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
+  gap: var(--lf-space-3);
+  margin-top: 20px;
 }
 
 .empty-actions button {
-  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  background: var(--lf-color-paper, var(--wf-color-paper));
+  height: 34px;
+  padding: 0 16px;
+  border-radius: var(--lf-radius-control-lg);
+  font-size: var(--lf-font-chrome-size-body);
+  font-weight: var(--lf-font-chrome-weight-medium);
+  transition:
+    background-color var(--lf-motion-fast) var(--lf-motion-ease),
+    color var(--lf-motion-fast) var(--lf-motion-ease);
+}
+
+.empty-actions .empty-primary {
+  /* The single obvious action: filled functional accent, white label. */
+  border-color: transparent;
+  background: var(--lf-color-accent, var(--wf-color-accent));
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+
+.empty-actions .empty-primary:hover {
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 88%, #000);
+  color: #fff;
+}
+
+.empty-actions .empty-secondary {
+  /* Quiet secondary: ghost label, no fill, no border. */
+  border-color: transparent;
+  background: transparent;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+}
+
+.empty-actions .empty-secondary:hover {
+  background: var(--lf-color-chrome-bg-hover, var(--wf-color-chrome-bg-hover));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
 }
 
 .intent-pin {
@@ -931,83 +1159,95 @@ button.active {
 .intent-composer {
   position: absolute;
   z-index: 19;
-  width: 268px;
-  padding: 10px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 16px;
+  width: 280px;
+  padding: var(--lf-space-5);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-panel-sm);
   corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 94%, transparent);
+  background: var(--lf-chrome-surface-strong);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.08),
-    0 12px 32px rgb(var(--lf-shadow-rgb) / 0.08);
-  -webkit-backdrop-filter: blur(20px) saturate(1.05);
-  backdrop-filter: blur(20px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-high);
+  -webkit-backdrop-filter: var(--lf-chrome-blur-strong);
+  backdrop-filter: var(--lf-chrome-blur-strong);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 12px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  line-height: 1.35;
 }
 
 .intent-composer-target {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  margin: 0 2px 7px;
+  gap: var(--lf-space-3);
+  margin: 0 2px var(--lf-space-3);
   overflow: hidden;
   white-space: nowrap;
 }
 
 .intent-composer-target span:first-child {
   overflow: hidden;
-  font-weight: 650;
+  font-size: var(--lf-font-chrome-size-body);
+  font-weight: var(--lf-font-chrome-weight-semibold);
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
 }
 
 .intent-composer-id {
   flex: 0 0 auto;
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  font-size: 10px;
+  font-size: var(--lf-font-chrome-size-xs);
 }
 
 .intent-composer textarea {
   display: block;
   width: 100%;
   min-height: 82px;
-  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  border-radius: 10px;
+  border: 1px solid var(--lf-chrome-hairline-strong);
+  border-radius: var(--lf-radius-control-lg);
   corner-shape: squircle;
-  background: var(--lf-color-paper, var(--wf-color-paper));
-  color: var(--lf-color-ink, var(--wf-color-ink));
-  padding: 8px;
-  font: inherit;
+  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 58%, transparent);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  padding: 9px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-body);
   line-height: 1.35;
   resize: vertical;
-  outline: none;
 }
 
 .intent-composer textarea:focus-visible {
-  border-color: var(--lf-color-accent, var(--wf-color-accent));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 22%, transparent);
+  border-color: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 62%, transparent);
+  outline: 2px solid var(--lf-color-accent, var(--wf-color-accent));
+  outline-offset: 1px;
 }
 
 .intent-composer-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 8px;
+  gap: var(--lf-space-2);
+  margin-top: var(--lf-space-3);
 }
 
 .intent-composer-actions button {
   height: 28px;
-  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  background: var(--lf-color-paper, var(--wf-color-paper));
-  font-size: 11px;
+  border-color: var(--lf-chrome-hairline-strong);
+  border-radius: var(--lf-radius-control);
+  background: transparent;
+  font-size: var(--lf-font-chrome-size-sm);
+  font-weight: var(--lf-font-chrome-weight-medium);
 }
 
 .intent-composer-actions button[aria-label="Save intent note"] {
-  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  border-color: transparent;
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 10%, transparent);
   color: var(--lf-color-accent, var(--wf-color-accent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 24%, transparent);
+}
+
+.intent-composer-actions button[aria-label="Save intent note"]:hover {
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 14%, transparent);
 }
 
 .intent-composer-actions button:disabled {
@@ -1021,82 +1261,113 @@ button.active {
 
 .intent-batch {
   position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 18;
+  z-index: 15;
+  top: 64px;
+  right: 16px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
-  max-width: min(520px, calc(100% - 24px));
-  padding: 8px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 16px;
+  gap: var(--lf-space-2);
+  max-width: min(430px, calc(100vw - 32px));
+  padding: var(--lf-space-2) var(--lf-space-3);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-panel-sm);
   corner-shape: squircle;
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 93%, transparent);
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  background: var(--lf-chrome-surface);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.07),
-    0 12px 32px rgb(var(--lf-shadow-rgb) / 0.06);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
   color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 11px;
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-ui);
+  line-height: 1.3;
 }
 
 .intent-batch-count {
-  font-weight: 650;
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-weight: var(--lf-font-chrome-weight-semibold);
   white-space: nowrap;
 }
 
-.intent-batch-state,
-.intent-batch-message,
-.intent-batch-prompt {
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+.intent-batch-state {
+  color: var(--lf-color-accent, var(--wf-color-accent));
+  font-size: var(--lf-font-chrome-size-sm);
+  white-space: nowrap;
 }
 
 .intent-batch button {
   height: 26px;
-  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  background: var(--lf-color-paper, var(--wf-color-paper));
-  font-size: 11px;
+  padding: 0 var(--lf-space-3);
+  border-color: var(--lf-chrome-hairline-strong);
+  border-radius: var(--lf-radius-control);
+  background: transparent;
+  font-size: var(--lf-font-chrome-size-sm);
+  font-weight: var(--lf-font-chrome-weight-medium);
+  white-space: nowrap;
 }
 
 .intent-batch button[aria-label="Send intent note batch"] {
-  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  border-color: transparent;
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 10%, transparent);
   color: var(--lf-color-accent, var(--wf-color-accent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 24%, transparent);
 }
 
-.intent-batch-message {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 10px;
-  line-height: 1.35;
+.intent-batch button[aria-label="Send intent note batch"]:hover {
+  background: color-mix(in srgb, var(--lf-color-accent, var(--wf-color-accent)) 14%, transparent);
 }
 
 .intent-batch-prompt {
   position: relative;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
 }
 
 .intent-batch-prompt summary {
   cursor: pointer;
-  font-size: 10px;
+  border-radius: var(--lf-radius-control-sm);
+  font-size: var(--lf-font-chrome-size-sm);
+  white-space: nowrap;
+}
+
+.intent-batch-prompt summary:focus-visible {
+  outline: 2px solid var(--lf-color-accent, var(--wf-color-accent));
+  outline-offset: 2px;
 }
 
 .intent-batch-prompt p {
   position: absolute;
+  top: calc(100% + var(--lf-space-3));
   right: 0;
-  top: 22px;
   z-index: 2;
   width: min(360px, calc(100vw - 48px));
   margin: 0;
-  padding: 8px;
-  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  border-radius: 10px;
+  padding: var(--lf-space-4);
+  border: 1px solid var(--lf-chrome-hairline);
+  border-radius: var(--lf-radius-inner);
+  corner-shape: squircle;
   background: var(--lf-color-paper, var(--wf-color-paper));
-  box-shadow: 0 8px 24px rgb(var(--lf-shadow-rgb) / 0.12);
-  font-size: 10px;
-  line-height: 1.35;
+  background: var(--lf-chrome-surface-strong);
+  box-shadow:
+    var(--lf-chrome-inner-highlight),
+    var(--lf-chrome-shadow-low);
+  -webkit-backdrop-filter: var(--lf-chrome-blur);
+  backdrop-filter: var(--lf-chrome-blur);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  font-family: var(--lf-font-chrome);
+  font-size: var(--lf-font-chrome-size-sm);
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.intent-batch-message {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
+  font-size: var(--lf-font-chrome-size-sm);
+  line-height: 1.3;
 }
 
 .preview-note-groups {
@@ -1143,89 +1414,6 @@ button.active {
 .preview-note-rationale {
   margin-top: 6px !important;
   color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-}
-
-.intent-batch {
-  position: absolute;
-  z-index: 15;
-  top: 64px;
-  right: 16px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  max-width: min(430px, calc(100vw - 32px));
-  padding: 8px 10px;
-  border: 1px solid rgb(24 23 20 / 0.075);
-  border-radius: 14px;
-  corner-shape: squircle;
-  background: color-mix(in srgb, var(--lf-color-paper, var(--wf-color-paper)) 94%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.52),
-    0 2px 4px rgb(var(--lf-shadow-rgb) / 0.08),
-    0 12px 30px rgb(var(--lf-shadow-rgb) / 0.08);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
-  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
-  font-size: 11px;
-}
-
-.intent-batch-count {
-  color: var(--lf-color-ink, var(--wf-color-ink));
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.intent-batch-state {
-  color: var(--lf-color-accent, var(--wf-color-accent));
-  white-space: nowrap;
-}
-
-.intent-batch button {
-  height: 26px;
-  padding: 0 9px;
-  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  background: var(--lf-color-paper, var(--wf-color-paper));
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.intent-batch button[aria-label="Send intent note batch"] {
-  border-color: var(--lf-color-accent, var(--wf-color-accent));
-  color: var(--lf-color-accent, var(--wf-color-accent));
-}
-
-.intent-batch-prompt {
-  position: relative;
-}
-
-.intent-batch-prompt summary {
-  cursor: pointer;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  white-space: nowrap;
-}
-
-.intent-batch-prompt p {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  width: min(360px, calc(100vw - 48px));
-  margin: 0;
-  padding: 10px;
-  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
-  border-radius: 12px;
-  corner-shape: squircle;
-  background: var(--lf-color-paper, var(--wf-color-paper));
-  box-shadow: 0 10px 28px rgb(var(--lf-shadow-rgb) / 0.14);
-  color: var(--lf-color-ink, var(--wf-color-ink));
-  line-height: 1.4;
-  white-space: pre-wrap;
-}
-
-.intent-batch-message {
-  flex-basis: 100%;
-  margin: 2px 0 0;
-  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
-  line-height: 1.3;
 }
 
 @media (max-width: 700px) {

@@ -1,4 +1,5 @@
-// Verifies the hand font is inherited consistently across chrome and artifact text.
+// Verifies the type ramp split: chrome uses the system chrome font, while
+// artifact ink (canvas text and the brand wordmark) keeps the hand font.
 (async () => {
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
@@ -9,11 +10,17 @@
 
   const toolButton = document.querySelector('.tool-button');
   check(Boolean(toolButton), 'toolbar button missing');
-  check(toolButton && getComputedStyle(toolButton).fontFamily === bodyFont, `toolbar font differs: ${toolButton && getComputedStyle(toolButton).fontFamily} vs ${bodyFont}`);
+  const toolbarFont = toolButton && getComputedStyle(toolButton).fontFamily;
+  check(toolbarFont && !toolbarFont.includes('Noteworthy'), `toolbar should use the chrome font, got: ${toolbarFont}`);
+
+  const emptyHeadline = document.querySelector('.empty-state h1');
+  check(Boolean(emptyHeadline), 'empty-state headline missing');
+  const headlineFont = emptyHeadline && getComputedStyle(emptyHeadline).fontFamily;
+  check(headlineFont && !headlineFont.includes('Noteworthy'), `empty-state headline should use the chrome font, got: ${headlineFont}`);
 
   const emptyBrand = document.querySelector('.empty-brand');
   check(Boolean(emptyBrand), 'empty-state brand missing');
-  check(emptyBrand && getComputedStyle(emptyBrand).fontFamily === bodyFont, `empty-state font differs: ${emptyBrand && getComputedStyle(emptyBrand).fontFamily} vs ${bodyFont}`);
+  check(emptyBrand && getComputedStyle(emptyBrand).fontFamily === bodyFont, `empty-state brand should keep the hand font: ${emptyBrand && getComputedStyle(emptyBrand).fontFamily} vs ${bodyFont}`);
 
   document.querySelector('[aria-label="Add mobile screen"]').click();
   await settle();

@@ -17,9 +17,10 @@ interface SelectionContextBarProps {
   onCorrectPrimitive: (primitive: CorrectablePrimitive) => void;
   onCommitField: (field: EditableField, value: string) => void;
   onCreateIntentNote?: () => void;
+  style?: React.CSSProperties;
 }
 
-export function SelectionContextBar({ node, parentLabel, onCorrectPrimitive, onCommitField, onCreateIntentNote }: SelectionContextBarProps) {
+export function SelectionContextBar({ node, parentLabel, onCorrectPrimitive, onCommitField, onCreateIntentNote, style }: SelectionContextBarProps) {
   const correctable = Boolean(node.rawStroke?.length) && primitiveOptions.some((option) => option.id === node.primitive);
   const templateLocked = node.source === 'template';
 
@@ -37,31 +38,13 @@ export function SelectionContextBar({ node, parentLabel, onCorrectPrimitive, onC
   }
 
   return (
-    <section className="selection-context" aria-label="Selection context" onPointerDown={(event) => event.stopPropagation()}>
+    <section className="selection-context" aria-label="Selection context" style={style} onPointerDown={(event) => event.stopPropagation()}>
       <div className="selection-summary">
         <strong>{primitiveName(node.primitive)}</strong>
         {node.rawStroke?.length && node.confidence < 1 ? <span>{Math.round(node.confidence * 100)}% recognition</span> : null}
       </div>
 
-      {correctable ? (
-        <div className="primitive-corrections" role="group" aria-label="Correct as">
-          <span>Correct as</span>
-          {primitiveOptions.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              className={node.primitive === option.id ? 'active' : ''}
-              aria-label={`Correct as ${option.label.toLowerCase()}`}
-              aria-pressed={node.primitive === option.id}
-              onClick={() => onCorrectPrimitive(option.id)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <label className="selection-field">
+      <label className="selection-field selection-label">
         <span>Label</span>
         <input
           key={`${node.id}:label`}
@@ -85,8 +68,25 @@ export function SelectionContextBar({ node, parentLabel, onCorrectPrimitive, onC
       </label>
       <span className="selection-meta">{Math.round(node.bounds.width)} × {Math.round(node.bounds.height)}</span>
       {parentLabel ? <span className="selection-meta">Inside {parentLabel}</span> : null}
+      {correctable ? (
+        <div className="primitive-corrections" role="group" aria-label="Correct as">
+          <span>Correct as</span>
+          {primitiveOptions.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={node.primitive === option.id ? 'active' : ''}
+              aria-label={`Correct as ${option.label.toLowerCase()}`}
+              aria-pressed={node.primitive === option.id}
+              onClick={() => onCorrectPrimitive(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {onCreateIntentNote ? (
-        <button type="button" aria-label="Create intent note" title="Create intent note (C)" onClick={onCreateIntentNote}>Note</button>
+        <button type="button" className="selection-note-button" aria-label="Create intent note" title="Create intent note (C)" onClick={onCreateIntentNote}>Note</button>
       ) : null}
     </section>
   );

@@ -9,15 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Cardinal perimeter snap points for connected shape endpoints. Box and ellipse connections now attach at top, right, bottom, or left edge midpoints, with visible snap guides and snapped draft endpoints while connecting or editing arrows.
-- Browser regression coverage for chrome overlap, first-run static copy, narrow-viewport controls, zoom-compensated close controls, and cardinal connector snapping.
+- Cardinal perimeter snap points for connected shape endpoints. Box and ellipse connections now attach at top, right, bottom, or left edge midpoints, with visible snap guides, snapped draft endpoints, and direct midpoint connector drags while connecting or editing arrows.
+- Browser regression coverage for chrome overlap, first-run static copy, narrow-viewport controls, zoom-compensated close controls, connector targeting, midpoint connector drags, typography, and cardinal connector snapping.
 
 ### Fixed
 
+- Chrome visual hierarchy now uses a system UI font, concentric squircle radii, tonal elevation, calmer approval actions, and a clearer first-run primary action while canvas artifact text keeps the hand-print style.
 - Agent status no longer overlaps preview actions or version controls; bottom canvas chrome is positioned from measured control height.
 - Text-tool pointer activation no longer fires through overlay chrome or non-primary mouse buttons.
 - Screen close controls, edge hit targets, connector endpoint targeting, and resize handles remain usable at zoomed-out and small-object sizes.
-- Toolbar and version controls remain inside narrow viewports.
+- Toolbar, compare controls, and version controls remain inside narrow viewports without overlap; selection editing controls stack above version controls.
 - Static GitHub Pages empty-state copy no longer implies live agent control and now explains `.wf` import/export.
 
 ## [0.1.0] - 2026-12-02

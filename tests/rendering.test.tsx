@@ -64,6 +64,37 @@ describe('SVG rendering contract', () => {
     expect(markup).toContain('data-connection-end="to"');
   });
 
+  it('shows interactive midpoint connector handles on selected shapes while keeping corner resize handles', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 96 })];
+    const markup = renderToStaticMarkup(
+      <SceneSvg artifact={artifact} selectedIds={['n1']} interactionMode="select" />
+    );
+
+    expect(markup).toContain('data-connection-snap-guides="true"');
+    expect(markup.match(/data-connection-node="n1"/g)).toHaveLength(4);
+    expect(markup.match(/data-snap-node="n1"/g)).toHaveLength(4);
+    expect(markup.match(/data-resize-hit=/g)).toHaveLength(4);
+  });
+
+  it('uses the zoom-compensated arrow commit threshold for draft connection previews', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('n1', 'box', { x: 0, y: 0, width: 2, height: 2 }),
+      makeNode('n2', 'box', { x: 4, y: 0, width: 2, height: 2 })
+    ];
+    const arrowDraft = { from: { x: 1, y: 1 }, to: { x: 5, y: 1 } };
+    const zoomedIn = renderToStaticMarkup(
+      <SceneSvg artifact={artifact} selectedIds={[]} interactionMode="arrow" arrowDraft={arrowDraft} camera={{ x: 0, y: 0, zoom: 4 }} viewport={{ width: 800, height: 600 }} />
+    );
+    const zoomedOut = renderToStaticMarkup(
+      <SceneSvg artifact={artifact} selectedIds={[]} interactionMode="arrow" arrowDraft={arrowDraft} camera={{ x: 0, y: 0, zoom: 0.25 }} viewport={{ width: 800, height: 600 }} />
+    );
+
+    expect(zoomedIn).toContain('data-connection-preview="true"');
+    expect(zoomedOut).not.toContain('data-connection-preview="true"');
+  });
+
   it('frustum-culls offscreen nodes when camera and viewport are provided', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [
