@@ -1,15 +1,16 @@
-# Wireframe Canvas
+# LoFi Canvas
 
-Opens the Wireframe semantic sketchpad in an editor panel beside your agent chat.
+Opens the LoFi semantic sketchpad in an editor panel beside your agent chat.
 
 ## Usage
 
-Run **Wireframe: Open Canvas** from the command palette. The canvas opens in a
+Run **LoFi: Open Canvas** from the command palette. The canvas opens in a
 panel beside the current editor and keeps its state while hidden. Scenes persist
-in the panel origin's local storage.
+in the panel origin's local storage. The legacy `wireframe.openCanvas` command
+remains registered as an alias for existing keybindings and host integrations.
 
 ## Building
 
-The extension bundles `dist/wireframe.html` from the Wireframe repo.
+The extension bundles `dist/lofi.html` from the LoFi repo.
 Run `npm run extension` in the repo root to rebuild the standalone bundle and
 package a fresh `.vsix`.

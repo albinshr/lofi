@@ -91,4 +91,14 @@ describe('scene clipboard fragments', () => {
     expect(parseClipboardFragment('plain text')).toBeNull();
     expect(parseClipboardFragment('{"format":"other","nodes":[],"edges":[]}')).toBeNull();
   });
+
+  it('accepts legacy wireframe clipboard fragments and normalizes them to lofi format', () => {
+    const artifact = artifactWithLinkedNodes();
+    const fragment = createClipboardFragment(artifact, ['n1', 'n2'])!;
+    const legacyText = serializeClipboardFragment(fragment).replace('lofi-clipboard/v1', 'wireframe-clipboard/v1');
+
+    const parsed = parseClipboardFragment(legacyText);
+    expect(parsed?.format).toBe('lofi-clipboard/v1');
+    expect(parsed?.nodes.map((node) => node.label)).toEqual(['API', 'Worker']);
+  });
 });

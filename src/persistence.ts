@@ -1,13 +1,35 @@
 import { parseArtifact, serializeArtifact, toCompactArtifact } from './serialization';
 import { serializeWf } from './wf';
-import { flattenPagesState, type PagesState, type WireframePage } from './pages';
+import { flattenPagesState, type PagesState, type LofiPage } from './pages';
 import { parseVersionHistory, serializeVersionHistory, type VersionHistory } from './versions';
 import type { Artifact } from './types';
 
-const STORAGE_KEY = 'wireframe.artifact.v1';
-const RAW_STROKE_KEY = 'wireframe.raw-strokes.v1';
-const PAGES_KEY = 'wireframe.pages.v1';
-const VERSIONS_KEY = 'wireframe.version-history.v1';
+const STORAGE_KEY = 'lofi.artifact.v1';
+const RAW_STROKE_KEY = 'lofi.raw-strokes.v1';
+const PAGES_KEY = 'lofi.pages.v1';
+const VERSIONS_KEY = 'lofi.version-history.v1';
+const AUTOSNAP_KEY = 'lofi.autosnap';
+const LEGACY_STORAGE_KEY = 'wireframe.artifact.v1';
+const LEGACY_RAW_STROKE_KEY = 'wireframe.raw-strokes.v1';
+const LEGACY_PAGES_KEY = 'wireframe.pages.v1';
+const LEGACY_VERSIONS_KEY = 'wireframe.version-history.v1';
+const LEGACY_AUTOSNAP_KEY = 'wireframe.autosnap';
+
+function readStoredValue(key: string, legacyKey: string): string | null {
+  const current = localStorage.getItem(key);
+  if (current !== null) return current;
+  const legacy = localStorage.getItem(legacyKey);
+  if (legacy !== null) localStorage.setItem(key, legacy);
+  return legacy;
+}
+
+export function loadAutosnapPreference(): boolean {
+  return readStoredValue(AUTOSNAP_KEY, LEGACY_AUTOSNAP_KEY) !== 'off';
+}
+
+export function saveAutosnapPreference(enabled: boolean): void {
+  localStorage.setItem(AUTOSNAP_KEY, enabled ? 'on' : 'off');
+}
 
 export function saveLocalPages(state: PagesState): void {
   localStorage.setItem(PAGES_KEY, serializePagesState(state));
@@ -25,7 +47,7 @@ export function parsePagesState(json: string): PagesState | null {
   try {
     const input = JSON.parse(json) as { activePageId?: unknown; nextPage?: unknown; pages?: unknown };
     if (!Array.isArray(input.pages) || input.pages.length === 0) return null;
-    const pages: WireframePage[] = [];
+    const pages: LofiPage[] = [];
     for (const entry of input.pages) {
       if (!entry || typeof entry !== 'object') return null;
       const candidate = entry as { id?: unknown; artifact?: unknown };
@@ -51,7 +73,7 @@ export function parsePagesState(json: string): PagesState | null {
 }
 
 export function loadLocalPages(): PagesState | null {
-  const storedPages = localStorage.getItem(PAGES_KEY);
+  const storedPages = readStoredValue(PAGES_KEY, LEGACY_PAGES_KEY);
   if (storedPages) {
     const parsed = parsePagesState(storedPages);
     if (parsed) return parsed;
@@ -71,7 +93,7 @@ export function saveLocalVersionHistory(history: VersionHistory): void {
 }
 
 export function loadLocalVersionHistory(artifactId: string): VersionHistory | null {
-  const stored = localStorage.getItem(VERSIONS_KEY);
+  const stored = readStoredValue(VERSIONS_KEY, LEGACY_VERSIONS_KEY);
   if (!stored) return null;
   const parsed = parseVersionHistory(stored);
   return parsed?.artifactId === artifactId ? parsed : null;
@@ -84,11 +106,11 @@ export function saveLocalArtifact(artifact: Artifact): void {
 }
 
 export function loadLocalArtifact(): Artifact | null {
-  const value = localStorage.getItem(STORAGE_KEY);
+  const value = readStoredValue(STORAGE_KEY, LEGACY_STORAGE_KEY);
   if (!value) return null;
   try {
     const artifact = parseArtifact(value);
-    const rawStrokes = JSON.parse(localStorage.getItem(RAW_STROKE_KEY) ?? '{}') as Record<string, Artifact['nodes'][number]['rawStroke']>;
+    const rawStrokes = JSON.parse(readStoredValue(RAW_STROKE_KEY, LEGACY_RAW_STROKE_KEY) ?? '{}') as Record<string, Artifact['nodes'][number]['rawStroke']>;
     for (const node of artifact.nodes) {
       if (rawStrokes[node.id]) node.rawStroke = rawStrokes[node.id];
     }
@@ -117,14 +139,14 @@ export function exportSceneWf(artifact: Artifact): void {
 }
 
 export function exportRenderedSvg(): void {
-  const svg = document.querySelector<SVGSVGElement>('[data-wireframe-scene="true"]');
+  const svg = document.querySelector<SVGSVGElement>('[data-lofi-scene="true"], [data-wireframe-scene="true"]');
   if (!svg) return;
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent = `:root{--wf-color-paper:#fff;--wf-color-outside:#e5e5e5;--wf-color-grid:#e5e5e5;--wf-color-ink:#171717;--wf-color-ink-muted:#737373;--wf-color-placeholder:#d4d4d4;--wf-color-accent:#2563eb;}text{font-family:"Noteworthy","Marker Felt","Segoe Print","Comic Sans MS",cursive}`;
   clone.insertBefore(style, clone.firstChild);
-  downloadText('wireframe.svg', clone.outerHTML, 'image/svg+xml');
+  downloadText('lofi.svg', clone.outerHTML, 'image/svg+xml');
 }
 
 export async function importSceneJson(file: File): Promise<Artifact> {

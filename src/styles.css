@@ -1,4 +1,5 @@
 :root {
+  /* Use sites prefer --lf-* overrides; --wf-* remains the compatibility fallback. */
   --wf-color-paper: #ffffff;
   --wf-color-outside: #e5e5e5;
   --wf-color-grid: #e5e5e5;
@@ -12,6 +13,19 @@
   --wf-color-chrome-text: #171717;
   --wf-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   --wf-font-hand: "Noteworthy", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive;
+  --lf-color-paper: var(--wf-color-paper);
+  --lf-color-outside: var(--wf-color-outside);
+  --lf-color-grid: var(--wf-color-grid);
+  --lf-color-ink: var(--wf-color-ink);
+  --lf-color-ink-muted: var(--wf-color-ink-muted);
+  --lf-color-placeholder: var(--wf-color-placeholder);
+  --lf-color-accent: var(--wf-color-accent);
+  --lf-color-chrome-bg: var(--wf-color-chrome-bg);
+  --lf-color-chrome-bg-hover: var(--wf-color-chrome-bg-hover);
+  --lf-color-chrome-border: var(--wf-color-chrome-border);
+  --lf-color-chrome-text: var(--wf-color-chrome-text);
+  --lf-font-family: var(--wf-font-family);
+  --lf-font-hand: var(--wf-font-hand);
 }
 
 * {
@@ -27,9 +41,9 @@ body,
 }
 
 body {
-  font-family: var(--wf-font-family);
-  color: var(--wf-color-chrome-text);
-  background: var(--wf-color-outside);
+  font-family: var(--lf-font-family, var(--wf-font-family));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
+  background: var(--lf-color-outside, var(--wf-color-outside));
 }
 
 button,
@@ -46,19 +60,19 @@ select {
 
 button:hover,
 select:hover {
-  background: var(--wf-color-chrome-bg-hover);
+  background: var(--lf-color-chrome-bg-hover, var(--wf-color-chrome-bg-hover));
 }
 
 button:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--wf-color-accent);
+  outline: 2px solid var(--lf-color-accent, var(--wf-color-accent));
   outline-offset: 1px;
 }
 
 button.active {
-  border-color: var(--wf-color-accent);
-  color: var(--wf-color-accent);
-  background: var(--wf-color-paper);
+  border-color: var(--lf-color-accent, var(--wf-color-accent));
+  color: var(--lf-color-accent, var(--wf-color-accent));
+  background: var(--lf-color-paper, var(--wf-color-paper));
 }
 
 .app-shell {
@@ -77,9 +91,9 @@ button.active {
   align-items: center;
   gap: 3px;
   padding: 4px;
-  border: 1px solid var(--wf-color-chrome-border);
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   border-radius: 6px;
-  background: var(--wf-color-paper);
+  background: var(--lf-color-paper, var(--wf-color-paper));
   white-space: nowrap;
   transform: translateX(-50%);
 }
@@ -109,7 +123,7 @@ button.active {
   font-family: inherit;
   font-size: 8px;
   line-height: 1;
-  color: var(--wf-color-ink-muted);
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
   pointer-events: none;
 }
 
@@ -128,7 +142,7 @@ button.active {
   width: 1px;
   height: 22px;
   margin: 0 3px;
-  background: var(--wf-color-chrome-border);
+  background: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
 }
 
 .guide-button {
@@ -142,11 +156,11 @@ button.active {
   z-index: 30;
   width: 238px;
   padding: 7px;
-  border: 1px solid var(--wf-color-chrome-border);
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   border-radius: 6px;
-  background: var(--wf-color-paper);
+  background: var(--lf-color-paper, var(--wf-color-paper));
   box-shadow: 0 5px 18px rgb(0 0 0 / 0.10);
-  color: var(--wf-color-chrome-text);
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   font-size: 11px;
   white-space: normal;
 }
@@ -160,13 +174,13 @@ button.active {
 }
 
 .hotkey-row + .hotkey-row {
-  border-top: 1px solid var(--wf-color-grid);
+  border-top: 1px solid var(--lf-color-grid, var(--wf-color-grid));
 }
 
 .hotkey-row kbd {
-  border: 1px solid var(--wf-color-chrome-border);
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   border-radius: 3px;
-  background: var(--wf-color-chrome-bg);
+  background: var(--lf-color-chrome-bg, var(--wf-color-chrome-bg));
   padding: 1px 4px;
   font-family: inherit;
   font-size: 10px;
@@ -179,12 +193,12 @@ button.active {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--wf-color-paper);
+  background: var(--lf-color-paper, var(--wf-color-paper));
   touch-action: none;
 }
 
 .scene-svg text {
-  font-family: var(--wf-font-hand);
+  font-family: var(--lf-font-hand, var(--wf-font-hand));
 }
 
 .scene-svg {
@@ -210,7 +224,7 @@ button.active {
 
 .screen-close:hover .screen-close-mark,
 .screen-close:focus-visible .screen-close-mark {
-  stroke: var(--wf-color-accent);
+  stroke: var(--lf-color-accent, var(--wf-color-accent));
 }
 
 .screen-close:focus-visible .screen-close-focus {
@@ -238,7 +252,7 @@ button.active {
 
 .text-editor-ink path {
   fill: none;
-  stroke: var(--wf-color-accent);
+  stroke: var(--lf-color-accent, var(--wf-color-accent));
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -253,10 +267,10 @@ button.active {
   border: 0;
   margin: 0;
   background: transparent;
-  color: var(--wf-color-ink);
-  caret-color: var(--wf-color-ink);
+  color: var(--lf-color-ink, var(--wf-color-ink));
+  caret-color: var(--lf-color-ink, var(--wf-color-ink));
   padding: 0;
-  font-family: var(--wf-font-hand);
+  font-family: var(--lf-font-hand, var(--wf-font-hand));
   line-height: 1.25;
   text-align: center;
   resize: none;
@@ -267,10 +281,10 @@ button.active {
 .preview-panel {
   position: absolute;
   z-index: 18;
-  border: 1px solid var(--wf-color-chrome-border);
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   border-radius: 6px;
-  background: var(--wf-color-paper);
-  color: var(--wf-color-chrome-text);
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   font-size: 12px;
 }
 
@@ -304,7 +318,7 @@ button.active {
   margin-top: 8px;
   font-size: 11px;
   font-weight: 650;
-  color: var(--wf-color-ink-muted);
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -321,7 +335,7 @@ button.active {
 
 .preview-base {
   margin-top: 3px;
-  color: var(--wf-color-ink-muted);
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
   font-size: 11px;
 }
 
@@ -338,10 +352,10 @@ button.active {
   z-index: 16;
   width: min(460px, calc(100% - 48px));
   transform: translate(-50%, -50%);
-  border: 1px solid var(--wf-color-chrome-border);
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   border-radius: 8px;
-  background: var(--wf-color-paper);
-  color: var(--wf-color-chrome-text);
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   padding: 18px;
   text-align: center;
 }
@@ -358,7 +372,7 @@ button.active {
 
 .empty-state p {
   margin-top: 8px;
-  color: var(--wf-color-ink-muted);
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
   font-size: 13px;
   line-height: 1.45;
 }
@@ -373,8 +387,8 @@ button.active {
 }
 
 .preview-panel button {
-  border-color: var(--wf-color-chrome-border);
-  background: var(--wf-color-paper);
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
+  background: var(--lf-color-paper, var(--wf-color-paper));
 }
 
 
@@ -390,10 +404,10 @@ button.active {
   gap: 7px;
   max-width: calc(100% - 24px);
   padding: 6px;
-  border: 1px solid var(--wf-color-chrome-border);
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   border-radius: 6px;
-  background: var(--wf-color-paper);
-  color: var(--wf-color-chrome-text);
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   font-size: 12px;
 }
 
@@ -414,7 +428,7 @@ button.active {
 .primitive-corrections > span,
 .selection-field span,
 .selection-meta {
-  color: var(--wf-color-ink-muted);
+  color: var(--lf-color-ink-muted, var(--wf-color-ink-muted));
   font-size: 11px;
   white-space: nowrap;
 }
@@ -428,7 +442,7 @@ button.active {
 .primitive-corrections button {
   height: 25px;
   padding: 0 6px;
-  border-color: var(--wf-color-chrome-border);
+  border-color: var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   font-size: 11px;
 }
 
@@ -442,10 +456,10 @@ button.active {
 .selection-field input {
   width: 110px;
   height: 25px;
-  border: 1px solid var(--wf-color-chrome-border);
+  border: 1px solid var(--lf-color-chrome-border, var(--wf-color-chrome-border));
   border-radius: 4px;
-  background: var(--wf-color-paper);
-  color: var(--wf-color-chrome-text);
+  background: var(--lf-color-paper, var(--wf-color-paper));
+  color: var(--lf-color-chrome-text, var(--wf-color-chrome-text));
   padding: 0 6px;
   font: inherit;
   font-size: 11px;
@@ -456,7 +470,7 @@ button.active {
 }
 
 .selection-field input:focus-visible {
-  outline: 2px solid var(--wf-color-accent);
+  outline: 2px solid var(--lf-color-accent, var(--wf-color-accent));
   outline-offset: 1px;
 }
 

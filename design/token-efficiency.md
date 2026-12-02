@@ -83,7 +83,7 @@ Transport payloads should omit insignificant JSON whitespace. Pretty printing is
 
 ### Staged interpretation budget
 
-Research favors feedforward, but continuous full-scene AI interpretation is too expensive. Wireframe uses staged interpretation:
+Research favors feedforward, but continuous full-scene AI interpretation is too expensive. LoFi uses staged interpretation:
 
 1. Local geometric recognition runs immediately without an LLM.
 2. Agent interpretation happens only after explicit Send/Refine or a host-approved incremental trigger.
@@ -118,15 +118,15 @@ Patch operations use semantic verbs:
 
 ### Direct MCP sync
 
-Wireframe exposes an MCP server so agents can pull and push canvas changes directly. MCP is the preferred transport when the host supports it.
+LoFi exposes an MCP server so agents can pull and push canvas changes directly. MCP is the preferred transport when the host supports it.
 
 Core resources:
 
-- `wireframe://artifacts`
-- `wireframe://artifact/{id}/summary`
-- `wireframe://artifact/{id}/scene`
-- `wireframe://artifact/{id}/tokens`
-- `wireframe://artifact/{id}/render.svg`
+- `lofi://artifacts`
+- `lofi://artifact/{id}/summary`
+- `lofi://artifact/{id}/scene`
+- `lofi://artifact/{id}/tokens`
+- `lofi://artifact/{id}/render.svg`
 
 Core tools:
 
@@ -165,4 +165,4 @@ Import sources may include:
 - Existing utility-class conventions.
 - Component-level constants when explicitly provided.
 
-The importer maps source tokens into Wireframe token names, records the source mapping, and preserves original names as aliases. This makes later code generation more direct and reduces translation tokens.
+The importer maps source tokens into LoFi token names, records the source mapping, and preserves original names as aliases. This makes later code generation more direct and reduces translation tokens.

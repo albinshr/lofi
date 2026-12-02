@@ -2,13 +2,13 @@
 // agent-browser eval --stdin < tests/browser/image-import.js
 (async () => {
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
-  const history = () => JSON.parse(localStorage.getItem('wireframe.version-history.v1'));
+  const history = () => JSON.parse(localStorage.getItem('lofi.version-history.v1'));
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  const host = window.wireframeHost;
+  const host = window.lofiHost;
 
   const imageScene = {
     title: 'Habit tracker home',
@@ -23,7 +23,7 @@
     edges: [{ fromId: 'add', toId: 'list', role: 'creates' }]
   };
 
-  check(host?.format === 'wireframe-host-api/v1', 'host bridge missing');
+  check(host?.format === 'lofi-host-api/v1', 'host bridge missing');
   const imported = await host.importScene(imageScene);
   check(imported.ok, `image scene import failed: ${imported.message}`);
   check(scene().title === 'Habit tracker home', `awaited import did not persist scene title; got ${scene().title}`);

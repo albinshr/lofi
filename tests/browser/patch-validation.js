@@ -1,13 +1,13 @@
 // Run with tests/browser/run.mjs on a fresh board.
 (async () => {
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
-  const history = () => JSON.parse(localStorage.getItem('wireframe.version-history.v1'));
+  const history = () => JSON.parse(localStorage.getItem('lofi.version-history.v1'));
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  const host = window.wireframeHost;
+  const host = window.lofiHost;
 
   const imported = await host.importScene({
     title: 'Patch validation',

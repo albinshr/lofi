@@ -5,28 +5,30 @@ const path = require('path');
 let panel;
 
 function activate(context) {
-  context.subscriptions.push(
-    vscode.commands.registerCommand('wireframe.openCanvas', () => {
-      if (panel) {
-        panel.reveal();
-        return;
+  const openCanvas = () => {
+    if (panel) {
+      panel.reveal();
+      return;
+    }
+    panel = vscode.window.createWebviewPanel(
+      'lofi.canvas',
+      'LoFi',
+      vscode.ViewColumn.Beside,
+      {
+        enableScripts: true,
+        retainContextWhenHidden: true,
+        localResourceRoots: []
       }
-      panel = vscode.window.createWebviewPanel(
-        'wireframe.canvas',
-        'Wireframe',
-        vscode.ViewColumn.Beside,
-        {
-          enableScripts: true,
-          retainContextWhenHidden: true,
-          localResourceRoots: []
-        }
-      );
-      panel.onDidDispose(() => {
-        panel = undefined;
-      });
-      const htmlPath = path.join(context.extensionPath, 'wireframe.html');
-      panel.webview.html = fs.readFileSync(htmlPath, 'utf8');
-    })
+    );
+    panel.onDidDispose(() => {
+      panel = undefined;
+    });
+    const htmlPath = path.join(context.extensionPath, 'lofi.html');
+    panel.webview.html = fs.readFileSync(htmlPath, 'utf8');
+  };
+  context.subscriptions.push(
+    vscode.commands.registerCommand('lofi.openCanvas', openCanvas),
+    vscode.commands.registerCommand('wireframe.openCanvas', openCanvas)
   );
 }
 

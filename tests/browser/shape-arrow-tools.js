@@ -2,17 +2,17 @@
 (async () => {
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
   const canvas = document.querySelector('.canvas-viewport');
-  const svg = document.querySelector('[data-wireframe-scene="true"]');
+  const svg = document.querySelector('[data-lofi-scene="true"]');
   Element.prototype.setPointerCapture = function setPointerCapture() {};
   Element.prototype.releasePointerCapture = function releasePointerCapture() {};
   const screenPoint = (world) => {
-    const view = window.wireframeHost.viewport();
+    const view = window.lofiHost.viewport();
     const rect = canvas.getBoundingClientRect();
     return {
       x: rect.left + (world.x - view.camera.x) * view.camera.zoom + view.size.width / 2,

@@ -15,6 +15,8 @@ export interface ImportedNodeInput {
   parentId?: string | null;
   zIndex?: number;
   state?: string;
+  cornerRadius?: number;
+  cornerSmoothing?: number;
   points?: Point[];
 }
 
@@ -91,6 +93,10 @@ export function normalizeImportedScene(input: ImportedSceneInput): Artifact {
       source: 'agent',
       confidence: 0.8,
       state: entry.state,
+      style: {
+        cornerRadius: finite(entry.cornerRadius) ? Math.max(0, entry.cornerRadius) : undefined,
+        cornerSmoothing: finite(entry.cornerSmoothing) ? Math.min(100, Math.max(0, entry.cornerSmoothing)) : undefined
+      },
       points: primitive === 'path' && Array.isArray(entry.points) ? entry.points.filter((point) => finite(point?.x) && finite(point?.y)) : undefined
     }));
   }

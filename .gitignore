@@ -4,8 +4,9 @@ dist/
 graphify-out/
 .gstack/
 .prefixer/
-extension/wireframe.html
-extension/wireframe-standalone.html
-extension/wireframe-canvas.vsix
+extension/lofi.html
+extension/lofi-standalone.html
+extension/lofi-canvas.vsix
 storybook-static/
 *-wireframe-check.png
+*-lofi-check.png

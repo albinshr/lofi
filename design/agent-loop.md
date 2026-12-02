@@ -12,7 +12,7 @@ The product supports two agent operations.
 
 ### 1. Send
 
-**Send** packages the current artifact for an agent. It is a host-conversation action, not an embedded Wireframe chat panel.
+**Send** packages the current artifact for an agent. It is a host-conversation action, not an embedded LoFi chat panel.
 
 The send packet contains:
 
@@ -28,12 +28,12 @@ Packet format:
 
 ```json
 {
-  "format": "wireframe-agent-packet/v1",
+  "format": "lofi-agent-packet/v1",
   "intent": "interpret",
   "artifact": { "id": "a1", "rev": 12, "kind": "architecture" },
-  "scene": "wireframe://artifact/a1/scene",
+  "scene": "lofi://artifact/a1/scene",
   "rendered": {
-    "svg": "wireframe://artifact/a1/render.svg",
+    "svg": "lofi://artifact/a1/render.svg",
     "png": null
   },
   "summaryMarkdown": "",
@@ -51,7 +51,7 @@ Send transport is host-specific:
 
 - MCP-capable host: send the artifact URI, revision, summary, and intent; the agent pulls detailed projections only as needed.
 - Embedded host without MCP: insert the compact packet into the active agent conversation or workspace context.
-- Companion window: use the `window.wireframeHost` bridge when JavaScript evaluation is available; otherwise copy the packet to clipboard or write it to a workspace file.
+- Companion window: use the `window.lofiHost` bridge when JavaScript evaluation is available; otherwise copy the packet to clipboard or write it to a workspace file.
 - Manual fallback: include the full scene graph only when no direct sync mechanism exists.
 
 ### 2. Refine
@@ -117,7 +117,7 @@ Send is an action available in any state, not a lifecycle state by itself. Cance
 
 ### Project creation versions
 
-Project creation starts when the user prompts the agent with the wireframe skill. The agent creates a simple editable wireframe before implementation. The user can view the artifact, move or edit objects, draw additional intent, and respond with feedback in the normal conversation.
+Project creation starts when the user prompts the agent with the LoFi skill. The agent creates a simple editable wireframe before implementation. The user can view the artifact, move or edit objects, draw additional intent, and respond with feedback in the normal conversation.
 
 Every applied agent update creates an immutable version snapshot. Version navigation must let the user move backward and forward through snapshots without losing the working artifact. Feedback applies to the currently viewed or explicitly selected version. If the user gives feedback while viewing an older version, the agent must treat that version as the base and say so before applying changes.
 
@@ -127,7 +127,7 @@ Implementation handoff packet:
 
 ```json
 {
-  "format": "wireframe-implementation-handoff/v1",
+  "format": "lofi-implementation-handoff/v1",
   "approvedVersion": {
     "id": "v3",
     "rev": 8,
@@ -170,7 +170,7 @@ The handoff scene is the full compact scene from the approved immutable version,
 
 ### Repair behavior
 
-Research shows users prefer repairing interpretation by improving the sketch, not by switching into special modes. Wireframe therefore prioritizes these repair paths:
+Research shows users prefer repairing interpretation by improving the sketch, not by switching into special modes. LoFi therefore prioritizes these repair paths:
 
 - Redraw or edit the misunderstood object.
 - Add or edit a short text label.

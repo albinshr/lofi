@@ -8,14 +8,14 @@ Product frame, design principles, user experience, artifact types, and starter t
 
 ## Product frame
 
-Wireframe is a semantic sketchpad for software and AI system design inside agentic development tools. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and rough implementation ideas, then send those drawings to an agent as structured context.
+LoFi is a semantic sketchpad for low-fidelity wireframes, flows, and system diagrams. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and rough implementation ideas, then send those drawings to an agent as structured context.
 
 It is not only a UI wireframing tool. It is a shared visual thinking surface for people and coding agents. The canvas is code-native: agents can inspect the same HTML/CSS/SVG structure and tokens that render the artifact.
 
 ### Primary loop
 
 ```text
-user prompts agent with the wireframe skill
+user prompts agent with the LoFi skill
   -> agent generates a simple editable wireframe
   -> user views it, moves or edits objects, and gives feedback
   -> agent updates the wireframe as a new version
@@ -49,7 +49,7 @@ user prompts agent with the wireframe skill
 
 ### Basic flow
 
-1. User prompts the agent with the wireframe skill and describes the project, sends a website URL, or provides a reference image to use as a starting point.
+1. User prompts the agent with the LoFi skill and describes the project, sends a website URL, or provides a reference image to use as a starting point.
 2. Agent creates or opens a wireframe artifact and generates a simple first version. Website and image starts are semantic, editable low-fidelity structure rather than screenshots or pixel-perfect copies.
 3. User views the wireframe, moves or edits objects, changes text, and draws extra intent.
 4. User gives feedback to the agent in the normal conversation.

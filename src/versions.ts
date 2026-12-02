@@ -3,6 +3,9 @@ import { diffArtifacts, parseArtifact, summaryMarkdown, toCompactArtifact, type 
 import { serializeWf } from './wf';
 import type { Artifact } from './types';
 
+const VERSION_HISTORY_FORMAT = 'lofi-version-history/v1';
+const LEGACY_VERSION_HISTORY_FORMAT = 'wireframe-version-history/v1';
+
 export type VersionOrigin = 'generated' | 'refinement' | 'checkpoint' | 'revert';
 
 export interface ArtifactVersion {
@@ -23,7 +26,7 @@ export interface VersionHistory {
 }
 
 export interface ImplementationHandoff {
-  format: 'wireframe-implementation-handoff/v1';
+  format: 'lofi-implementation-handoff/v1';
   approvedVersion: {
     id: string;
     rev: number;
@@ -206,7 +209,7 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
     '```'
   ].join('\n');
   return {
-    format: 'wireframe-implementation-handoff/v1',
+    format: 'lofi-implementation-handoff/v1',
     approvedVersion: {
       id: version.id,
       rev: version.rev,
@@ -229,7 +232,7 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
 
 export function serializeVersionHistory(history: VersionHistory): string {
   return JSON.stringify({
-    format: 'wireframe-version-history/v1',
+    format: VERSION_HISTORY_FORMAT,
     artifactId: history.artifactId,
     activeVersionId: history.activeVersionId,
     approvedVersionId: history.approvedVersionId,
@@ -255,7 +258,7 @@ export function parseVersionHistory(json: string): VersionHistory | null {
       nextVersion?: unknown;
       versions?: unknown;
     };
-    if (input.format !== 'wireframe-version-history/v1' || typeof input.artifactId !== 'string' || !Array.isArray(input.versions) || input.versions.length === 0) return null;
+    if ((input.format !== VERSION_HISTORY_FORMAT && input.format !== LEGACY_VERSION_HISTORY_FORMAT) || typeof input.artifactId !== 'string' || !Array.isArray(input.versions) || input.versions.length === 0) return null;
     const versions: ArtifactVersion[] = [];
     for (const entry of input.versions) {
       if (!entry || typeof entry !== 'object') return null;

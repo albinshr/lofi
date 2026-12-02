@@ -194,6 +194,10 @@ function applyObjectOptions(target: CompactNode | CompactEdge, entries: OptionEn
       objectStyle(target).stroke = value;
     } else if (isNode && key === 'fill') {
       objectStyle(target).fill = value;
+    } else if (isNode && key === 'cornerRadius') {
+      objectStyle(target).cornerRadius = finiteNumber(value, `.wf line ${line} cornerRadius`);
+    } else if (isNode && key === 'cornerSmoothing') {
+      objectStyle(target).cornerSmoothing = finiteNumber(value, `.wf line ${line} cornerSmoothing`);
     } else if (isNode && key === 'snapped') {
       objectLayout(target).snapped = value === 'true' || value === '1';
     } else if (isNode && key === 'snapTarget') {
@@ -269,6 +273,8 @@ function nodeOptions(node: SceneNode, defaults: Partial<Record<'source' | 'statu
   if (node.style.stroke !== 'ink') options.push(option('stroke', node.style.stroke));
   if (node.style.fill !== 'paper') options.push(option('fill', node.style.fill));
   if (node.style.strokeWidth !== 2) options.push(option('strokeWidth', formatNumber(node.style.strokeWidth)));
+  if (node.style.cornerRadius !== undefined) options.push(option('cornerRadius', formatNumber(node.style.cornerRadius)));
+  if (node.style.cornerSmoothing !== undefined) options.push(option('cornerSmoothing', formatNumber(node.style.cornerSmoothing)));
   if (node.state) options.push(option('state', node.state));
   if (node.layout.snapped) options.push(option('snapped', 'true'));
   if (node.layout.snapTarget) options.push(option('snapTarget', node.layout.snapTarget));

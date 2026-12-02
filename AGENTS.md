@@ -35,7 +35,7 @@ Start with the row matching the task. Do not read every design file by default.
 11. Preserve user labels, naming conventions, formatting conventions, and intent. Agent changes must be visible and reversible.
 12. Do not add command brushes or special intent tools. Use ordinary shape drawing, arrows, selection, erase, and edge semantics.
 13. Agent mutations require preview before application: recognized input, inferred action, and affected targets.
-14. Do not embed agent conversation in Wireframe. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
+14. Do not embed agent conversation in LoFi. The host agent conversation owns prompts and feedback; the canvas owns drawing, preview, correction, and confirmation.
 
 ## User-facing tool principles
 
@@ -49,7 +49,7 @@ Start with the row matching the task. Do not read every design file by default.
 
 ## Project creation loop
 
-When a user asks to create a project with Wireframe:
+When a user asks to create a project with LoFi:
 
 1. Infer the project type and desired outcome from the prompt. Ask only blocking questions.
 2. Generate a simple editable wireframe or system diagram first. Do not start with application implementation.
@@ -68,7 +68,7 @@ Create time should stay under a few seconds. Use the input-specific fast path; d
 **Website URL input.** Fetch the HTML outside the browser (`curl`, `webfetch`, or the harness's fetch tool — typically a few hundred milliseconds) and pass it in one call:
 
 ```js
-await window.wireframeHost.importWebsite('https://example.com', html);
+await window.lofiHost.importWebsite('https://example.com', html);
 ```
 
 Browser-side fetch usually fails on cross-origin reads, so host-side fetching is the fast default. `generate(prompt)` also auto-detects a standalone URL, but prefer the explicit host-side fetch. Import runs in milliseconds; the total budget is dominated by the fetch.
@@ -76,7 +76,7 @@ Browser-side fetch usually fails on cross-origin reads, so host-side fetching is
 **Image input (screenshot, photo of a sketch, mockup).** The agent is the vision layer — the canvas never interprets pixels. Read the image directly, author the compact scene in one pass, and import it in one call:
 
 ```js
-await window.wireframeHost.importScene({
+await window.lofiHost.importScene({
   title: 'Habit tracker home',
   template: 'mobile',
   nodes: [
@@ -97,9 +97,9 @@ On an empty board both imports commit immediately as v1. With content present th
 For direct whole-scene editing, prefer the line-oriented `.wf` representation:
 
 ```js
-const wf = window.wireframeHost.sceneWf();
+const wf = window.lofiHost.sceneWf();
 // Edit only the needed lines, preserving the artifact rev and object ids.
-await window.wireframeHost.replaceWf(editedWf);
+await window.lofiHost.replaceWf(editedWf);
 ```
 
 `replaceWf` uses the embedded `rev` as `baseRev`, stages the normal preview, preserves IDs, and rejects stale or no-effect edits. Do not use `importWf` for this round-trip; it is for separate `.wf` files or initial scenes and rebases colliding IDs like other imports. The `.wf` grammar and measurements live in `design/token-efficiency.md`.

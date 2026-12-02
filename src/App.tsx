@@ -36,9 +36,9 @@ import {
   type Tool
 } from './interaction';
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
-import { exportSceneWf, loadLocalPages, loadLocalVersionHistory, saveLocalPages, saveLocalVersionHistory } from './persistence';
+import { exportSceneWf, loadAutosnapPreference, loadLocalPages, loadLocalVersionHistory, saveAutosnapPreference, saveLocalPages, saveLocalVersionHistory } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
-import { roughRectStrokePaths } from './rough';
+import { roughSquirclePath } from './rough';
 import { cloneArtifact, allocateEdgeId, allocateNodeId, makeEdge, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, isScreenNode, type ScreenKind } from './screens';
 import { textFontSize, textLayout } from './text';
@@ -49,7 +49,7 @@ import { fetchWebsiteHtml, generateWebsiteWireframeArtifact, normalizeWebsiteUrl
 import { normalizeImportedScene } from './sceneimport';
 import { createAgentPacket, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions } from './serialization';
 import { parseWf, serializeWf } from './wf';
-import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary, WireframeHostViewport } from './host';
+import type { LofiHostApi, LofiHostPatchExplanation, LofiHostResult, LofiHostSummary, LofiHostViewport } from './host';
 import {
   appendVersion,
   approveVersion,
@@ -86,12 +86,14 @@ interface TextEditing {
 }
 
 const TEXT_MAX_WIDTH = 480;
+const SCENE_CLIPBOARD_MIME = 'application/x-lofi-scene';
+const LEGACY_SCENE_CLIPBOARD_MIME = 'application/x-wireframe-scene';
 
 export default function App() {
   const [pagesState, setPagesState] = useState<PagesState>(() => loadLocalPages() ?? createPagesState());
   const artifact = activePage(pagesState).artifact;
   const [tool, setTool] = useState<Tool>('shape');
-  const [autosnap, setAutosnap] = useState(() => localStorage.getItem('wireframe.autosnap') !== 'off');
+  const [autosnap, setAutosnap] = useState(() => loadAutosnapPreference());
   const [selection, setSelection] = useState<string[]>([]);
   const [camera, setCamera] = useState<CameraState>(DEFAULT_CAMERA);
   const [viewportSize, setViewportSize] = useState<ViewportSize>({ width: 1280, height: 720 });
@@ -128,7 +130,7 @@ export default function App() {
   const compareModeRef = useRef(compareMode);
   const compareSideRef = useRef<'current' | 'previous'>(compareSide);
   const agentStatusRef = useRef(agentStatus);
-  const hostActionsRef = useRef<WireframeHostApi | null>(null);
+  const hostActionsRef = useRef<LofiHostApi | null>(null);
   const clipboardRef = useRef<SceneClipboardFragment | null>(null);
   const pasteCountRef = useRef(0);
 
@@ -162,7 +164,7 @@ export default function App() {
     setVersionHistoryState(next);
   }
 
-  function agentResult(ok: boolean, message: string): WireframeHostResult {
+  function agentResult(ok: boolean, message: string): LofiHostResult {
     setAgentStatus(message);
     return { ok, message };
   }
@@ -438,7 +440,7 @@ export default function App() {
     };
     const onPaste = (event: ClipboardEvent) => {
       if (isTextInput(event.target) || editingLocked()) return;
-      const customText = event.clipboardData?.getData('application/x-wireframe-scene') ?? '';
+      const customText = event.clipboardData?.getData(SCENE_CLIPBOARD_MIME) || event.clipboardData?.getData(LEGACY_SCENE_CLIPBOARD_MIME) || '';
       const plainText = event.clipboardData?.getData('text/plain') ?? '';
       const clipboardText = customText || plainText;
       const fragment = clipboardText ? parseClipboardFragment(clipboardText) : clipboardRef.current;
@@ -463,7 +465,8 @@ export default function App() {
     clipboardRef.current = fragment;
     pasteCountRef.current = 0;
     const serialized = serializeClipboardFragment(fragment);
-    event.clipboardData?.setData('application/x-wireframe-scene', serialized);
+    event.clipboardData?.setData(SCENE_CLIPBOARD_MIME, serialized);
+    event.clipboardData?.setData(LEGACY_SCENE_CLIPBOARD_MIME, serialized);
     event.clipboardData?.setData('text/plain', serialized);
     event.preventDefault();
     return fragment;
@@ -1071,7 +1074,7 @@ export default function App() {
   function toggleAutosnap(): void {
     const next = !autosnap;
     setAutosnap(next);
-    localStorage.setItem('wireframe.autosnap', next ? 'on' : 'off');
+    saveAutosnapPreference(next);
   }
 
   function insertScreen(kind: ScreenKind): void {
@@ -1083,7 +1086,7 @@ export default function App() {
     applyCamera(fitCameraToArtifact(result.artifact, viewportSizeRef.current));
   }
 
-  function generateInitialArtifact(prompt: string): WireframeHostResult | Promise<WireframeHostResult> {
+  function generateInitialArtifact(prompt: string): LofiHostResult | Promise<LofiHostResult> {
     const trimmed = prompt.trim();
     if (!trimmed) return agentResult(false, 'A project prompt is required before generation.');
     const websiteUrl = standaloneWebsiteUrl(trimmed);
@@ -1091,7 +1094,7 @@ export default function App() {
     return commitGeneratedArtifact(generateProjectArtifact(trimmed), 'Agent-generated artifact');
   }
 
-  async function importWebsiteArtifact(url: string, suppliedHtml?: string): Promise<WireframeHostResult> {
+  async function importWebsiteArtifact(url: string, suppliedHtml?: string): Promise<LofiHostResult> {
     let normalizedUrl: string;
     try {
       normalizedUrl = normalizeWebsiteUrl(url, window.location.href);
@@ -1120,7 +1123,7 @@ export default function App() {
     }
   }
 
-  function importSceneArtifact(scene: Parameters<typeof normalizeImportedScene>[0]): WireframeHostResult {
+  function importSceneArtifact(scene: Parameters<typeof normalizeImportedScene>[0]): LofiHostResult {
     try {
       const generated = normalizeImportedScene(scene);
       return commitGeneratedArtifact(generated, `Agent-imported scene: ${generated.title}`);
@@ -1129,7 +1132,7 @@ export default function App() {
     }
   }
 
-  function importWfArtifact(text: string): WireframeHostResult {
+  function importWfArtifact(text: string): LofiHostResult {
     try {
       const generated = parseWf(text);
       generated.metadata.importedVia = 'wf-file';
@@ -1139,7 +1142,7 @@ export default function App() {
     }
   }
 
-  function replaceWfArtifact(text: string): WireframeHostResult {
+  function replaceWfArtifact(text: string): LofiHostResult {
     try {
       const replacement = parseWf(text);
       const objectCount = artifactRef.current.nodes.length + artifactRef.current.edges.length;
@@ -1170,7 +1173,7 @@ export default function App() {
     importWfFile(file);
   }
 
-  function commitGeneratedArtifact(generated: Artifact, note: string): WireframeHostResult {
+  function commitGeneratedArtifact(generated: Artifact, note: string): LofiHostResult {
     if (artifactRef.current.nodes.length > 0 || artifactRef.current.edges.length > 0) {
       const reservedIds = new Set<string>();
       for (const version of versionHistoryRef.current?.versions ?? []) {
@@ -1210,7 +1213,7 @@ export default function App() {
     return agentResult(true, `Generated ${artifactLabel} as ${versionId}.`);
   }
 
-  function currentViewportState(): WireframeHostViewport {
+  function currentViewportState(): LofiHostViewport {
     const cameraState = { ...cameraRef.current };
     const size = { ...viewportSizeRef.current };
     const worldBounds = viewportWorldBounds(cameraState, size);
@@ -1247,7 +1250,7 @@ export default function App() {
     return packet;
   }
 
-  function requestRefinement(feedbackText = feedbackRef.current): WireframeHostResult {
+  function requestRefinement(feedbackText = feedbackRef.current): LofiHostResult {
     if (artifactRef.current.nodes.length === 0 && artifactRef.current.edges.length === 0) {
       return agentResult(false, 'Generate or draw an artifact before requesting refinement.');
     }
@@ -1259,7 +1262,7 @@ export default function App() {
     return agentResult(true, nextPreview.patch.ops.length === 0 ? 'Preview ready with no safe changes.' : 'Preview ready. Apply it only if the interpretation is correct.');
   }
 
-  function stagePatch(patch: ScenePatch, explanation: WireframeHostPatchExplanation = {}): WireframeHostResult {
+  function stagePatch(patch: ScenePatch, explanation: LofiHostPatchExplanation = {}): LofiHostResult {
     if (!patch || !Array.isArray(patch.ops)) return agentResult(false, 'A staged patch must include an ops array.');
     if (patch.baseRev !== artifactRef.current.rev) {
       return agentResult(false, `Patch is stale: baseRev ${patch.baseRev}, scene rev ${artifactRef.current.rev}. Read the current scene again.`);
@@ -1288,7 +1291,7 @@ export default function App() {
     return agentResult(true, 'Patch preview ready. Apply it only if the interpretation is correct.');
   }
 
-  function applyActivePreview(): WireframeHostResult {
+  function applyActivePreview(): LofiHostResult {
     const currentPreview = previewRef.current;
     if (!currentPreview) return agentResult(false, 'No preview is active.');
     if (currentPreview.patch.ops.length === 0) return agentResult(false, 'The active preview has no changes to apply.');
@@ -1323,13 +1326,13 @@ export default function App() {
     }
   }
 
-  function cancelActivePreview(): WireframeHostResult {
+  function cancelActivePreview(): LofiHostResult {
     if (!previewRef.current) return agentResult(false, 'No preview is active.');
     setPreview(null);
     return agentResult(true, 'Preview canceled without changing the artifact.');
   }
 
-  function navigateVersions(direction: 'previous' | 'next'): WireframeHostResult {
+  function navigateVersions(direction: 'previous' | 'next'): LofiHostResult {
     const existing = versionHistoryRef.current;
     if (!existing) return agentResult(false, 'No version history is available.');
     const checkpointed = checkpointWorkingCopy(existing, artifactRef.current).history;
@@ -1346,7 +1349,7 @@ export default function App() {
     return agentResult(true, `Viewing ${version.id} from ${version.baseVersionId ? `base ${version.baseVersionId}` : 'the initial artifact'}.`);
   }
 
-  function cycleCompare(): WireframeHostResult {
+  function cycleCompare(): LofiHostResult {
     const base = compareBaseVersion(versionHistoryRef.current);
     if (!base) return agentResult(false, 'No previous version is available to compare.');
     setPreview(null);
@@ -1364,7 +1367,7 @@ export default function App() {
     return agentResult(true, 'Compare mode closed.');
   }
 
-  function revertToCompareBase(): WireframeHostResult {
+  function revertToCompareBase(): LofiHostResult {
     const base = compareBaseVersion(versionHistoryRef.current);
     const existing = versionHistoryRef.current;
     if (!base || !existing) return agentResult(false, 'No compare base is available to revert to.');
@@ -1379,7 +1382,7 @@ export default function App() {
     return agentResult(true, `Reverted the working copy to ${base.id}. Newer versions remain available.`);
   }
 
-  function approveCurrentVersion(): WireframeHostResult {
+  function approveCurrentVersion(): LofiHostResult {
     if (artifactRef.current.nodes.length === 0 && artifactRef.current.edges.length === 0) {
       return agentResult(false, 'Generate or draw an artifact before approval.');
     }
@@ -1392,7 +1395,7 @@ export default function App() {
     return agentResult(true, `Approved ${active.id} for implementation.`);
   }
 
-  function implementationHandoff(): WireframeHostResult & { markdown?: string } {
+  function implementationHandoff(): LofiHostResult & { markdown?: string } {
     const history = versionHistoryRef.current;
     if (!history) return agentResult(false, 'No version history is available.');
     const approved = history.approvedVersionId ? getVersion(history, history.approvedVersionId) : null;
@@ -1411,14 +1414,14 @@ export default function App() {
     }
   }
 
-  function hostSummary(): WireframeHostSummary {
+  function hostSummary(): LofiHostSummary {
     const currentArtifact = artifactRef.current;
     const history = versionHistoryRef.current;
     const activeIndex = history ? versionIndex(history) : -1;
     const approved = history?.approvedVersionId ? getVersion(history, history.approvedVersionId) : null;
     const workingCopyMatchesApproved = Boolean(approved && scenesEquivalent(approved.artifact, currentArtifact));
     return {
-      format: 'wireframe-host-summary/v1',
+      format: 'lofi-host-summary/v1',
       artifact: {
         id: currentArtifact.id,
         title: currentArtifact.title,
@@ -1461,12 +1464,12 @@ export default function App() {
     };
   }
 
-  function requireHostActions(): WireframeHostApi {
-    if (!hostActionsRef.current) throw new Error('Wireframe host bridge is not ready.');
+  function requireHostActions(): LofiHostApi {
+    if (!hostActionsRef.current) throw new Error('LoFi host bridge is not ready.');
     return hostActionsRef.current;
   }
 
-  function hostAction<T extends WireframeHostResult>(action: () => T | Promise<T>): Promise<T> {
+  function hostAction<T extends LofiHostResult>(action: () => T | Promise<T>): Promise<T> {
     return new Promise((resolve, reject) => {
       let result: T | Promise<T>;
       try {
@@ -1485,7 +1488,7 @@ export default function App() {
 
   useEffect(() => {
     hostActionsRef.current = {
-      format: 'wireframe-host-api/v1',
+      format: 'lofi-host-api/v1',
       summary: hostSummary,
       scene: () => toCompactArtifact(artifactRef.current),
       sceneWf: () => serializeWf(artifactRef.current),
@@ -1510,8 +1513,8 @@ export default function App() {
   });
 
   useEffect(() => {
-    const api: WireframeHostApi = {
-      format: 'wireframe-host-api/v1',
+    const api: LofiHostApi = {
+      format: 'lofi-host-api/v1',
       summary: () => requireHostActions().summary(),
       scene: () => requireHostActions().scene(),
       sceneWf: () => requireHostActions().sceneWf(),
@@ -1533,8 +1536,10 @@ export default function App() {
       approve: () => requireHostActions().approve(),
       implementationHandoff: () => requireHostActions().implementationHandoff()
     };
+    window.lofiHost = api;
     window.wireframeHost = api;
     return () => {
+      if (window.lofiHost === api) delete window.lofiHost;
       if (window.wireframeHost === api) delete window.wireframeHost;
     };
   }, []);
@@ -1673,9 +1678,7 @@ export default function App() {
               viewBox={`0 0 ${editorMetrics.width} ${editorMetrics.height}`}
               aria-hidden="true"
             >
-              {roughRectStrokePaths({ x: 2, y: 2, width: Math.max(1, editorMetrics.width - 4), height: Math.max(1, editorMetrics.height - 4) }, editingText.id ?? 'new-text', 2.5).map((d, index) => (
-                <path key={index} d={d} />
-              ))}
+              <path d={roughSquirclePath({ x: 2, y: 2, width: Math.max(1, editorMetrics.width - 4), height: Math.max(1, editorMetrics.height - 4) }, editingText.id ?? 'new-text', 10, 62, 1.2)} />
             </svg>
             <textarea
               className="text-editor"

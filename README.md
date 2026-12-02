@@ -1,8 +1,8 @@
-# Wireframe
+# LoFi
 
-[![CI](https://github.com/albinshr/wireframe/actions/workflows/ci.yml/badge.svg)](https://github.com/albinshr/wireframe/actions/workflows/ci.yml)
+[![CI](https://github.com/albinshr/lofi/actions/workflows/ci.yml/badge.svg)](https://github.com/albinshr/lofi/actions/workflows/ci.yml)
 
-Wireframe is a semantic sketchpad for software and AI system design inside agentic development tools. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and implementation ideas, then send structured artifacts to coding agents.
+LoFi is a semantic sketchpad for low-fidelity wireframes, flows, and system diagrams. It lets people draw UI wireframes, AI R&D system diagrams, architecture diagrams, logic flows, design docs, and implementation ideas, then send structured artifacts to coding agents.
 
 ## Core ideas
 
@@ -18,7 +18,7 @@ Wireframe is a semantic sketchpad for software and AI system design inside agent
 
 ## Project creation flow
 
-1. User prompts the agent with the wireframe skill and describes the project, sends a website URL, or provides a reference image.
+1. User prompts the agent with the LoFi skill and describes the project, sends a website URL, or provides a reference image.
 2. Agent generates a simple editable wireframe or AI R&D system diagram before implementation.
 3. User views the artifact, moves or edits objects, and gives feedback.
 4. Agent previews the recognized input, inferred action, affected targets, and uncertainty before any mutation.
@@ -28,7 +28,7 @@ Wireframe is a semantic sketchpad for software and AI system design inside agent
 
 ## Adoption standard
 
-Wireframe is a tool for other people, not only a demo. Documentation and implementation should protect this adoption loop:
+LoFi is a tool for other people, not only a demo. Documentation and implementation should protect this adoption loop:
 
 1. Promise: state the outcome in one sentence and show the artifact early.
 2. Install: put the fastest install or run path before advanced architecture.
@@ -82,7 +82,7 @@ npm run build-storybook            # produce the static workbench
 Quickstart:
 
 1. Run `npm run dev` and open the local URL in the browser surface your agent can inspect.
-2. In the host agent conversation, describe the app or AI research system, send only a website URL, or provide a reference image. The agent calls `window.wireframeHost.generate(prompt)`, imports the website, or imports the reconstructed scene and the first wireframe appears on the board.
+2. In the host agent conversation, describe the app or AI research system, send only a website URL, or provide a reference image. The agent calls `window.lofiHost.generate(prompt)`, imports the website, or imports the reconstructed scene and the first wireframe appears on the board.
 3. Move blocks, edit text, draw shapes, or connect arrows.
 4. Give feedback in the same agent conversation. The agent calls `refine(feedback)` or stages a structured patch. Review the preview on the canvas, then choose **Apply preview** only if the interpretation is correct.
 5. Ask the agent to move backward or forward through versions, compare versions, or revert. The canvas renders the selected review state while the conversation stays in the host agent.
@@ -97,29 +97,29 @@ On the board, press **V** for the pointer (Select), **D** for Shape, **A** for A
 
 ## Open in your IDE
 
-Wireframe ships as a small VS Code-compatible extension that opens the canvas in an editor panel beside your agent chat. It works in VS Code forks such as Devin, Windsurf, and Cursor.
+LoFi ships as a small VS Code-compatible extension that opens the canvas in an editor panel beside your agent chat. It works in VS Code forks such as Devin, Windsurf, and Cursor.
 
 ```bash
-npm run extension   # builds the standalone bundle and packages extension/wireframe-canvas.vsix
+npm run extension   # builds the standalone bundle and packages extension/lofi-canvas.vsix
 ```
 
 Install once with your IDE's CLI, for example:
 
 ```bash
-/Applications/Devin.app/Contents/Resources/app/bin/devin-desktop --install-extension extension/wireframe-canvas.vsix
-# or: code --install-extension extension/wireframe-canvas.vsix
+/Applications/Devin.app/Contents/Resources/app/bin/devin-desktop --install-extension extension/lofi-canvas.vsix
+# or: code --install-extension extension/lofi-canvas.vsix
 ```
 
-Then reload the window once (**Developer: Reload Window**) and run **Wireframe: Open Canvas** from the command palette. The panel keeps its state while hidden, and scenes persist in the panel's local storage. Re-run `npm run extension` and reinstall to pick up canvas changes.
+Then reload the window once (**Developer: Reload Window**) and run **LoFi: Open Canvas** from the command palette. The panel keeps its state while hidden, and scenes persist in the panel's local storage. Re-run `npm run extension` and reinstall to pick up canvas changes.
 
-Tagged releases attach the portable `wireframe.html`, the packaged `wireframe-canvas.vsix`, and SHA-256 checksums.
+Tagged releases attach the portable `lofi.html`, the packaged `lofi-canvas.vsix`, and SHA-256 checksums.
 
 ## Host agent bridge
 
-Wireframe does not embed its own agent conversation. The host agent owns prompts and feedback; the canvas owns drawing, preview, and confirmation. When the host can evaluate JavaScript in the browser surface, it uses `window.wireframeHost`:
+LoFi does not embed its own agent conversation. The host agent owns prompts and feedback; the canvas owns drawing, preview, and confirmation. When the host can evaluate JavaScript in the browser surface, it uses `window.lofiHost`:
 
 ```js
-const host = window.wireframeHost;
+const host = window.lofiHost;
 host.summary();                    // compact artifact, preview, version, and viewport state
 host.viewport();                   // camera plus visible world-space rectangle
 host.scene();                      // compact full scene; valid replaceArtifact input
@@ -155,13 +155,13 @@ await host.approve();
 await host.implementationHandoff();
 ```
 
-Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. An edited object returned by `scene()` can be passed directly as a `replaceArtifact` artifact. Wireframe fills omitted default fields during patch validation, so agents do not need to reconstruct the full object shape manually. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. MCP remains the preferred host transport when available; this bridge is the companion-browser transport.
+Mutation methods return promises; await them before reading dependent state. `stagePatch` never mutates the scene directly. It creates the same reviewable canvas preview as `refine`, and rejects missing-target or no-effect patches before preview. An edited object returned by `scene()` can be passed directly as a `replaceArtifact` artifact. LoFi fills omitted default fields during patch validation, so agents do not need to reconstruct the full object shape manually. `implementationHandoff()` fails while the working copy has unapproved node, edge, title, kind, template, or provenance changes, so the builder cannot receive a stale approved scene by accident. MCP remains the preferred host transport when available; this bridge is the companion-browser transport.
 
-Website import keeps the user workflow URL-only. A URL-only `generate` call first tries a browser fetch, but most cross-origin websites block browser reads with CORS. When that fails, the host agent should fetch the URL with its own approved web capability, then call `importWebsite(url, html)`. Wireframe parses the HTML into editable navigation, hero, input, action, card, section, media-placeholder, and footer blocks. It does not execute page JavaScript, copy brand styling, capture screenshots, bypass authentication or paywalls, or promise pixel-perfect layout fidelity. If the board already has content, website replacement goes through the same preview boundary as every other generated artifact.
+Website import keeps the user workflow URL-only. A URL-only `generate` call first tries a browser fetch, but most cross-origin websites block browser reads with CORS. When that fails, the host agent should fetch the URL with its own approved web capability, then call `importWebsite(url, html)`. LoFi parses the HTML into editable navigation, hero, input, action, card, section, media-placeholder, and footer blocks. It does not execute page JavaScript, copy brand styling, capture screenshots, bypass authentication or paywalls, or promise pixel-perfect layout fidelity. If the board already has content, website replacement goes through the same preview boundary as every other generated artifact.
 
 ## Portable build
 
-`npm run build` creates `dist/wireframe.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness.
+`npm run build` creates `dist/lofi.html`, a single self-contained HTML file with all JavaScript and CSS inline. It does not need localhost, Vite, Node, network access, or external assets. Open it directly in a browser or load that file/html in an IDE webview, panel, or agent harness.
 
 For Devin Desktop's in-IDE preview tab, run:
 
@@ -169,7 +169,7 @@ For Devin Desktop's in-IDE preview tab, run:
 npm run preview
 ```
 
-Then open `http://127.0.0.1:4173/wireframe.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
+Then open `http://127.0.0.1:4173/lofi.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
 
 
 The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, AI R&D generation, immutable versions, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile, tablet, and desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.
@@ -180,4 +180,4 @@ Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Securi
 
 ## License
 
-Wireframe is released under the MIT License. See [LICENSE](LICENSE).
+LoFi is released under the MIT License. See [LICENSE](LICENSE).

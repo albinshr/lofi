@@ -1,12 +1,12 @@
 // Run with tests/browser/run.mjs on a fresh board.
 (async () => {
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  const host = window.wireframeHost;
+  const host = window.lofiHost;
   const url = `${location.origin}/examples/customer-service.html`;
 
   const imported = await host.generate(url);
@@ -30,7 +30,7 @@
   check(panelText.includes('incoming UI wireframe: “Tiny mobile” (mobile, 2 nodes and 1 edge)'), 'replacement preview does not summarize the incoming artifact');
   check(panelText.includes('incoming labels: Home, Go'), 'replacement preview omits incoming key labels');
   check(panelText.includes('Entire current artifact'), 'replacement preview does not summarize wholesale affected targets');
-  const halo = document.querySelector(`[data-node-id="${agentTargetId}"] > rect[stroke="var(--wf-color-accent)"]`);
+  const halo = document.querySelector(`[data-node-id="${agentTargetId}"] > path[stroke*="--lf-color-accent"]`);
   check(Boolean(halo), 'affected agent-generated target has no preview halo');
   check(halo?.getAttribute('stroke-dasharray') === null, 'affected-target halo is dashed like normal agent-generated output');
   check(Number(halo?.getAttribute('stroke-width')) >= 3.5, `affected-target halo is too thin to distinguish: ${halo?.getAttribute('stroke-width')}`);

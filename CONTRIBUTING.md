@@ -1,6 +1,6 @@
 # Contributing
 
-Wireframe welcomes scoped bug fixes, regression tests, examples, documentation improvements, and design discussion. Open an issue before large feature work so the scope stays aligned with the project direction.
+LoFi welcomes scoped bug fixes, regression tests, examples, documentation improvements, and design discussion. Open an issue before large feature work so the scope stays aligned with the project direction.
 
 ## Development setup
 
@@ -43,7 +43,7 @@ Keep pull requests focused:
 - Update the design file that owns a changed rule.
 - Preserve user labels, naming, formatting, and intent in fixtures and examples.
 - Do not add credentials, private data, production data, or personalized browsing data to tests or examples.
-- Do not commit generated outputs such as `dist/`, `storybook-static/`, `extension/wireframe.html`, or `extension/wireframe-canvas.vsix`.
+- Do not commit generated outputs such as `dist/`, `storybook-static/`, `extension/lofi.html`, or `extension/lofi-canvas.vsix`.
 
 ## Pull requests
 
@@ -62,7 +62,7 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-The release workflow runs verification, builds `dist/wireframe.html` and `extension/wireframe-canvas.vsix`, creates checksums, and attaches them to the GitHub release.
+The release workflow runs verification, builds `dist/lofi.html` and `extension/lofi-canvas.vsix`, creates checksums, and attaches them to the GitHub release.
 
 ## License
 

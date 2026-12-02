@@ -1,6 +1,6 @@
 # Research learnings
 
-External research that informs Wireframe, translated into product decisions. These are inspirations and evidence inputs, not designs to copy.
+External research that informs LoFi, translated into product decisions. These are inspirations and evidence inputs, not designs to copy.
 
 [Design index](README.md) · [Previous: Product and templates](product.md) · [Next: Sketch recognition and snapping](sketch-recognition.md)
 
@@ -28,7 +28,7 @@ The paper studies programmers iteratively editing code with free-form sketch ann
 
 ### Adopted product decisions
 
-| Research learning | Wireframe decision |
+| Research learning | LoFi decision |
 |---|---|
 | Ambiguity is unavoidable | Conservative recognition; ambiguous strokes stay annotations |
 | Interpretation must be transparent | Agent preview must show recognized objects, inferred action, and affected objects before mutation |
@@ -45,7 +45,7 @@ The paper studies programmers iteratively editing code with free-form sketch ann
 
 ### Explicitly not copied
 
-Wireframe does not copy the paper’s implementation, prompts, gestures, brush set, prototype interface, or study design. In particular:
+LoFi does not copy the paper’s implementation, prompts, gestures, brush set, prototype interface, or study design. In particular:
 
 - No command brushes.
 - No checkmark/cross accept-reject gestures.
@@ -54,7 +54,7 @@ Wireframe does not copy the paper’s implementation, prompts, gestures, brush s
 
 ### Open design tension
 
-The paper shows value in always-on AI interpretation. Wireframe also requires strict token efficiency. The resolution is staged interpretation:
+The paper shows value in always-on AI interpretation. LoFi also requires strict token efficiency. The resolution is staged interpretation:
 
 1. Local geometric recognition is immediate and cheap.
 2. Agent interpretation is explicit or revision-scoped, not continuous full-scene prompting.

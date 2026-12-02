@@ -24,6 +24,8 @@ export interface NodeStyle {
   stroke: string;
   fill: string;
   strokeWidth: number;
+  cornerRadius?: number;
+  cornerSmoothing?: number;
 }
 
 export interface NodeLayout {

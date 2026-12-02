@@ -100,7 +100,7 @@ describe('immutable version history', () => {
     const handoff = createImplementationHandoff(approved);
 
     expect(approved.approvedVersionId).toBe('v1');
-    expect(handoff.format).toBe('wireframe-implementation-handoff/v1');
+    expect(handoff.format).toBe('lofi-implementation-handoff/v1');
     expect(handoff.approvedVersion.id).toBe('v1');
     expect(handoff.scene.status).toBe('ready');
     expect(handoff.scene.nodes[0]).toMatchObject({ role: 'ai.objective', label: 'Improve eval reliability' });

@@ -34,7 +34,7 @@ try {
       await page.goto(baseUrl);
       await page.evaluate(() => localStorage.clear());
       await page.reload();
-      await page.waitForFunction(() => window.wireframeHost?.format === 'wireframe-host-api/v1');
+      await page.waitForFunction(() => window.lofiHost?.format === 'lofi-host-api/v1');
       const result = await page.evaluate(readFileSync(join(browserDir, file), 'utf8'));
       console.log(`PASS ${file}: ${result}`);
     } catch (error) {

@@ -1,33 +1,34 @@
 {
-  "name": "wireframe-canvas",
-  "displayName": "Wireframe Canvas",
-  "description": "Open the Wireframe semantic sketchpad in an editor panel beside your agent chat.",
+  "name": "lofi-canvas",
+  "displayName": "LoFi Canvas",
+  "description": "Open the LoFi semantic sketchpad in an editor panel beside your agent chat.",
   "version": "0.1.0",
-  "publisher": "wireframe",
+  "publisher": "lofi",
   "license": "MIT",
   "engines": {
     "vscode": "^1.80.0"
   },
   "main": "extension.js",
   "activationEvents": [
+    "onCommand:lofi.openCanvas",
     "onCommand:wireframe.openCanvas"
   ],
   "contributes": {
     "commands": [
       {
-        "command": "wireframe.openCanvas",
+        "command": "lofi.openCanvas",
         "title": "Open Canvas",
-        "category": "Wireframe"
+        "category": "LoFi"
       }
     ]
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/albinshr/wireframe"
+    "url": "https://github.com/albinshr/lofi"
   },
   "files": [
     "extension.js",
-    "wireframe.html",
+    "lofi.html",
     "LICENSE"
   ]
 }

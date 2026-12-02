@@ -138,7 +138,7 @@ Best-practice targets for the MVP recognizer:
 
 ### Standard size snapping
 
-Wireframe uses a `24px` size quantum for regular shapes.
+LoFi uses a `24px` size quantum for regular shapes.
 
 - Square-like input has a width/height ratio between `0.75` and `1.33`.
 - Square-like input becomes an exact square.

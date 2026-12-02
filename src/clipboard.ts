@@ -4,8 +4,11 @@ import { parseArtifact } from './serialization';
 import { expandScreenSelection, syncScreenParents } from './screens';
 import type { Artifact, Bounds, Point, SceneEdge, SceneNode } from './types';
 
+const CLIPBOARD_FORMAT = 'lofi-clipboard/v1';
+const LEGACY_CLIPBOARD_FORMAT = 'wireframe-clipboard/v1';
+
 export interface SceneClipboardFragment {
-  format: 'wireframe-clipboard/v1';
+  format: typeof CLIPBOARD_FORMAT;
   nodes: SceneNode[];
   edges: SceneEdge[];
 }
@@ -24,7 +27,7 @@ export function createClipboardFragment(artifact: Artifact, selection: string[])
       return copy;
     });
   if (nodes.length === 0 && edges.length === 0) return null;
-  return { format: 'wireframe-clipboard/v1', nodes, edges };
+  return { format: CLIPBOARD_FORMAT, nodes, edges };
 }
 
 export function serializeClipboardFragment(fragment: SceneClipboardFragment): string {
@@ -34,10 +37,10 @@ export function serializeClipboardFragment(fragment: SceneClipboardFragment): st
 export function parseClipboardFragment(text: string): SceneClipboardFragment | null {
   try {
     const input = JSON.parse(text) as { format?: unknown; nodes?: unknown; edges?: unknown };
-    if (input.format !== 'wireframe-clipboard/v1' || !Array.isArray(input.nodes) || !Array.isArray(input.edges)) return null;
+    if ((input.format !== CLIPBOARD_FORMAT && input.format !== LEGACY_CLIPBOARD_FORMAT) || !Array.isArray(input.nodes) || !Array.isArray(input.edges)) return null;
     const parsed = parseArtifact(JSON.stringify({ id: 'clipboard', nodes: input.nodes, edges: input.edges }));
     if (parsed.nodes.length === 0 && parsed.edges.length === 0) return null;
-    return { format: 'wireframe-clipboard/v1', nodes: parsed.nodes, edges: parsed.edges };
+    return { format: CLIPBOARD_FORMAT, nodes: parsed.nodes, edges: parsed.edges };
   } catch {
     return null;
   }

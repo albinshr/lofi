@@ -2,12 +2,12 @@
 (async () => {
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  const host = window.wireframeHost;
+  const host = window.lofiHost;
 
   const imported = await host.importScene({
     title: 'Selection move',

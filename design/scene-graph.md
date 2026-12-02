@@ -142,7 +142,7 @@ Edges may be floating when the user has not connected them to objects yet. Float
 
 ### Sketch intent and persistence
 
-Research on free-form code sketching shows that marks can communicate operations, details, or edit scope rather than final visual content. Wireframe therefore separates geometric shape from sketch intent.
+Research on free-form code sketching shows that marks can communicate operations, details, or edit scope rather than final visual content. LoFi therefore separates geometric shape from sketch intent.
 
 Optional `intent` values for nodes and edges:
 

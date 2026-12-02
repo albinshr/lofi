@@ -3,16 +3,16 @@
 (async () => {
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scene = () => {
-    const { pages, activePageId } = JSON.parse(localStorage.getItem('wireframe.pages.v1'));
+    const { pages, activePageId } = JSON.parse(localStorage.getItem('lofi.pages.v1'));
     return pages.find(p => p.id === activePageId).artifact;
   };
-  const history = () => JSON.parse(localStorage.getItem('wireframe.version-history.v1'));
+  const history = () => JSON.parse(localStorage.getItem('lofi.version-history.v1'));
   const button = label => [...document.querySelectorAll('button')].find(entry => entry.textContent === label);
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  const host = window.wireframeHost;
+  const host = window.lofiHost;
 
-  check(host?.format === 'wireframe-host-api/v1', 'host bridge missing');
+  check(host?.format === 'lofi-host-api/v1', 'host bridge missing');
   const liveViewport = host?.viewport();
   const viewportPacket = host?.packet('interpret', 'viewport');
   check(Number.isFinite(liveViewport?.world?.width), 'host viewport world bounds missing');

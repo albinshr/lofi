@@ -64,6 +64,8 @@ function compactNode(node: SceneNode): CompactNode {
   if (node.style.stroke !== DEFAULT_NODE_STYLE.stroke) style.stroke = node.style.stroke;
   if (node.style.fill !== DEFAULT_NODE_STYLE.fill) style.fill = node.style.fill;
   if (node.style.strokeWidth !== DEFAULT_NODE_STYLE.strokeWidth) style.strokeWidth = node.style.strokeWidth;
+  if (node.style.cornerRadius !== undefined) style.cornerRadius = node.style.cornerRadius;
+  if (node.style.cornerSmoothing !== undefined) style.cornerSmoothing = node.style.cornerSmoothing;
   if (Object.keys(style).length > 0) output.style = style;
   const layout: Record<string, unknown> = {};
   if (node.layout.snapped !== DEFAULT_NODE_LAYOUT.snapped) layout.snapped = node.layout.snapped;
@@ -454,11 +456,11 @@ export function createAgentPacket(
   else if (projectionMode === 'summary' && options.viewport) questionNodes = selectViewportScene(artifact, options.viewport).nodes;
   const openQuestions = questionNodes.filter((node) => node.role === 'doc.question' && node.label).map((node) => ({ id: node.id, question: node.label }));
   return {
-    format: 'wireframe-agent-packet/v1',
+    format: 'lofi-agent-packet/v1',
     intent,
     artifact: { id: artifact.id, rev: artifact.rev, kind: artifact.kind },
-    scene: `wireframe://artifact/${artifact.id}/scene`,
-    rendered: { svg: `wireframe://artifact/${artifact.id}/render.svg`, png: null },
+    scene: `lofi://artifact/${artifact.id}/scene`,
+    rendered: { svg: `lofi://artifact/${artifact.id}/render.svg`, png: null },
     summaryMarkdown: diff
       ? `rev ${artifact.rev}: upsert ${diff.upsertNodes.length} nodes, ${diff.upsertEdges.length} edges; delete ${diff.deleteNodes.length} nodes, ${diff.deleteEdges.length} edges`
       : projectionMode === 'summary'
