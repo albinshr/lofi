@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { randomBytes, randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -15,39 +15,130 @@ if (!Number.isInteger(port) || port <= 0 || port > 65535) {
   process.exit(1);
 }
 
-function repairPrivateFilePermissions(path, label) {
-  if (process.platform === 'win32') return;
+function privateOwnershipUnavailable() {
+  return process.platform === 'win32' || typeof process.getuid !== 'function';
+}
+
+function inspectPrivateFile(path) {
   try {
-    chmodSync(dirname(path), 0o700);
-    if (existsSync(path)) chmodSync(path, 0o600);
-    const directoryMode = statSync(dirname(path)).mode & 0o777;
-    const fileMode = existsSync(path) ? statSync(path).mode & 0o777 : 0o600;
-    if (directoryMode !== 0o700 || fileMode !== 0o600) {
-      console.error(`Warning: ${label} permissions remain loose (directory ${directoryMode.toString(8)}, file ${fileMode.toString(8)}); expected 700/600`);
+    const stat = lstatSync(path);
+    if (!stat.isFile()) return { exists: true, trusted: false, reason: 'not a regular file' };
+    if (!privateOwnershipUnavailable()) {
+      if (stat.uid !== process.getuid()) return { exists: true, trusted: false, reason: 'foreign-owned' };
+      if ((stat.mode & 0o077) !== 0) return { exists: true, trusted: false, reason: 'group/other permissions are set' };
     }
+    return { exists: true, trusted: true, stat };
   } catch (error) {
-    console.error(`Warning: could not repair ${label} permissions: ${error instanceof Error ? error.message : String(error)}`);
+    if (error && typeof error === 'object' && error.code === 'ENOENT') return { exists: false, trusted: false };
+    return { exists: true, trusted: false, reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function inspectPrivateDirectory(path) {
+  try {
+    const stat = lstatSync(path);
+    if (!stat.isDirectory()) return { exists: true, trusted: false, reason: 'not a regular directory' };
+    if (!privateOwnershipUnavailable()) {
+      if (stat.uid !== process.getuid()) return { exists: true, trusted: false, reason: 'foreign-owned' };
+      if ((stat.mode & 0o077) !== 0) return { exists: true, trusted: false, reason: 'group/other permissions are set' };
+    }
+    return { exists: true, trusted: true, stat };
+  } catch (error) {
+    if (error && typeof error === 'object' && error.code === 'ENOENT') return { exists: false, trusted: false };
+    return { exists: true, trusted: false, reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function ensurePrivateDirectory(path) {
+  mkdirSync(path, { recursive: true, mode: 0o700 });
+  if (process.platform === 'win32') return;
+  const stat = lstatSync(path);
+  if (!stat.isDirectory()) throw new Error(`${path} is not a regular directory`);
+  if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) throw new Error(`${path} is foreign-owned`);
+  chmodSync(path, 0o700);
+}
+
+function writePrivateFileAtomic(path, text) {
+  ensurePrivateDirectory(dirname(path));
+  const temporaryPath = `${path}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`;
+  try {
+    writeFileSync(temporaryPath, text, { mode: 0o600, flag: 'wx' });
+    if (process.platform === 'win32' && existsSync(path)) {
+      // Windows rename cannot replace an existing file on every filesystem. The
+      // lstat check prevents following a symlink; removing the link itself is safe.
+      const existing = lstatSync(path);
+      if (!existing.isFile()) throw new Error(`refusing to replace non-file at ${path}`);
+      rmSync(path, { force: true });
+    }
+    renameSync(temporaryPath, path);
+  } finally {
+    rmSync(temporaryPath, { force: true });
+  }
+}
+
+function writePrivateJsonFile(path, value) {
+  writePrivateFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function readTrustedPrivateJson(path, label) {
+  const inspected = inspectPrivateFile(path);
+  if (!inspected.exists) return { missing: true, value: null };
+  if (!inspected.trusted) {
+    console.error(`Warning: not trusting ${label} at ${path}: ${inspected.reason}`);
+    return { missing: false, untrusted: true, value: null };
+  }
+  try {
+    return { missing: false, untrusted: false, value: JSON.parse(readFileSync(path, 'utf8')) };
+  } catch {
+    console.error(`Warning: not trusting malformed ${label} at ${path}`);
+    return { missing: false, untrusted: true, value: null };
+  }
+}
+
+function rotateUntrustedBridgeTokenFile(path) {
+  if (!existsSync(path)) return;
+  const inspected = inspectPrivateFile(path);
+  const directory = inspectPrivateDirectory(dirname(path));
+  if (inspected.trusted && directory.trusted) return;
+  try {
+    const replacement = randomBytes(24).toString('base64url');
+    writePrivateJsonFile(path, { format: 'lofi-agent-space/v1', token: replacement });
+    const reason = inspected.trusted
+      ? `containing directory ${directory.reason ?? 'untrusted'}`
+      : (inspected.reason ?? 'untrusted file');
+    console.error(`Warning: rotated the persisted LoFi bridge token because its previous storage was unsafe (${reason})`);
+  } catch (error) {
+    console.error(`Warning: could not rotate unsafe LoFi bridge token storage: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
 function loadBridgeToken() {
   const path = join(homedir(), '.config', 'lofi', 'agent-space.json');
   if (process.env.LOFI_BRIDGE_TOKEN) {
-    // An environment override does not make an existing persisted token harmless;
-    // still repair its storage permissions when present.
-    if (existsSync(path)) repairPrivateFilePermissions(path, 'LoFi bridge token');
+    // An environment override does not make unsafe persisted token storage
+    // harmless. Rotate unsafe storage rather than reusing or repairing it in place.
+    rotateUntrustedBridgeTokenFile(path);
     return { value: process.env.LOFI_BRIDGE_TOKEN, persisted: false };
   }
   try {
-    if (existsSync(path)) {
-      repairPrivateFilePermissions(path, 'LoFi bridge token');
-      const stored = JSON.parse(readFileSync(path, 'utf8'));
-      if (typeof stored.token === 'string' && stored.token.length >= 24) return { value: stored.token, persisted: true, path };
+    const directory = inspectPrivateDirectory(dirname(path));
+    const fileInspection = inspectPrivateFile(path);
+    const stored = directory.trusted
+      ? readTrustedPrivateJson(path, 'LoFi bridge token')
+      : {
+          missing: !fileInspection.exists,
+          untrusted: fileInspection.exists,
+          value: null
+        };
+    if (!directory.trusted && fileInspection.exists) {
+      console.error(`Warning: not trusting LoFi bridge token at ${path}: containing directory is ${directory.reason ?? 'untrusted'}`);
+    }
+    if (!stored.missing && !stored.untrusted && typeof stored.value?.token === 'string' && stored.value.token.length >= 24) {
+      return { value: stored.value.token, persisted: true, path };
     }
     const value = randomBytes(24).toString('base64url');
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    writeFileSync(path, `${JSON.stringify({ format: 'lofi-agent-space/v1', token: value }, null, 2)}\n`, { mode: 0o600 });
-    repairPrivateFilePermissions(path, 'LoFi bridge token');
+    writePrivateJsonFile(path, { format: 'lofi-agent-space/v1', token: value });
+    if (!stored.missing) console.error('Warning: rotated the persisted LoFi bridge token because the existing file was unsafe or malformed');
     return { value, persisted: true, path };
   } catch (error) {
     console.error(`Could not persist the LoFi bridge token at ${path}: ${error instanceof Error ? error.message : String(error)}`);
@@ -59,13 +150,10 @@ const bridgeToken = loadBridgeToken();
 const token = bridgeToken.value;
 const host = '127.0.0.1';
 const canvasHttpPath = '/';
-// The canvas uses a random per-process bootstrap path. The long-lived MCP/agent
-// bearer token is never embedded in canvas HTML or exposed to the browser bridge.
-const canvasBootstrapToken = randomBytes(24).toString('base64url');
-const canvasWsPath = `/canvas/${encodeURIComponent(canvasBootstrapToken)}`;
-// The canvas access key gates the bridge-injected HTML. It is a random
-// per-process secret printed only on this user's console and stored in the
-// user-private session file; unkeyed requests never learn the /canvas/ path.
+// The websocket path is fixed and nonsecret. The random per-process canvas key
+// is carried separately in bridge config and proven with mutual HMAC challenge
+// responses; it is never used as a bearer token in the websocket path.
+const canvasWsPath = '/canvas';
 const canvasAccessKey = randomBytes(24).toString('base64url');
 const mcpPath = `/mcp/${encodeURIComponent(token)}`;
 const invokePath = `/invoke/${encodeURIComponent(token)}`;
@@ -88,8 +176,7 @@ function isAllowedCanvasOrigin(value) {
   if (isAllowedBrowserOrigin(value)) return true;
   if (typeof value !== 'string') return false;
   // Desktop VS Code webviews use a vscode-webview origin rather than the
-  // loopback canvas origin. The per-process bootstrap path remains the
-  // browser secret; the session file that discloses it is user-private.
+  // loopback canvas origin. Mutual HMAC proof remains mandatory for them too.
   try {
     return new URL(value).protocol === 'vscode-webview:';
   } catch {
@@ -106,17 +193,14 @@ function requestUrl(req) {
 function writeMcpConfigSnippet() {
   const path = join(homedir(), '.config', 'lofi', 'mcp-config.generated.json');
   try {
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    const config = {
+    writePrivateJsonFile(path, {
       mcpServers: {
         lofi: {
           url: mcpUrl,
           transport: 'http'
         }
       }
-    };
-    writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
-    repairPrivateFilePermissions(path, 'LoFi MCP config snippet');
+    });
     return path;
   } catch (error) {
     console.error(`Could not write the LoFi MCP config snippet at ${path}: ${error instanceof Error ? error.message : String(error)}`);
@@ -125,20 +209,23 @@ function writeMcpConfigSnippet() {
 }
 
 const bridgeSessionPath = join(homedir(), '.config', 'lofi', 'canvas-bridge.json');
+const bridgeSessionFormat = 'lofi-canvas-bridge-session/v2';
+
+function bridgeSession() {
+  return {
+    format: bridgeSessionFormat,
+    pid: process.pid,
+    port,
+    createdAt: new Date().toISOString(),
+    canvasUrl,
+    canvasWsUrl,
+    canvasAccessKey
+  };
+}
 
 function writeBridgeSessionFile() {
   try {
-    mkdirSync(dirname(bridgeSessionPath), { recursive: true, mode: 0o700 });
-    const session = {
-      format: 'lofi-canvas-bridge-session/v1',
-      pid: process.pid,
-      port,
-      createdAt: new Date().toISOString(),
-      canvasUrl,
-      canvasWsUrl
-    };
-    writeFileSync(bridgeSessionPath, `${JSON.stringify(session, null, 2)}\n`, { mode: 0o600 });
-    repairPrivateFilePermissions(bridgeSessionPath, 'LoFi canvas bridge session');
+    writePrivateJsonFile(bridgeSessionPath, bridgeSession());
     return bridgeSessionPath;
   } catch (error) {
     console.error(`Could not write the LoFi canvas bridge session at ${bridgeSessionPath}: ${error instanceof Error ? error.message : String(error)}`);
@@ -148,17 +235,20 @@ function writeBridgeSessionFile() {
 
 function removeBridgeSessionFile() {
   try {
-    if (!existsSync(bridgeSessionPath)) return;
+    const stat = lstatSync(bridgeSessionPath);
+    if (!stat.isFile()) return;
     const stored = JSON.parse(readFileSync(bridgeSessionPath, 'utf8'));
-    if (stored?.format === 'lofi-canvas-bridge-session/v1'
+    const expected = bridgeSession();
+    if (stored?.format === bridgeSessionFormat
       && stored?.pid === process.pid
-      && stored?.canvasUrl === canvasUrl
-      && stored?.canvasWsUrl === canvasWsUrl) {
+      && stored?.canvasUrl === expected.canvasUrl
+      && stored?.canvasWsUrl === expected.canvasWsUrl
+      && stored?.canvasAccessKey === expected.canvasAccessKey) {
       rmSync(bridgeSessionPath, { force: true });
     }
   } catch {
     // Shutdown must remain best-effort and fast. A missing or malformed session
-    // file is already safe because the random bootstrap URL dies with this process.
+    // file is already safe because the random access key dies with this process.
   }
 }
 
@@ -191,12 +281,16 @@ const REMOTE_METHODS = new Set([
 let canvasSocket = null;
 const connectingCanvasSockets = new Set();
 const pending = new Map();
+const configuredMaxUnreadyCanvasSockets = Number(process.env.LOFI_MAX_UNREADY_CANVAS_SOCKETS || 16);
+const maxUnreadyCanvasSockets = Number.isInteger(configuredMaxUnreadyCanvasSockets) && configuredMaxUnreadyCanvasSockets > 0
+  ? configuredMaxUnreadyCanvasSockets
+  : 16;
 
 function noCanvasError() {
   if (connectingCanvasSockets.size > 0) {
-    return new Error('A LoFi canvas socket is connected but has not completed the lofi-canvas-bridge/v1 ready handshake; invocation refused');
+    return new Error('A LoFi canvas socket is connected but has not completed mutual lofi-canvas-bridge/v2 authentication; invocation refused');
   }
-  return new Error(`No authenticated LoFi canvas is connected. Open ${canvasUrl} and keep it visible, then retry.`);
+  return new Error('No authenticated LoFi canvas is connected. Open the canvas URL printed in the agent-space startup output or the user-private bridge session, keep it visible, then retry.');
 }
 
 function invokeCanvas(method, args = [], timeoutMs = 45000) {
@@ -256,20 +350,68 @@ function activateCanvas(ws) {
   canvasSocket = ws;
 }
 
-function isCanvasReadyMessage(message) {
-  return message?.type === 'ready' && message?.format === 'lofi-canvas-bridge/v1';
+function hmacSha256Hex(secret, message) {
+  return createHmac('sha256', secret).update(message).digest('hex');
 }
 
-// A socket that never completes the ready handshake is reaped so a stalled
-// or hostile loopback client cannot hold the connecting slot open forever.
-const canvasReadyTimeoutMs = Number(process.env.LOFI_CANVAS_READY_TIMEOUT_MS || 7500);
+function equalHex(left, right) {
+  if (typeof left !== 'string' || typeof right !== 'string' || !/^[0-9a-f]{64}$/.test(left) || !/^[0-9a-f]{64}$/.test(right)) return false;
+  return timingSafeEqual(Buffer.from(left, 'hex'), Buffer.from(right, 'hex'));
+}
+
+function validNonce(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{24,128}$/.test(value);
+}
+
+function serverProof(clientNonce, serverNonce) {
+  return hmacSha256Hex(canvasAccessKey, `lofi-canvas-server/v2\n${clientNonce}\n${serverNonce}`);
+}
+
+function clientProof(serverNonce, clientNonce) {
+  return hmacSha256Hex(canvasAccessKey, `lofi-canvas-client/v2\n${serverNonce}\n${clientNonce}`);
+}
+
+// A socket that never completes mutual authentication is reaped so a stalled
+// or hostile loopback client cannot hold the connecting slots open forever.
+const configuredCanvasReadyTimeoutMs = Number(process.env.LOFI_CANVAS_READY_TIMEOUT_MS || 7500);
+const canvasReadyTimeoutMs = Number.isFinite(configuredCanvasReadyTimeoutMs) && configuredCanvasReadyTimeoutMs > 0
+  ? configuredCanvasReadyTimeoutMs
+  : 7500;
+
+function closeAndTerminateUnready(ws, code, reason) {
+  try {
+    ws.close(code, reason);
+  } catch {
+    // The terminate timer below is the hard stop even if close cannot be sent.
+  }
+  const terminateTimer = setTimeout(() => {
+    if (ws.readyState !== 3) ws.terminate();
+  }, 100);
+  terminateTimer.unref?.();
+}
 
 function connectCanvas(ws) {
+  ws.on('error', () => {});
+  if (connectingCanvasSockets.size >= maxUnreadyCanvasSockets) {
+    closeAndTerminateUnready(ws, 4013, 'too many unauthenticated LoFi canvas sockets');
+    return;
+  }
+
   let authorized = false;
+  let clientNonce = null;
+  const serverNonce = randomBytes(24).toString('base64url');
   connectingCanvasSockets.add(ws);
+
+  const failHandshake = (code, reason) => {
+    clearTimeout(readyTimer);
+    closeAndTerminateUnready(ws, code, reason);
+  };
   const readyTimer = setTimeout(() => {
-    if (!authorized) ws.close(4001, 'lofi-canvas-bridge/v1 ready handshake timed out');
+    if (!authorized) {
+      closeAndTerminateUnready(ws, 4001, 'lofi-canvas-bridge/v2 mutual authentication timed out');
+    }
   }, canvasReadyTimeoutMs);
+
   ws.on('message', (data) => {
     if (authorized) {
       handleCanvasMessage(data);
@@ -279,19 +421,40 @@ function connectCanvas(ws) {
     try {
       message = JSON.parse(String(data));
     } catch {
-      clearTimeout(readyTimer);
-      ws.close(4001, 'expected lofi-canvas-bridge/v1 ready handshake');
+      failHandshake(4001, 'expected lofi-canvas-bridge/v2 mutual authentication');
       return;
     }
-    if (!isCanvasReadyMessage(message)) {
-      clearTimeout(readyTimer);
-      ws.close(4001, 'expected lofi-canvas-bridge/v1 ready handshake');
+
+    if (!clientNonce) {
+      if (message?.type !== 'client-hello'
+        || message?.format !== 'lofi-canvas-bridge/v2'
+        || message?.api !== 'lofi-host-api/v1'
+        || !validNonce(message?.nonce)) {
+        failHandshake(4001, 'expected lofi-canvas-bridge/v2 client hello');
+        return;
+      }
+      clientNonce = message.nonce;
+      ws.send(JSON.stringify({
+        type: 'server-auth',
+        format: 'lofi-canvas-bridge/v2',
+        proof: serverProof(clientNonce, serverNonce)
+      }));
       return;
     }
+
+    if (message?.type !== 'ready'
+      || message?.format !== 'lofi-canvas-bridge/v2'
+      || message?.api !== 'lofi-host-api/v1'
+      || !equalHex(message?.proof, clientProof(serverNonce, clientNonce))) {
+      failHandshake(4003, 'invalid lofi-canvas-bridge/v2 key proof');
+      return;
+    }
+
     authorized = true;
     clearTimeout(readyTimer);
     connectingCanvasSockets.delete(ws);
     activateCanvas(ws);
+    ws.send(JSON.stringify({ type: 'authenticated', format: 'lofi-canvas-bridge/v2' }));
   });
   ws.on('close', () => {
     clearTimeout(readyTimer);
@@ -300,8 +463,7 @@ function connectCanvas(ws) {
     canvasSocket = null;
     rejectPendingForSocket(ws, new Error('LoFi canvas disconnected'));
   });
-  ws.on('error', () => {});
-  ws.send(JSON.stringify({ type: 'hello', format: 'lofi-agent-space/v1' }));
+  ws.send(JSON.stringify({ type: 'hello', format: 'lofi-agent-space/v2', nonce: serverNonce }));
 }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
@@ -312,7 +474,7 @@ function staticCanvasHtml() {
 }
 
 function injectCanvasHtml(html) {
-  const config = `<script>window.lofiAgentBridgeConfig=${JSON.stringify({ url: canvasWsUrl })};</script>`;
+  const config = `<script>window.lofiAgentBridgeConfig=${JSON.stringify({ url: canvasWsUrl, key: canvasAccessKey })};</script>`;
   const moduleIndex = html.indexOf('<script type="module">');
   if (moduleIndex >= 0) return `${html.slice(0, moduleIndex)}${config}\n${html.slice(moduleIndex)}`;
   return html.replace('</head>', `${config}\n</head>`);
@@ -390,7 +552,7 @@ const server = createServer((req, res) => {
       }
       // Only an exact key match receives the bridge-injected HTML. Unkeyed or
       // wrong-key requests get the uninjected static build, which carries no
-      // /canvas/ bootstrap path and no credentials.
+      // websocket config and no credentials.
       const html = url.searchParams.get('k') === canvasAccessKey ? injectCanvasHtml(staticHtml) : staticHtml;
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       res.end(html);
@@ -434,8 +596,8 @@ const server = createServer((req, res) => {
   });
 });
 
-function rejectUpgrade(socket, message) {
-  socket.end(`HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${message}`);
+function rejectUpgrade(socket, message, status = '403 Forbidden') {
+  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${message}`);
 }
 
 server.on('upgrade', (req, socket, head) => {
@@ -448,15 +610,11 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
   const url = requestUrl(req);
-  if (!url.pathname.startsWith('/canvas/')) {
-    socket.destroy();
+  if (url.pathname !== canvasWsPath || url.search || url.hash) {
+    rejectUpgrade(socket, 'invalid LoFi canvas websocket path', '404 Not Found');
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws) => {
-    if (url.pathname !== canvasWsPath) {
-      ws.close(4008, 'invalid or expired LoFi bridge token');
-      return;
-    }
     connectCanvas(ws);
   });
 });
@@ -469,7 +627,7 @@ heartbeat.unref();
 server.on('error', (error) => {
   if (error && typeof error === 'object' && error.code === 'EADDRINUSE') {
     const alternatePort = port === 4174 ? 4175 : 4174;
-    console.error(`Port ${port} is already in use on ${host}. Another LoFi agent space may already be running; open ${canvasUrl} or stop the existing process. To start a separate instance: LOFI_PORT=${alternatePort} npm run agent-space`);
+    console.error(`Port ${port} is already in use on ${host}. Another LoFi agent space may already be running; open the canvas URL printed by that process or stop it. To start a separate instance: LOFI_PORT=${alternatePort} npm run agent-space`);
   } else {
     console.error(error instanceof Error ? error.message : String(error));
   }
@@ -482,7 +640,7 @@ server.listen(port, host, () => {
   console.log(`LoFi canvas: ${canvasUrl}`);
   console.log(`MCP endpoint: ${mcpUrl}`);
   console.log(`Devin CLI: devin mcp add -s user lofi '${mcpUrl}'`);
-  console.log('Stdio adapter: node scripts/lofi-mcp-stdio.mjs (reads the generated user-private MCP config; avoid passing the tokenized URL as an argument)');
+  console.log('Stdio adapter: node scripts/lofi-mcp-stdio.mjs (reads the generated user-private MCP config or LOFI_MCP_URL; tokenized argv URLs are rejected)');
   if (mcpConfigPath) console.log(`MCP config snippet: ${mcpConfigPath}`);
   if (sessionPath) console.log(`Canvas bridge session: ${sessionPath}`);
   if (bridgeToken.persisted && bridgeToken.path) console.log(`Bridge token: ${bridgeToken.path} (user-only, stable across restarts)`);

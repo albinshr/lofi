@@ -11,10 +11,10 @@ The browser canvas is the scene authority. Prefer the LoFi MCP server when conne
 
 ## Connection and local credentials
 
-- Open the exact keyed agent-space canvas URL (`/?k=...`). An unkeyed or wrong-key page receives only the static canvas; it does not receive the per-process bridge bootstrap or credentials. The key gates bootstrap injection only; it is not access control for static canvas use or `window.lofiHost` inside that page, and it is not a sandbox.
+- Open the exact keyed agent-space canvas URL (`/?k=...`). An unkeyed or wrong-key page receives only the static canvas; it does not receive the per-process bridge config or credentials. The fixed `/canvas` WebSocket path is nonsecret; client and server prove key possession with mutual HMAC challenge responses before invocation. The key gates bootstrap injection and proof only; it is not access control for static canvas use or `window.lofiHost` inside that page, and it is not a sandbox.
 - The stable MCP bearer token is user-private configuration and remains stable across restarts by default; it is not material for prompts, logs, shell arguments, or shared files. Prefer the stdio adapter with no tokenized argument (`node /absolute/path/to/lofi/scripts/lofi-mcp-stdio.mjs`), which reads `~/.config/lofi/mcp-config.generated.json`, or copy that generated `mcpServers.lofi` entry into a private MCP host config.
-- Adapter resolution order is a first-argument URL, then `LOFI_MCP_URL`, then the generated config. Use the overrides only when needed: argv can leak through process listings, and environment variables may be visible to same-user inspection or crash tooling.
-- The canvas key and WebSocket bootstrap expire with the agent-space process, but while live they are still canvas-control capabilities. They do not prove user identity and do not protect against software already running as the same OS user.
+- The adapter rejects tokenized URLs in argv. Resolution order is `LOFI_MCP_URL`, then the trusted user-private generated config. Prefer the generated config; environment variables may be visible to same-user inspection or crash tooling.
+- The canvas key expires with the agent-space process, but while live it is still a canvas-control capability. It does not prove user identity and does not protect against software already running as the same OS user.
 
 ## Non-negotiable workflow
 

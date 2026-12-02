@@ -1,12 +1,13 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
+import { createHmac, randomBytes } from 'node:crypto';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium } from 'playwright';
-import { WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -97,15 +98,84 @@ async function stopAgentSpace(child) {
   if (child.exitCode === null) child.kill('SIGKILL');
 }
 
-function canvasWsPathFromHtml(html) {
-  const match = html.match(/ws:\/\/127\.0\.0\.1:\d+(\/canvas\/[A-Za-z0-9_-]+)/);
-  if (!match) throw new Error('canvas bootstrap websocket URL missing from HTML');
-  return match[1];
+function canvasWsConfigFromHtml(html) {
+  const match = html.match(/window\.lofiAgentBridgeConfig=(\{[^<]+?\});<\/script>/);
+  if (!match) throw new Error('canvas websocket config missing from HTML');
+  const config = JSON.parse(match[1]);
+  expect(config.url).toMatch(/^ws:\/\/127\.0\.0\.1:\d+\/canvas$/);
+  expect(config.key).toMatch(/^[A-Za-z0-9_-]{24,128}$/);
+  return config;
+}
+
+function hmacHex(key, message) {
+  return createHmac('sha256', key).update(message).digest('hex');
+}
+
+function authenticateCanvasSocket(ws, key, corruptClientProof = false) {
+  return new Promise((resolve, reject) => {
+    let serverNonce = null;
+    let clientNonce = null;
+    const timer = setTimeout(() => reject(new Error('canvas mutual authentication timed out')), 3000);
+    const handleMessage = (message) => {
+      if (message.type === 'hello' && message.format === 'lofi-agent-space/v2' && typeof message.nonce === 'string') {
+        serverNonce = message.nonce;
+        clientNonce = randomBytes(24).toString('base64url');
+        ws.send(JSON.stringify({
+          type: 'client-hello',
+          format: 'lofi-canvas-bridge/v2',
+          api: 'lofi-host-api/v1',
+          nonce: clientNonce
+        }));
+        return;
+      }
+      if (message.type === 'server-auth' && serverNonce && clientNonce) {
+        const expected = hmacHex(key, `lofi-canvas-server/v2\n${clientNonce}\n${serverNonce}`);
+        if (message.proof !== expected) {
+          clearTimeout(timer);
+          reject(new Error('server proof mismatch'));
+          return;
+        }
+        ws.send(JSON.stringify({
+          type: 'ready',
+          format: 'lofi-canvas-bridge/v2',
+          api: 'lofi-host-api/v1',
+          proof: corruptClientProof ? '0'.repeat(64) : hmacHex(key, `lofi-canvas-client/v2\n${serverNonce}\n${clientNonce}`)
+        }));
+        return;
+      }
+      if (message.type === 'authenticated' && message.format === 'lofi-canvas-bridge/v2') {
+        clearTimeout(timer);
+        resolve();
+      }
+    };
+    ws.on('message', (data) => {
+      try {
+        handleMessage(JSON.parse(String(data)));
+      } catch {
+        // Non-JSON frames are irrelevant to the test handshake.
+      }
+    });
+    if (ws.capturedHello) handleMessage(ws.capturedHello);
+    ws.once('close', (code, reason) => {
+      clearTimeout(timer);
+      reject(new Error(`canvas socket closed during mutual authentication: ${code} ${String(reason)}`));
+    });
+  });
 }
 
 function openWebSocket(url, options) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url, options);
+    ws.capturedHello = null;
+    const captureHello = (data) => {
+      try {
+        const message = JSON.parse(String(data));
+        if (message.type === 'hello' && !ws.capturedHello) ws.capturedHello = message;
+      } catch {
+        // Ignore non-JSON frames in this lightweight test capture.
+      }
+    };
+    ws.on('message', captureHello);
     ws.once('open', () => resolve(ws));
     ws.once('error', reject);
   });
@@ -251,8 +321,9 @@ it('exposes MCP control with live canvas previews and a user-only apply boundary
   const stdioClient = new Client({ name: 'agent-space-stdio-test', version: '0.1.0' }, { capabilities: {} });
   await stdioClient.connect(new StdioClientTransport({
     command: process.execPath,
-    args: ['scripts/lofi-mcp-stdio.mjs', mcpUrl],
+    args: ['scripts/lofi-mcp-stdio.mjs'],
     cwd: root,
+    env: { ...process.env, LOFI_MCP_URL: mcpUrl },
     stderr: 'pipe'
   }));
   const stdioSummary = await stdioClient.callTool({ name: 'get_artifact_summary', arguments: {} });
@@ -305,8 +376,12 @@ it('keeps the MCP token out of canvas HTML, gates bridge injection on the canvas
   expect(canvas.status).toBe(200);
   expect(canvas.body).toContain('window.lofiAgentBridgeConfig={"url"');
   expect(canvas.body).not.toContain(token);
-  const wsPath = canvasWsPathFromHtml(canvas.body);
+  const wsConfig = canvasWsConfigFromHtml(canvas.body);
+  expect(wsConfig.key).toBe(canvasKey);
+  const wsPath = new URL(wsConfig.url).pathname;
+  expect(wsPath).toBe('/canvas');
   expect(wsPath).not.toContain(token);
+  expect(wsPath).not.toContain(canvasKey);
 
   const invoke = await rawHttpRequest({
     port,
@@ -338,8 +413,8 @@ it('keeps the MCP token out of canvas HTML, gates bridge injection on the canvas
   vscodeSocket.close();
   await vscodeClose;
 
-  const invalidTokenClose = await waitForWebSocketClose(`ws://127.0.0.1:${port}/canvas/not-the-canvas-bootstrap`);
-  expect(invalidTokenClose.code).toBe(4008);
+  await expect(waitForWebSocketClose(`ws://127.0.0.1:${port}/canvas/not-the-canvas-bootstrap`)).rejects.toThrow('404');
+  await expect(waitForWebSocketClose(`ws://127.0.0.1:${port}/canvas?k=${canvasKey}`)).rejects.toThrow('404');
 });
 
 it('allows intent note methods through the invoke channel', async () => {
@@ -368,14 +443,15 @@ it('allows intent note methods through the invoke channel', async () => {
   expect(rejected.status).toBe(403);
 });
 
-it('reaps websocket connections that never complete the ready handshake', async () => {
+it('reaps websocket connections that never complete mutual authentication', async () => {
   const targetPort = 44000 + Math.floor(Math.random() * 10000);
   const isolatedToken = 'handshake-timeout-test-token';
   const child = await startAgentSpace(targetPort, { LOFI_BRIDGE_TOKEN: isolatedToken, LOFI_CANVAS_READY_TIMEOUT_MS: '400' });
   const sockets = [];
   try {
     const canvas = await rawHttpRequest({ port: targetPort, path: keyedCanvasPath(child.startupOutput, targetPort) });
-    const wsUrl = `ws://127.0.0.1:${targetPort}${canvasWsPathFromHtml(canvas.body)}`;
+    const wsConfig = canvasWsConfigFromHtml(canvas.body);
+    const wsUrl = wsConfig.url;
 
     const stalled = await openWebSocket(wsUrl);
     sockets.push(stalled);
@@ -383,6 +459,7 @@ it('reaps websocket connections that never complete the ready handshake', async 
     expect(stalledClose.code).toBe(4001);
     expect(stalledClose.reason).toContain('timed out');
 
+    let noCanvasMessage = '';
     await waitForValue(async () => {
       const invoke = await rawHttpRequest({
         port: targetPort,
@@ -391,22 +468,113 @@ it('reaps websocket connections that never complete the ready handshake', async 
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ method: 'summary', args: [] })
       });
-      return JSON.parse(invoke.body).error?.includes('No authenticated LoFi canvas');
+      noCanvasMessage = JSON.parse(invoke.body).error || '';
+      return noCanvasMessage.includes('No authenticated LoFi canvas');
     });
+    expect(noCanvasMessage).not.toContain(wsConfig.key);
+    expect(noCanvasMessage).not.toContain('http://');
+    expect(noCanvasMessage).not.toContain('ws://');
   } finally {
     for (const socket of sockets) socket.close();
     await stopAgentSpace(child);
   }
 }, 10000);
 
-it('requires the canvas ready handshake and rejects invocations for a displaced socket', async () => {
+it('caps concurrent unauthenticated canvas sockets', async () => {
+  const targetPort = 47000 + Math.floor(Math.random() * 2000);
+  const isolatedToken = 'unready-cap-test-token';
+  const child = await startAgentSpace(targetPort, {
+    LOFI_BRIDGE_TOKEN: isolatedToken,
+    LOFI_MAX_UNREADY_CANVAS_SOCKETS: '2',
+    LOFI_CANVAS_READY_TIMEOUT_MS: '5000'
+  });
+  const sockets = [];
+  try {
+    const canvas = await rawHttpRequest({ port: targetPort, path: keyedCanvasPath(child.startupOutput, targetPort) });
+    const wsUrl = canvasWsConfigFromHtml(canvas.body).url;
+    sockets.push(await openWebSocket(wsUrl));
+    sockets.push(await openWebSocket(wsUrl));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const thirdClose = await waitForWebSocketClose(wsUrl);
+    expect(thirdClose.code).toBe(4013);
+    expect(thirdClose.reason).toContain('too many unauthenticated');
+  } finally {
+    for (const socket of sockets) socket.close();
+    await stopAgentSpace(child);
+  }
+}, 10000);
+
+it('does not leak the canvas key or execute invokes against a fake server before mutual proof', async () => {
+  const fakePort = 49000 + Math.floor(Math.random() * 1000);
+  const realCanvas = await rawHttpRequest({ port, path: `/?k=${canvasKey}` });
+  const fakeHtml = realCanvas.body.replace(
+    `ws://127.0.0.1:${port}/canvas`,
+    `ws://127.0.0.1:${fakePort}/canvas`
+  );
+  expect(fakeHtml).toContain(`ws://127.0.0.1:${fakePort}/canvas`);
+
+  const frames = [];
+  const upgradePaths = [];
+  let resolveClientHello;
+  const clientHelloSeen = new Promise((resolve) => {
+    resolveClientHello = resolve;
+  });
+  const fakeHttpServer = createHttpServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(fakeHtml);
+  });
+  const fakeServer = new WebSocketServer({ server: fakeHttpServer });
+  fakeServer.on('connection', (socket, req) => {
+    upgradePaths.push(req.url);
+    socket.send(JSON.stringify({ type: 'invoke', id: 'before-hello', method: 'summary', args: [] }));
+    socket.send(JSON.stringify({ type: 'hello', format: 'lofi-agent-space/v2', nonce: randomBytes(24).toString('base64url') }));
+    socket.on('message', (data) => {
+      let message;
+      try {
+        message = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      frames.push(message);
+      if (message.type === 'client-hello') {
+        resolveClientHello();
+        socket.send(JSON.stringify({ type: 'invoke', id: 'before-proof', method: 'summary', args: [] }));
+        socket.send(JSON.stringify({ type: 'server-auth', format: 'lofi-canvas-bridge/v2', proof: '0'.repeat(64) }));
+        socket.send(JSON.stringify({ type: 'invoke', id: 'after-bad-proof', method: 'summary', args: [] }));
+      }
+    });
+  });
+  await new Promise((resolve) => fakeHttpServer.listen(fakePort, '127.0.0.1', resolve));
+
+  const fakePage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  try {
+    await fakePage.goto(`http://127.0.0.1:${fakePort}/?k=${canvasKey}`);
+    await clientHelloSeen;
+    await fakePage.waitForTimeout(300);
+
+    expect(upgradePaths.length).toBeGreaterThan(0);
+    expect(upgradePaths.every((path) => path === '/canvas')).toBe(true);
+    expect(frames.some((frame) => frame.type === 'client-hello')).toBe(true);
+    expect(frames.some((frame) => frame.type === 'result')).toBe(false);
+    expect(JSON.stringify(frames)).not.toContain(canvasKey);
+    expect(upgradePaths.join(' ')).not.toContain(canvasKey);
+  } finally {
+    await fakePage.close().catch(() => {});
+    fakeServer.close();
+    await new Promise((resolve) => fakeHttpServer.close(resolve));
+  }
+}, 10000);
+
+it('requires mutual canvas key proof and rejects invocations for a displaced socket', async () => {
   const targetPort = 43000 + Math.floor(Math.random() * 10000);
   const isolatedToken = 'handshake-test-token';
   const child = await startAgentSpace(targetPort, { LOFI_BRIDGE_TOKEN: isolatedToken });
   const sockets = [];
   try {
     const canvas = await rawHttpRequest({ port: targetPort, path: keyedCanvasPath(child.startupOutput, targetPort) });
-    const wsUrl = `ws://127.0.0.1:${targetPort}${canvasWsPathFromHtml(canvas.body)}`;
+    const wsConfig = canvasWsConfigFromHtml(canvas.body);
+    const wsUrl = wsConfig.url;
 
     const first = await openWebSocket(wsUrl);
     sockets.push(first);
@@ -422,7 +590,7 @@ it('requires the canvas ready handshake and rejects invocations for a displaced 
     });
     const prematureBody = JSON.parse(prematureInvoke.body);
     expect(prematureBody.ok).toBe(false);
-    expect(prematureBody.error).toContain('lofi-canvas-bridge/v1 ready handshake');
+    expect(prematureBody.error).toContain('mutual lofi-canvas-bridge/v2 authentication');
 
     const invalid = await openWebSocket(wsUrl);
     sockets.push(invalid);
@@ -430,7 +598,16 @@ it('requires the canvas ready handshake and rejects invocations for a displaced 
     invalid.send(JSON.stringify({ type: 'result', id: 'forged', ok: true, value: {} }));
     expect((await invalidClose).code).toBe(4001);
 
-    first.send(JSON.stringify({ type: 'ready', format: 'lofi-canvas-bridge/v1', api: 'lofi-host-api/v1' }));
+    const wrongKeySocket = await openWebSocket(wsUrl);
+    sockets.push(wrongKeySocket);
+    await expect(authenticateCanvasSocket(wrongKeySocket, 'wrong-canvas-key')).rejects.toThrow('server proof mismatch');
+    const badProofSocket = await openWebSocket(wsUrl);
+    sockets.push(badProofSocket);
+    await expect(authenticateCanvasSocket(badProofSocket, wsConfig.key, true)).rejects.toThrow('4003');
+    health = await rawHttpRequest({ port: targetPort, path: '/healthz' });
+    expect(JSON.parse(health.body).canvasConnected).toBe(false);
+
+    await authenticateCanvasSocket(first, wsConfig.key);
     await waitForValue(async () => {
       health = await rawHttpRequest({ port: targetPort, path: '/healthz' });
       return JSON.parse(health.body).canvasConnected === true;
@@ -453,7 +630,7 @@ it('requires the canvas ready handshake and rejects invocations for a displaced 
 
     const second = await openWebSocket(wsUrl);
     sockets.push(second);
-    second.send(JSON.stringify({ type: 'ready', format: 'lofi-canvas-bridge/v1', api: 'lofi-host-api/v1' }));
+    await authenticateCanvasSocket(second, wsConfig.key);
     const displacedInvoke = await pendingInvoke;
     const displacedBody = JSON.parse(displacedInvoke.body);
     expect(displacedBody.ok).toBe(false);
@@ -485,18 +662,22 @@ it('writes a private bridge session file without the MCP token and removes only 
     expect(raw).not.toContain(`/mcp/${sessionToken}`);
     const session = JSON.parse(raw);
     expect(session).toEqual({
-      format: 'lofi-canvas-bridge-session/v1',
+      format: 'lofi-canvas-bridge-session/v2',
       pid: child.pid,
       port: targetPort,
       createdAt: expect.any(String),
       canvasUrl: expect.stringMatching(new RegExp(`^http://127\\.0\\.0\\.1:${targetPort}/\\?k=[A-Za-z0-9_-]+$`)),
-      canvasWsUrl: expect.stringMatching(new RegExp(`^ws://127\\.0\\.0\\.1:${targetPort}/canvas/[A-Za-z0-9_-]+$`))
+      canvasWsUrl: `ws://127.0.0.1:${targetPort}/canvas`,
+      canvasAccessKey: expect.stringMatching(/^[A-Za-z0-9_-]{24,128}$/)
     });
     expect(Number.isNaN(Date.parse(session.createdAt))).toBe(false);
+    expect(new URL(session.canvasUrl).searchParams.get('k')).toBe(session.canvasAccessKey);
 
     const keyedUrl = new URL(session.canvasUrl);
     const canvas = await rawHttpRequest({ port: targetPort, path: `${keyedUrl.pathname}${keyedUrl.search}` });
-    expect(session.canvasWsUrl.endsWith(canvasWsPathFromHtml(canvas.body))).toBe(true);
+    const wsConfig = canvasWsConfigFromHtml(canvas.body);
+    expect(wsConfig.url).toBe(session.canvasWsUrl);
+    expect(wsConfig.key).toBe(session.canvasAccessKey);
 
     if (process.platform !== 'win32') {
       expect(statSync(configDir).mode & 0o777).toBe(0o700);
@@ -524,7 +705,7 @@ it('writes a private bridge session file without the MCP token and removes only 
   }
 }, 15000);
 
-it('repairs bridge token directory and file permissions on POSIX systems', async () => {
+it('rotates unsafe bridge token storage instead of repairing it in place on POSIX systems', async () => {
   if (process.platform === 'win32') return;
   const home = mkdtempSync(join(tmpdir(), 'lofi-agent-space-home-'));
   const configDir = join(home, '.config', 'lofi');
@@ -534,7 +715,8 @@ it('repairs bridge token directory and file permissions on POSIX systems', async
   try {
     mkdirSync(configDir, { recursive: true });
     chmodSync(configDir, 0o777);
-    writeFileSync(tokenPath, `${JSON.stringify({ format: 'lofi-agent-space/v1', token: 'a'.repeat(32) }, null, 2)}\n`);
+    const leakedToken = 'a'.repeat(32);
+    writeFileSync(tokenPath, `${JSON.stringify({ format: 'lofi-agent-space/v1', token: leakedToken }, null, 2)}\n`);
     chmodSync(tokenPath, 0o666);
     const env = { ...process.env, HOME: home, LOFI_PORT: String(targetPort) };
     delete env.LOFI_BRIDGE_TOKEN;
@@ -547,37 +729,74 @@ it('repairs bridge token directory and file permissions on POSIX systems', async
 
     expect(statSync(configDir).mode & 0o777).toBe(0o700);
     expect(statSync(tokenPath).mode & 0o777).toBe(0o600);
+    const rotated = JSON.parse(readFileSync(tokenPath, 'utf8'));
+    expect(rotated.token).toMatch(/^[A-Za-z0-9_-]{24,128}$/);
+    expect(rotated.token).not.toBe(leakedToken);
   } finally {
     await stopAgentSpace(child);
     rmSync(home, { recursive: true, force: true });
   }
 });
 
-it('stdio adapter warns about argv token leakage, falls back to the generated config, and enforces loopback URLs', async () => {
+it('replaces symlinked bridge token storage without trusting or mutating the target on POSIX systems', async () => {
+  if (process.platform === 'win32') return;
+  const home = mkdtempSync(join(tmpdir(), 'lofi-agent-space-symlink-home-'));
+  const configDir = join(home, '.config', 'lofi');
+  const tokenPath = join(configDir, 'agent-space.json');
+  const targetPath = join(home, 'foreign-target.json');
+  const targetToken = 'b'.repeat(32);
+  const targetPort = 51000 + Math.floor(Math.random() * 2000);
+  let child;
+  try {
+    mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    writeFileSync(targetPath, `${JSON.stringify({ format: 'lofi-agent-space/v1', token: targetToken }, null, 2)}\n`, { mode: 0o600 });
+    symlinkSync(targetPath, tokenPath);
+    const env = { ...process.env, HOME: home, LOFI_PORT: String(targetPort) };
+    delete env.LOFI_BRIDGE_TOKEN;
+    child = spawn(process.execPath, ['scripts/lofi-agent-space.mjs'], {
+      cwd: root,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    await waitForServer(child);
+
+    expect(lstatSync(tokenPath).isFile()).toBe(true);
+    expect(lstatSync(tokenPath).isSymbolicLink()).toBe(false);
+    const rotated = JSON.parse(readFileSync(tokenPath, 'utf8'));
+    expect(rotated.token).not.toBe(targetToken);
+    expect(JSON.parse(readFileSync(targetPath, 'utf8')).token).toBe(targetToken);
+    expect(statSync(tokenPath).mode & 0o777).toBe(0o600);
+  } finally {
+    await stopAgentSpace(child);
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 10000);
+
+it('stdio adapter rejects argv token leakage, validates generated config trust, and enforces loopback URLs', async () => {
+  const exitResult = (child) => new Promise((resolve) => {
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.once('exit', (code) => resolve({ code, stderr }));
+  });
+
   const argvChild = spawn(process.execPath, ['scripts/lofi-mcp-stdio.mjs', `http://127.0.0.1:${port}/mcp/${token}`], {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe']
   });
-  try {
-    let stderr = '';
-    await new Promise((resolve) => {
-      argvChild.stderr.on('data', (chunk) => {
-        stderr += chunk;
-        if (stderr.includes('process lists')) resolve();
-      });
-      setTimeout(resolve, 5000);
-    });
-    expect(stderr).toContain('Warning');
-    expect(stderr).toContain('process lists');
-  } finally {
-    argvChild.kill('SIGKILL');
-  }
+  const argvResult = await exitResult(argvChild);
+  expect(argvResult.code).not.toBe(0);
+  expect(argvResult.stderr).toContain('rejects tokenized URLs');
+  expect(argvResult.stderr).toContain('process lists');
 
   const home = mkdtempSync(join(tmpdir(), 'lofi-stdio-config-home-'));
   try {
     const configDir = join(home, '.config', 'lofi');
+    const configPath = join(configDir, 'mcp-config.generated.json');
     mkdirSync(configDir, { recursive: true });
-    writeFileSync(join(configDir, 'mcp-config.generated.json'), JSON.stringify({
+    chmodSync(configDir, 0o700);
+    writeFileSync(configPath, JSON.stringify({
       mcpServers: { lofi: { url: `http://127.0.0.1:${port}/mcp/${token}`, transport: 'http' } }
     }), { mode: 0o600 });
     const env = { ...process.env, HOME: home };
@@ -597,25 +816,62 @@ it('stdio adapter warns about argv token leakage, falls back to the generated co
         setTimeout(resolve, 5000);
       });
       expect(stderr).toContain('user-private generated config');
-      expect(stderr).not.toContain('Warning');
+      expect(stderr).not.toContain('rejects tokenized URLs');
     } finally {
       fallbackChild.kill('SIGKILL');
+    }
+
+    if (process.platform !== 'win32') {
+      chmodSync(configPath, 0o644);
+      const looseChild = spawn(process.execPath, ['scripts/lofi-mcp-stdio.mjs'], {
+        cwd: root,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      const looseResult = await exitResult(looseChild);
+      expect(looseResult.code).not.toBe(0);
+      expect(looseResult.stderr).toContain('user-private');
+      expect(looseResult.stderr).not.toContain('using the user-private generated config');
+      chmodSync(configPath, 0o600);
+
+      const targetPath = join(home, 'target-config.json');
+      writeFileSync(targetPath, readFileSync(configPath), { mode: 0o600 });
+      rmSync(configPath);
+      symlinkSync(targetPath, configPath);
+      const symlinkChild = spawn(process.execPath, ['scripts/lofi-mcp-stdio.mjs'], {
+        cwd: root,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      const symlinkResult = await exitResult(symlinkChild);
+      expect(symlinkResult.code).not.toBe(0);
+      expect(symlinkResult.stderr).not.toContain('using the user-private generated config');
+
+      rmSync(configPath, { force: true });
+      writeFileSync(configPath, JSON.stringify({
+        mcpServers: { lofi: { url: `http://127.0.0.1:${port}/mcp/${token}`, transport: 'http' } }
+      }), { mode: 0o600 });
+      chmodSync(configDir, 0o777);
+      const looseDirectoryChild = spawn(process.execPath, ['scripts/lofi-mcp-stdio.mjs'], {
+        cwd: root,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      const looseDirectoryResult = await exitResult(looseDirectoryChild);
+      expect(looseDirectoryResult.code).not.toBe(0);
+      expect(looseDirectoryResult.stderr).not.toContain('using the user-private generated config');
     }
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
 
-  const remoteChild = spawn(process.execPath, ['scripts/lofi-mcp-stdio.mjs', 'http://evil.example:4174/mcp/whatever'], {
+  const remoteEnv = { ...process.env, LOFI_MCP_URL: 'http://evil.example:4174/mcp/whatever' };
+  const remoteChild = spawn(process.execPath, ['scripts/lofi-mcp-stdio.mjs'], {
     cwd: root,
+    env: remoteEnv,
     stdio: ['ignore', 'pipe', 'pipe']
   });
-  const remoteResult = await new Promise((resolve) => {
-    let stderr = '';
-    remoteChild.stderr.on('data', (chunk) => {
-      stderr += chunk;
-    });
-    remoteChild.once('exit', (code) => resolve({ code, stderr }));
-  });
+  const remoteResult = await exitResult(remoteChild);
   expect(remoteResult.code).not.toBe(0);
   expect(remoteResult.stderr).toContain('loopback');
 }, 15000);

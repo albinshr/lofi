@@ -9,6 +9,7 @@ export interface AgentBridgeStatus {
 
 export interface AgentBridgeConfig {
   url?: string;
+  key?: string;
 }
 
 declare global {
@@ -79,11 +80,53 @@ interface ConnectAgentBridgeOptions {
   onEventChannel?: (sender: AgentBridgeEventSender | null) => void;
 }
 
+const textEncoder = new TextEncoder();
+
+function randomNonce(): string {
+  const bytes = new Uint8Array(24);
+  window.crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return window.btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
+}
+
+function hexEncode(buffer: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const key = await window.crypto.subtle.importKey(
+    'raw',
+    textEncoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  return hexEncode(await window.crypto.subtle.sign('HMAC', key, textEncoder.encode(message)));
+}
+
+function serverProofInput(clientNonce: string, serverNonce: string): string {
+  return `lofi-canvas-server/v2\n${clientNonce}\n${serverNonce}`;
+}
+
+function clientProofInput(serverNonce: string, clientNonce: string): string {
+  return `lofi-canvas-client/v2\n${serverNonce}\n${clientNonce}`;
+}
+
+function validNonce(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{24,128}$/.test(value);
+}
+
 export function connectAgentBridge({ getApi, onStatus, onActivity, onEventChannel }: ConnectAgentBridgeOptions): () => void {
   const config = window.lofiAgentBridgeConfig ?? window.wireframeAgentBridgeConfig;
   const bridgeUrl = config?.url;
+  const accessKey = config?.key;
   if (!bridgeUrl) {
     onStatus({ state: 'off', message: 'Agent bridge off' });
+    return () => {};
+  }
+  if (!accessKey) {
+    onStatus({ state: 'unauthorized', message: 'Agent bridge key missing; reload from the keyed canvas URL' });
     return () => {};
   }
 
@@ -125,46 +168,115 @@ export function connectAgentBridge({ getApi, onStatus, onActivity, onEventChanne
   const connect = (): void => {
     if (closed) return;
     onStatus({ state: 'connecting', message: 'Connecting agent bridge' });
+    let current: WebSocket;
     try {
-      socket = new WebSocket(bridgeUrl);
+      current = new WebSocket(bridgeUrl);
+      socket = current;
     } catch {
       onStatus({ state: 'disconnected', message: 'Agent bridge unavailable' });
       return;
     }
 
-    socket.onopen = () => {
-      onStatus({ state: 'connected', message: 'Agent bridge connected' });
-      send({ type: 'ready', format: 'lofi-canvas-bridge/v1', api: 'lofi-host-api/v1' });
-      onEventChannel?.(sendEvent);
+    let authenticated = false;
+    let authenticationFailed = false;
+    let clientNonce = '';
+    let serverNonce = '';
+    const authenticationTimer = window.setTimeout(() => {
+      if (!authenticated) {
+        authenticationFailed = true;
+        onStatus({ state: 'unauthorized', message: 'Agent bridge authentication timed out' });
+        current.close();
+      }
+    }, 7500);
+
+    const failAuthentication = (message: string): void => {
+      authenticationFailed = true;
+      window.clearTimeout(authenticationTimer);
+      onStatus({ state: 'unauthorized', message });
+      current.close();
     };
 
-    socket.onmessage = (event) => {
+    const finishAuthentication = async (proof: unknown): Promise<void> => {
+      try {
+        if (!clientNonce || !serverNonce) throw new Error('missing authentication nonce');
+        const expectedServerProof = await hmacSha256Hex(accessKey, serverProofInput(clientNonce, serverNonce));
+        if (proof !== expectedServerProof) throw new Error('server key proof mismatch');
+        const proofOfKey = await hmacSha256Hex(accessKey, clientProofInput(serverNonce, clientNonce));
+        if (closed || current.readyState !== WebSocket.OPEN || socket !== current) return;
+        authenticated = true;
+        window.clearTimeout(authenticationTimer);
+        current.send(JSON.stringify({
+          type: 'ready',
+          format: 'lofi-canvas-bridge/v2',
+          api: 'lofi-host-api/v1',
+          proof: proofOfKey
+        }));
+        onStatus({ state: 'connected', message: 'Agent bridge connected' });
+        onEventChannel?.(sendEvent);
+      } catch {
+        failAuthentication('Agent bridge authentication failed; reload from the keyed canvas URL');
+      }
+    };
+
+    current.onmessage = (event) => {
       if (typeof event.data !== 'string') return;
-      let message: { type?: unknown; id?: unknown; method?: unknown; args?: unknown };
+      let message: {
+        type?: unknown;
+        format?: unknown;
+        nonce?: unknown;
+        proof?: unknown;
+        id?: unknown;
+        method?: unknown;
+        args?: unknown;
+      };
       try {
         message = JSON.parse(event.data);
       } catch {
         return;
       }
+
+      if (!authenticated) {
+        if (message.type === 'hello' && message.format === 'lofi-agent-space/v2' && validNonce(message.nonce) && !serverNonce) {
+          serverNonce = message.nonce;
+          clientNonce = randomNonce();
+          current.send(JSON.stringify({
+            type: 'client-hello',
+            format: 'lofi-canvas-bridge/v2',
+            api: 'lofi-host-api/v1',
+            nonce: clientNonce
+          }));
+          return;
+        }
+        if (message.type === 'server-auth' && message.format === 'lofi-canvas-bridge/v2' && serverNonce) {
+          void finishAuthentication(message.proof);
+          return;
+        }
+        // A fake or stale server receives no key material and cannot make the
+        // canvas execute invokes before both proof directions have succeeded.
+        return;
+      }
+
       if (message.type === 'invoke') void handleInvoke(message);
     };
 
-    socket.onclose = (event) => {
-      socket = null;
-      if (closed) return;
+    current.onclose = (event) => {
+      window.clearTimeout(authenticationTimer);
+      if (socket === current) socket = null;
+      onEventChannel?.(null);
+      if (closed || authenticationFailed) return;
       if (event.code === 4009) {
         onStatus({ state: 'busy', message: 'Another canvas is using this agent bridge' });
         return;
       }
-      if (event.code === 4008) {
-        onStatus({ state: 'unauthorized', message: 'Agent bridge token expired; reload from the bridge URL' });
+      if (event.code === 4003 || event.code === 4001 || event.code === 4008) {
+        onStatus({ state: 'unauthorized', message: 'Agent bridge authentication expired; reload from the keyed canvas URL' });
         return;
       }
       onStatus({ state: 'disconnected', message: 'Agent bridge disconnected; retrying' });
       reconnectTimer = window.setTimeout(connect, 1500);
     };
 
-    socket.onerror = () => {
+    current.onerror = () => {
       if (!closed) onStatus({ state: 'disconnected', message: 'Agent bridge connection error' });
     };
   };

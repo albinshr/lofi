@@ -8,7 +8,7 @@ if (!existsSync(standalone)) {
 }
 copyFileSync(standalone, 'extension/lofi.html');
 
-const out = execFileSync('npx', ['--yes', '@vscode/vsce', 'package', '--out', 'lofi-canvas.vsix'], {
+const out = execFileSync('npx', ['--yes', '@vscode/vsce@4.1.1', 'package', '--out', 'lofi-canvas.vsix'], {
   cwd: 'extension',
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'inherit']

@@ -3,8 +3,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const BRIDGE_SESSION_FORMAT = 'lofi-canvas-bridge-session/v1';
-const BRIDGE_SESSION_KEYS = ['format', 'pid', 'port', 'createdAt', 'canvasUrl', 'canvasWsUrl'];
+const BRIDGE_SESSION_FORMAT = 'lofi-canvas-bridge-session/v2';
+const BRIDGE_SESSION_KEYS = ['format', 'pid', 'port', 'createdAt', 'canvasUrl', 'canvasWsUrl', 'canvasAccessKey'];
 
 let panel;
 
@@ -40,15 +40,17 @@ function validateBridgeSession(value) {
   if (!Number.isInteger(value.pid) || value.pid <= 0) return null;
   if (!Number.isInteger(value.port) || value.port <= 0 || value.port > 65535) return null;
   if (typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) return null;
+  if (typeof value.canvasAccessKey !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(value.canvasAccessKey)) return null;
 
   const canvas = parseLoopbackUrl(value.canvasUrl, 'http:');
   const canvasWs = parseLoopbackUrl(value.canvasWsUrl, 'ws:');
   if (!canvas || !canvasWs || canvas.port !== value.port || canvasWs.port !== value.port) return null;
   if ((canvas.url.pathname !== '/' && canvas.url.pathname !== '/lofi.html') || canvas.url.hash) return null;
   // The canvas URL carries exactly one query parameter: the per-process access
-  // key written by the agent space. Extra parameters or a fragment are rejected.
-  if (canvas.url.search !== '' && !/^\?k=[A-Za-z0-9_-]+$/.test(canvas.url.search)) return null;
-  if (!/^\/canvas\/[A-Za-z0-9_-]+$/.test(canvasWs.url.pathname) || canvasWs.url.search || canvasWs.url.hash) return null;
+  // key written by the agent space. The websocket path is fixed and nonsecret.
+  if (!/^\?k=[A-Za-z0-9_-]+$/.test(canvas.url.search)) return null;
+  if (canvas.url.searchParams.get('k') !== value.canvasAccessKey) return null;
+  if (canvasWs.url.pathname !== '/canvas' || canvasWs.url.search || canvasWs.url.hash) return null;
 
   return {
     format: value.format,
@@ -56,17 +58,25 @@ function validateBridgeSession(value) {
     port: value.port,
     createdAt: value.createdAt,
     canvasUrl: value.canvasUrl,
-    canvasWsUrl: value.canvasWsUrl
+    canvasWsUrl: value.canvasWsUrl,
+    canvasAccessKey: value.canvasAccessKey
   };
 }
 
 function hasPrivateSessionFilePermissions(sessionPath) {
-  if (process.platform === 'win32') return true;
+  if (process.platform === 'win32') {
+    try {
+      return fs.lstatSync(sessionPath).isFile() && fs.lstatSync(path.dirname(sessionPath)).isDirectory();
+    } catch {
+      return false;
+    }
+  }
   try {
-    const stat = fs.statSync(sessionPath);
-    if (!stat.isFile()) return false;
-    if ((stat.mode & 0o077) !== 0) return false;
-    if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) return false;
+    const stat = fs.lstatSync(sessionPath);
+    const directoryStat = fs.lstatSync(path.dirname(sessionPath));
+    if (!stat.isFile() || !directoryStat.isDirectory()) return false;
+    if ((stat.mode & 0o077) !== 0 || (directoryStat.mode & 0o077) !== 0) return false;
+    if (typeof process.getuid === 'function' && (stat.uid !== process.getuid() || directoryStat.uid !== process.getuid())) return false;
     return true;
   } catch {
     return false;
@@ -75,8 +85,8 @@ function hasPrivateSessionFilePermissions(sessionPath) {
 
 function readBridgeSession(sessionPath = bridgeSessionPath()) {
   try {
-    // The session file discloses the per-process canvas access key and
-    // bootstrap path, so only trust it when it is user-private on disk.
+    // The session file discloses the per-process canvas access key, so only
+    // trust a regular user-private file owned by this user.
     if (!hasPrivateSessionFilePermissions(sessionPath)) return null;
     return validateBridgeSession(JSON.parse(fs.readFileSync(sessionPath, 'utf8')));
   } catch {
@@ -84,16 +94,26 @@ function readBridgeSession(sessionPath = bridgeSessionPath()) {
   }
 }
 
-function injectBridgeConfig(html, canvasWsUrl) {
-  const config = `<script>window.lofiAgentBridgeConfig=${JSON.stringify({ url: canvasWsUrl })};</script>`;
+function injectBridgeConfig(html, canvasWsUrl, canvasAccessKey) {
+  const config = `<script>window.lofiAgentBridgeConfig=${JSON.stringify({ url: canvasWsUrl, key: canvasAccessKey })};</script>`;
   const moduleIndex = html.indexOf('<script type="module">');
   if (moduleIndex >= 0) return `${html.slice(0, moduleIndex)}${config}\n${html.slice(moduleIndex)}`;
   return html.replace('</head>', `${config}\n</head>`);
 }
 
 function activate(context) {
+  const htmlPath = path.join(context.extensionPath, 'lofi.html');
+  const loadCanvasHtml = () => {
+    // Read and validate the session on every explicit Open Canvas command. This
+    // re-injects fresh mutual-auth credentials after an agent-space restart even
+    // when the webview panel itself survived.
+    const html = fs.readFileSync(htmlPath, 'utf8');
+    const session = readBridgeSession();
+    return session ? injectBridgeConfig(html, session.canvasWsUrl, session.canvasAccessKey) : html;
+  };
   const openCanvas = () => {
     if (panel) {
+      panel.webview.html = loadCanvasHtml();
       panel.reveal();
       return;
     }
@@ -111,10 +131,7 @@ function activate(context) {
     panel.onDidDispose(() => {
       panel = undefined;
     });
-    const htmlPath = path.join(context.extensionPath, 'lofi.html');
-    const html = fs.readFileSync(htmlPath, 'utf8');
-    const session = readBridgeSession();
-    panel.webview.html = session ? injectBridgeConfig(html, session.canvasWsUrl) : html;
+    panel.webview.html = loadCanvasHtml();
   };
   context.subscriptions.push(
     vscode.commands.registerCommand('lofi.openCanvas', openCanvas),
