@@ -273,6 +273,7 @@ server.on('error', (error) => {
 server.listen(port, host, () => {
   console.log(`LoFi canvas: ${canvasUrl}`);
   console.log(`MCP endpoint: ${mcpUrl}`);
+  console.log(`Devin CLI: devin mcp add -s user lofi '${mcpUrl}'`);
   console.log(`Stdio adapter: node scripts/lofi-mcp-stdio.mjs '${mcpUrl}'`);
   if (bridgeToken.persisted && bridgeToken.path) console.log(`Bridge token: ${bridgeToken.path} (user-only, stable across restarts)`);
   console.log('Keep one canvas tab open. MCP agents can stage previews live; only the canvas Apply button applies them.');
