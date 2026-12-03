@@ -295,12 +295,6 @@ button.active:hover {
   height: 14px;
 }
 
-.screen-menu {
-  right: 0;
-  left: auto;
-  min-width: 132px;
-}
-
 .shape-menu {
   position: absolute;
   top: calc(100% + var(--wf-space-2));
@@ -319,6 +313,12 @@ button.active:hover {
   -webkit-backdrop-filter: var(--wf-chrome-blur-strong);
   backdrop-filter: var(--wf-chrome-blur-strong);
   color: var(--wf-color-chrome-text);
+}
+
+.screen-menu {
+  right: 0;
+  left: auto;
+  min-width: 132px;
 }
 
 .shape-menu button {

@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Arrow endpoints can attach to the nearest point on another edge, keep that normalized attachment as target geometry changes, and avoid cyclic edge endpoint references. Patch, `.wf`, clipboard, screen duplication, and replacement validation preserve edge targets while rejecting dependency cycles.
-- The Shape tool now has a compact variant menu for direct square, rectangle, start/end, ellipse, decision, input/output, document, and database construction; clicks use fixed scene-unit defaults and mostly straight drags use the drag bounds.
+- The Shape tool now has a compact variant menu for direct square, process, start/end, decision, input/output, document, and database construction; clicks use fixed scene-unit defaults and mostly straight drags use the drag bounds.
 - Added an explicit Line tool (`L`) for nondirectional straight edges.
 - Screen insertion is now a compact split button: the main action repeats the remembered screen type, and its menu chooses mobile, tablet, or desktop.
 - Selection correction, scene import, compact JSON, and `.wf` now support the diamond, parallelogram, document, and database primitives alongside box and ellipse.

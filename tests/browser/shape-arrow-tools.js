@@ -130,6 +130,8 @@
   document.querySelector('[aria-label="Shape (D)"]').click();
   await settle();
   check(document.querySelector('.shape-menu') !== null, 'pressing the active Shape button did not open the shape menu');
+  const shapeLabels = [...document.querySelectorAll('.shape-menu [role="menuitemradio"]')].map((button) => button.textContent.trim());
+  check(JSON.stringify(shapeLabels) === JSON.stringify(['Square', 'Process', 'Start/End', 'Decision', 'Input/Output', 'Document', 'Database']), `shape menu has ${shapeLabels.join(', ')}, expected the main flowchart set`);
   [...document.querySelectorAll('.shape-menu button')].find((button) => button.textContent.includes('Decision'))?.click();
   await settle();
   check(document.querySelector('[aria-label="Shape (D)"]').getAttribute('data-shape-variant') === 'diamond', `selected shape variant is ${document.querySelector('[aria-label="Shape (D)"]')?.getAttribute('data-shape-variant')}, expected diamond`);
@@ -137,6 +139,18 @@
   const diamond = scene().nodes.at(-1);
   check(diamond?.primitive === 'diamond', `decision drag created ${diamond?.primitive}, expected diamond`);
   check(document.querySelector('[aria-label="Arrow (A)"]') !== null, 'Arrow is not a separate toolbar tool');
+
+  document.querySelector('[aria-label="Shape (D)"]').click();
+  await settle();
+  document.querySelector('[aria-label="Shape (D)"]').click();
+  await settle();
+  [...document.querySelectorAll('.shape-menu [role="menuitemradio"]')].find(button => button.textContent.includes('Start/End'))?.click();
+  await settle();
+  await drag([{ x: 500, y: 40 }, { x: 650, y: 110 }]);
+  const terminator = scene().nodes.at(-1);
+  const terminatorElement = document.querySelector(`[data-node-id="${terminator?.id}"]`);
+  check(terminator?.primitive === 'box' && terminator?.role === 'flow.terminal', `start/end drag created ${terminator?.primitive}/${terminator?.role}, expected box/flow.terminal`);
+  check(Number(terminatorElement?.getAttribute('data-corner-radius')) === terminator?.bounds.height / 2, `start/end corner radius ${terminatorElement?.getAttribute('data-corner-radius')}, expected half height`);
 
   document.querySelector('[aria-label="Shape (D)"]').click();
   await settle();

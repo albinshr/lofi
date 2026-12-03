@@ -21,7 +21,7 @@ Only six drawing tools are visible:
 | Text | `T` | Create or edit explicit text |
 | Line | `L` | Drag straight nondirectional lines |
 
-There are no separate rectangle, ellipse, database, or flowchart tools. The one Shape tool includes a compact variant menu for Square, Rectangle, Start/End, Ellipse, Decision, Input/Output, Document, and Database. Clicking the active Shape toolbar button opens that menu. A click inserts the selected variant at its fixed scene-unit default size; a mostly straight drag constructs it from the drag bounds. Other strokes use local recognition. Decision, input/output, document, and database become flow/architecture primitives; Start/End remains a box with the `flow.terminal` role. Arrow and Line are explicit connector tools because directionality is user intent, not a shape-family guess.
+There are no separate rectangle, ellipse, database, or flowchart tools. The one Shape tool includes a compact variant menu for Square, Process, Start/End, Decision, Input/Output, Document, and Database. Clicking the active Shape toolbar button opens that menu. A click inserts the selected variant at its fixed scene-unit default size; a mostly straight drag constructs it from the drag bounds. Other strokes use local recognition. Decision, input/output, document, and database become flow/architecture primitives; Start/End remains a box with the `flow.terminal` role. Arrow and Line are explicit connector tools because directionality is user intent, not a shape-family guess.
 
 ### Sketch recognition
 

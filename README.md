@@ -47,7 +47,7 @@ The beachhead niche, moat strategy, validation metrics, and expansion path are d
 
 ## Core ideas
 
-- Draw rough shapes; the system snaps each stroke into one clean primitive or recognized low-fidelity control. Use the Shape variant menu for direct squares, rectangles, terminators, ellipses, decisions, input/output shapes, documents, and databases.
+- Draw rough shapes; the system snaps each stroke into one clean primitive or recognized low-fidelity control. Use the Shape variant menu for direct squares, process rectangles, terminators, decisions, input/output shapes, documents, and databases.
 - Think in boxes, arrows, lines, labels, versions, and flows instead of design-tool panels.
 - Correct recognition without redrawing: select a sketched object to change box, ellipse, flowchart, database, image, or annotation intent and edit its label or role.
 - Use mobile, tablet, desktop, or open design-canvas templates.

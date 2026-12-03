@@ -20,7 +20,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 ### Drawing
 
 - Drag with Shape to create a rough shape or control, then release to snap it.
-- Click the active Shape toolbar button to choose Square, Rectangle, Start/End, Ellipse, Decision, Input/Output, Document, or Database. A click inserts the selected variant at its fixed scene-unit default size; a mostly straight drag constructs it from the drag bounds. Recognition still handles freehand strokes.
+- Click the active Shape toolbar button to choose Square, Process, Start/End, Decision, Input/Output, Document, or Database. A click inserts the selected variant at its fixed scene-unit default size; a mostly straight drag constructs it from the drag bounds. Recognition still handles freehand strokes.
 - Drag with Line to create a nondirectional straight edge. Use Arrow when direction is meaningful.
 - On trackpads, enable Click draw: click once to start, move without holding the button, then click again to finish. `Escape` cancels the active stroke.
 - Slow mouse/trackpad input receives light adaptive smoothing. Raw strokes remain local debugging data.

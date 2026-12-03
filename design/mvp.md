@@ -13,7 +13,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 - Mobile UI, tablet UI, desktop UI, and design canvas templates.
 - Select, Arrow, Shape, Erase, Text, Line.
 - Local geometric shape recognition and snapping.
-- Compact direct-shape variants inside the single Shape tool for square, rectangle, terminator, ellipse, decision, input/output, document, and database construction.
+- Compact direct-shape variants inside the single Shape tool for square, process, terminator, decision, input/output, document, and database construction.
 - Connected arrows/edges.
 - Multi-screen user flows on the design canvas using fixed-size screen frames.
 - AI R&D system diagrams using simple semantic blocks and typed edges.
