@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Dark mode now adapts artifact paper, ink, grid, placeholder, and accent tokens, keeping open-canvas drawing and editing legible while preserving separate chrome elevation.
+- Same-profile, same-origin browser tabs now live-sync pages and version history through `localStorage`; separate browsers, incognito windows, and different origins remain isolated local boards.
 
 ## [0.1.1] - 2026-12-02
 

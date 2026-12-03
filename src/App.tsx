@@ -37,7 +37,7 @@ import {
   type Tool
 } from './interaction';
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
-import { exportSceneWf, flushPendingWrites, loadAutosnapPreference, loadEmptyStateDismissedPreference, loadLocalPages, loadLocalVersionHistory, saveAutosnapPreference, saveEmptyStateDismissedPreference, saveLocalPages, saveLocalVersionHistory } from './persistence';
+import { exportSceneWf, flushPendingWrites, loadAutosnapPreference, loadEmptyStateDismissedPreference, loadLocalPages, loadLocalVersionHistory, PAGES_STORAGE_KEY, parsePagesState, saveAutosnapPreference, saveEmptyStateDismissedPreference, saveLocalPages, saveLocalVersionHistory, serializePagesState, VERSIONS_STORAGE_KEY } from './persistence';
 import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { roughSquirclePath } from './rough';
 import { cloneArtifact, allocateEdgeId, allocateIntentNoteId, allocateNodeId, makeEdge, makeIntentNote, makeNode, removeIds, translateArtifact } from './scene';
@@ -69,7 +69,9 @@ import {
   getActiveVersion,
   getVersion,
   nextRevisionNumber,
+  parseVersionHistory,
   scenesEquivalent,
+  serializeVersionHistory,
   selectVersion,
   stepVersion,
   versionIndex,
@@ -351,6 +353,30 @@ export default function App() {
   useEffect(() => {
     if (versionHistory) saveLocalVersionHistory(versionHistory);
   }, [versionHistory]);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key === PAGES_STORAGE_KEY) {
+        if (!event.newValue || event.newValue === serializePagesState(pagesStateRef.current)) return;
+        const nextPages = parsePagesState(event.newValue);
+        if (!nextPages) return;
+        const nextArtifact = activePage(nextPages).artifact;
+        artifactRef.current = nextArtifact;
+        updatePagesState(nextPages);
+        const objectIds = objectIdsForArtifact(nextArtifact);
+        setSelection((current) => current.filter((id) => objectIds.includes(id)));
+        return;
+      }
+      if (event.key !== VERSIONS_STORAGE_KEY || !event.newValue) return;
+      const nextHistory = parseVersionHistory(event.newValue);
+      if (!nextHistory || nextHistory.artifactId !== artifactRef.current.id) return;
+      if (versionHistoryRef.current && event.newValue === serializeVersionHistory(versionHistoryRef.current)) return;
+      updateVersionHistory(nextHistory);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   useEffect(() => {
     if (previewRef.current) return;

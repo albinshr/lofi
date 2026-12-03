@@ -261,6 +261,8 @@ npm run preview
 
 Then open `http://127.0.0.1:4173/wireframe.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
 
+Board state persists in browser `localStorage`. Tabs in the same browser profile at the exact same origin live-sync pages and version history. Separate browsers, incognito windows, and different host or port origins have isolated storage; the static local-only build does not synchronize across those boundaries.
+
 
 The implementation keeps recognition, scene graph, serialization, rendering, interaction, agent-loop staging, AI R&D generation, immutable versions, screen-flow containers, and persistence in separate modules under `src/`. The flow canvas supports multiple fixed-size mobile, tablet, and desktop screen frames, cross-screen arrows, and screen duplication for quick iteration. Trackpad input supports two-finger panning, cursor-centered zoom, optional click-to-draw strokes, and adaptive stroke smoothing. Snapped shapes render with deterministic rough ink while keeping exact semantic geometry.
 

@@ -7,8 +7,10 @@ import type { Artifact } from './types';
 
 const STORAGE_KEY = 'wireframe.artifact.v1';
 const RAW_STROKE_KEY = 'wireframe.raw-strokes.v1';
-const PAGES_KEY = 'wireframe.pages.v1';
-const VERSIONS_KEY = 'wireframe.version-history.v1';
+export const PAGES_STORAGE_KEY = 'wireframe.pages.v1';
+export const VERSIONS_STORAGE_KEY = 'wireframe.version-history.v1';
+const PAGES_KEY = PAGES_STORAGE_KEY;
+const VERSIONS_KEY = VERSIONS_STORAGE_KEY;
 const AUTOSNAP_KEY = 'wireframe.autosnap';
 const EMPTY_STATE_DISMISSED_KEY = 'wireframe.empty-state-dismissed';
 const LEGACY_STORAGE_KEY = 'lofi.artifact.v1';
