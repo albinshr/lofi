@@ -1416,5 +1416,5 @@ function pathData(node: SceneNode): string {
 
 function colorVar(token: string): string {
   const name = token.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-  return `var(--wf-color-${name}, var(--wf-color-${name}))`;
+  return `var(--wf-color-${name})`;
 }

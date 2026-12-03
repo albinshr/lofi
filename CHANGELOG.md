@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Internal CSS custom properties now use the canonical `--wf-*` prefix; they are implementation hooks rather than a stable host-integration API.
 - Legacy LoFi extension commands, host aliases, clipboard payload types, storage keys, environment variables, and stable-token/generated-MCP config locations remain compatibility inputs; new integrations and configuration should use wireframe names.
 
+### Fixed
+
+- Dark mode now adapts artifact paper, ink, grid, placeholder, and accent tokens, keeping open-canvas drawing and editing legible while preserving separate chrome elevation.
+
 ## [0.1.1] - 2026-12-02
 
 ### Added

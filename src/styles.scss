@@ -54,7 +54,7 @@
 
   /* Chrome hairlines, inner highlights, and surface materials.
      Chrome surfaces derive from their own surface base, never from the artifact
-     paper token, so dark chrome can adapt without touching artifact ink/paper. */
+     paper token, so shell elevation and artifact elevation can adapt independently. */
   --wf-color-chrome-text-muted: #6f6f6f;
   --wf-color-chrome-surface-base: #ffffff;
   --wf-chrome-hairline: rgb(24 23 20 / 0.075);
@@ -88,13 +88,19 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    /* Adaptive dark chrome: layered graphite shell, never flat pure black.
-       Artifact tokens (paper, ink, grid, placeholder) intentionally do not
-       change — the artifact stays white paper with dark ink in dark chrome. */
+    /* Adaptive dark canvas: layered graphite shell and artifact surface, never
+       flat pure black. Artifact ink becomes light so open-canvas drawing and
+       editing stay legible; artifact paper becomes elevated dark graphite. */
     --wf-color-outside: #131314;
+    --wf-color-paper: #202022;
+    --wf-color-grid: #343438;
+    --wf-color-ink: #f5f5f3;
+    --wf-color-ink-muted: #a8a8ad;
+    --wf-color-placeholder: #3a3a3e;
+    --wf-color-accent: #0a84ff;
     /* The infinite workspace grid is canvas chrome, so it quiets down with the
        dark shell. Template/grid strokes inside artifacts still use color.grid. */
-    --wf-color-workspace-grid: #242428;
+    --wf-color-workspace-grid: #232327;
     --wf-color-chrome-bg: #1c1c1e;
     --wf-color-chrome-bg-hover: #2c2c2e;
     --wf-color-chrome-border: #3a3a3c;

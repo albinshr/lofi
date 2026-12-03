@@ -8,7 +8,7 @@ Color, tokens, typography, shell layout, selection UI, motion, and accessibility
 
 ## Visual language
 
-The artifact should look like a premium hand-drawn low-fidelity software sketch: white paper, black ink, gray placeholders, confident stick-figure-like linework, continuous squircle corners, and no branding. Geometry is precise; humanity lives in restrained ink variation.
+The artifact should look like a premium hand-drawn low-fidelity software sketch: light mode uses white paper, black ink, and gray placeholders; dark mode uses elevated graphite paper, off-white ink, and muted gray placeholders. Both modes keep confident stick-figure-like linework, continuous squircle corners, and no branding. Geometry is precise; humanity lives in restrained ink variation.
 
 ## Brand mark
 
@@ -32,16 +32,16 @@ Usage rules:
 
 ### Document palette
 
-| Token | Value | Tailwind-style reference | Use |
-|---|---:|---|---|
-| `color.paper` | `#FFFFFF` | `white` | Artboard and closed-shape fill |
-| `color.outside` | `#E7E7E5` | `neutral-200` | Canvas outside artboard |
-| `color.grid` | `#E9E9E7` | `neutral-200` | Grid and template guides |
-| `color.ink` | `#181714` | `neutral-900` | Primary strokes and text |
-| `color.inkMuted` | `#6F6D68` | `neutral-500` | Secondary text and metadata |
-| `color.placeholder` | `#D8D6D1` | `neutral-300` | Placeholder fills |
-| `color.accent` | `#2563EB` | `blue-600` | Selection, focus, agent additions |
-| `color.danger` | `#B91C1C` | `red-700` | Errors and destructive warnings |
+| Token | Light | Dark | Tailwind-style reference | Use |
+|---|---:|---:|---|---|
+| `color.paper` | `#FFFFFF` | `#202022` | `white` / dark graphite | Artboard and closed-shape fill |
+| `color.outside` | `#E7E7E5` | `#131314` | `neutral-200` / dark graphite | Canvas outside artboard |
+| `color.grid` | `#E9E9E7` | `#343438` | `neutral-200` / dark gray | Grid and template guides |
+| `color.ink` | `#181714` | `#F5F5F3` | `neutral-900` / off-white | Primary strokes and text |
+| `color.inkMuted` | `#6F6D68` | `#A8A8AD` | `neutral-500` / light gray | Secondary text and metadata |
+| `color.placeholder` | `#D8D6D1` | `#3A3A3E` | `neutral-300` / dark gray | Placeholder fills |
+| `color.accent` | `#2563EB` | `#0A84FF` | `blue-600` / system blue | Selection, focus, agent additions |
+| `color.danger` | `#B91C1C` | `#FF6961` | `red-700` / system red | Errors and destructive warnings |
 
 ### Chrome palette
 
@@ -55,7 +55,7 @@ Chrome should use host theme variables when available. Fallbacks:
 | `color.chrome.text` | `#181714` | `#F2F2F2` |
 | `color.chrome.textMuted` | `#6F6F6F` | `#A8A8AD` |
 
-Chrome adapts to the system `prefers-color-scheme`; there is no in-app theme toggle. Dark chrome is layered graphite, never flat pure black: surfaces derive from a chrome surface base token (`--wf-color-chrome-surface-base`), never from the artifact paper token, so shell chrome can darken while artifact paper, ink, grid, and placeholders stay exactly as drawn — white paper with dark ink even in dark chrome. Nested inset materials (keycaps, inputs, nested cards) use `--wf-chrome-inset`/`--wf-chrome-inset-deep`, and muted chrome text uses `--wf-color-chrome-text-muted` rather than the artifact muted-ink token.
+Chrome and artifact surfaces adapt to the system `prefers-color-scheme`; there is no in-app theme toggle. Dark mode is layered graphite, never flat pure black. Artifact paper darkens to `#202022`, artifact ink lightens to `#F5F5F3`, grid and placeholder tokens quiet down, and the functional accent lightens to `#0A84FF` so drawing and editing stay legible on the open canvas. Chrome surfaces derive from a separate chrome surface base token (`--wf-color-chrome-surface-base`), never from the artifact paper token, so shell elevation and artifact elevation can differ. Nested inset materials (keycaps, inputs, nested cards) use `--wf-chrome-inset`/`--wf-chrome-inset-deep`, and muted chrome text uses `--wf-color-chrome-text-muted` rather than the artifact muted-ink token.
 
 ### CSS variable and Tailwind alignment
 
