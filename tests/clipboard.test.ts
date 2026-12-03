@@ -101,4 +101,23 @@ describe('scene clipboard fragments', () => {
     expect(parsed?.format).toBe('wireframe-clipboard/v1');
     expect(parsed?.nodes.map((node) => node.label)).toEqual(['API', 'Worker']);
   });
+  it('preserves internal edge-to-edge endpoint references when pasting', () => {
+    const artifact = createArtifact('design', 'edge clipboard', false);
+    artifact.edges = [
+      makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }),
+      makeEdge('branch', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }, {
+        toId: 'target',
+        toAnchor: { x: 0.45, y: 0 }
+      })
+    ];
+
+    const fragment = createClipboardFragment(artifact, ['target', 'branch'])!;
+    const pasted = pasteClipboardFragment(artifact, fragment, { x: 500, y: 500 });
+    const targetCopy = pasted.artifact.edges.find((edge) => edge.id !== 'target' && edge.id !== 'branch' && edge.toId === null)!;
+    const branchCopy = pasted.artifact.edges.find((edge) => edge.id !== targetCopy.id && edge.id !== 'target' && edge.id !== 'branch')!;
+
+    expect(branchCopy.toId).toBe(targetCopy.id);
+    expect(branchCopy.toAnchor).toEqual({ x: 0.45, y: 0 });
+  });
+
 });

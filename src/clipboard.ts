@@ -103,12 +103,17 @@ export function pasteClipboardFragment(
     if (copiedNode) copiedNode.parentId = sourceParentId ? nodeIdMap.get(sourceParentId) ?? null : null;
   }
 
+  const edgeIdMap = new Map<string, string>();
   for (const sourceEdge of fragment.edges) {
-    const copiedId = allocateEdgeId(next);
+    edgeIdMap.set(sourceEdge.id, allocateEdgeId(next));
+  }
+
+  for (const sourceEdge of fragment.edges) {
+    const copiedId = edgeIdMap.get(sourceEdge.id)!;
     const copiedEdge = structuredClone(sourceEdge);
     copiedEdge.id = copiedId;
-    copiedEdge.fromId = sourceEdge.fromId ? nodeIdMap.get(sourceEdge.fromId) ?? null : null;
-    copiedEdge.toId = sourceEdge.toId ? nodeIdMap.get(sourceEdge.toId) ?? null : null;
+    copiedEdge.fromId = sourceEdge.fromId ? nodeIdMap.get(sourceEdge.fromId) ?? edgeIdMap.get(sourceEdge.fromId) ?? null : null;
+    copiedEdge.toId = sourceEdge.toId ? nodeIdMap.get(sourceEdge.toId) ?? edgeIdMap.get(sourceEdge.toId) ?? null : null;
     copiedEdge.from = { x: sourceEdge.from.x + dx, y: sourceEdge.from.y + dy };
     copiedEdge.to = { x: sourceEdge.to.x + dx, y: sourceEdge.to.y + dy };
     next.edges.push(copiedEdge);

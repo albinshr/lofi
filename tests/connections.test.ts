@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchoredBoundaryPoint, boundaryConnectionAnchor, boundaryPoint, connectionAnchor, distanceToSegment, edgeEndpoints, nearestNodeWithin } from '../src/geometry';
+import { anchoredBoundaryPoint, boundaryConnectionAnchor, boundaryPoint, connectionAnchor, connectionSnapPoints, distanceToSegment, edgeEndpoints, nearestNodeWithin } from '../src/geometry';
 import { connectionPreviewForStroke, edgeKindForConnection, findEdgeConnections, moveEdgeEndpoint, moveSelection, resizeNode } from '../src/interaction';
 import { allocateEdgeId, allocateNodeId, createArtifact, makeEdge, makeNode, removeIds } from '../src/scene';
 import { addScreen } from '../src/screens';
@@ -193,4 +193,66 @@ describe('edge shape connections', () => {
     expect(preview?.from).toEqual({ x: 200, y: 300 });
     expect(preview?.to).toEqual({ x: 400, y: 300 });
   });
+
+  it('connects an arrow endpoint to the nearest point on another arrow', () => {
+    const artifact = createArtifact('design');
+    artifact.edges.push(makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }));
+    artifact.edges.push(makeEdge('branch', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }));
+
+    const next = moveEdgeEndpoint(artifact, 'branch', 'to', { x: 190, y: 105 }, 12);
+    const branch = next.edges.find((edge) => edge.id === 'branch')!;
+    expect(branch.toId).toBe('target');
+    expect(branch.toAnchor?.x).toBeCloseTo(0.45, 10);
+    expect(branch.toAnchor?.y).toBe(0);
+    expect(edgeEndpoints(next, branch).to).toEqual({ x: 190, y: 100 });
+  });
+
+  it('keeps an arrow-to-arrow attachment on the target arrow when the target moves', () => {
+    const artifact = createArtifact('design');
+    artifact.edges.push(makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }));
+    artifact.edges.push(makeEdge('branch', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }, {
+      toId: 'target',
+      toAnchor: { x: 0.45, y: 0 }
+    }));
+
+    const moved = moveSelection(artifact, ['target'], 40, 30);
+    const branch = moved.edges.find((edge) => edge.id === 'branch')!;
+    expect(edgeEndpoints(moved, branch).to).toEqual({ x: 230, y: 130 });
+  });
+
+  it('prevents cyclic arrow-to-arrow endpoint attachments', () => {
+    const artifact = createArtifact('design');
+    artifact.edges.push(makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }));
+    artifact.edges.push(makeEdge('branch', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }, {
+      toId: 'target',
+      toAnchor: { x: 0.45, y: 0 }
+    }));
+
+    const next = moveEdgeEndpoint(artifact, 'target', 'to', { x: 180, y: 180 }, 12);
+    expect(next.edges.find((edge) => edge.id === 'target')?.toId).toBeNull();
+  });
+
+  it('previews snapping to the nearest point on another arrow while drawing', () => {
+    const artifact = createArtifact('design');
+    artifact.edges.push(makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }));
+    const preview = connectionPreviewForStroke(artifact, [
+      { x: 180, y: 180 },
+      { x: 186, y: 140 },
+      { x: 190, y: 105 }
+    ], 12);
+
+    expect(preview?.toTarget?.id).toBe('target');
+    expect(preview?.to).toEqual({ x: 190, y: 100 });
+  });
+
+  it('places parallelogram cardinal connector points on the slanted visible perimeter', () => {
+    const node = makeNode('io', 'parallelogram', { x: 100, y: 50, width: 100, height: 50 });
+    expect(connectionSnapPoints(node)).toEqual([
+      { x: 161, y: 50 },
+      { x: 189, y: 75 },
+      { x: 139, y: 100 },
+      { x: 111, y: 75 }
+    ]);
+  });
+
 });

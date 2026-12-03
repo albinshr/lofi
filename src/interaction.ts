@@ -1,25 +1,25 @@
 import type { CameraState } from './camera';
-import { anchoredBoundaryPoint, boundaryConnectionAnchor, boundaryPoint, distance, edgeEndpoints, nearestNodeWithin, simplifyPoints } from './geometry';
+import { anchoredBoundaryPoint, boundaryConnectionAnchor, boundaryPoint, distance, edgeDependsOn, edgeEndpoints, nearestConnectionWithin, simplifyPoints, type ConnectionTargetHit } from './geometry';
 import { cloneArtifact } from './scene';
 import { containingScreenId, expandScreenSelection, isScreenNode, syncScreenParents } from './screens';
 import type { Artifact, Bounds, EdgeKind, Point, SceneNode } from './types';
 
-export type Tool = 'select' | 'shape' | 'arrow' | 'erase' | 'text';
+export type Tool = 'select' | 'shape' | 'arrow' | 'erase' | 'text' | 'line';
 export type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 export type EdgeEnd = 'from' | 'to';
 
 export type DragState =
   | { type: 'draw'; moved?: boolean }
-  | { type: 'arrow'; start: Point; moved: boolean }
+  | { type: 'arrow'; start: Point; moved: boolean; kind: EdgeKind }
   | { type: 'marquee'; start: Point }
-  | { type: 'move'; start: Point; original: Artifact; id: string; moved: boolean }
+  | { type: 'move'; start: Point; original: Artifact; id: string; selection: string[]; moved: boolean }
   | { type: 'resize'; start: Point; original: Artifact; id: string; corner: ResizeCorner; moved: boolean }
   | { type: 'endpoint'; original: Artifact; id: string; end: EdgeEnd; moved: boolean }
   | { type: 'pan'; startClient: Point; startCamera: CameraState }
   | { type: 'erase' };
 
 
-export type CorrectablePrimitive = 'box' | 'ellipse' | 'image' | 'path';
+export type CorrectablePrimitive = 'box' | 'ellipse' | 'diamond' | 'parallelogram' | 'document' | 'database' | 'image' | 'path';
 
 export function correctNodePrimitive(original: Artifact, id: string, primitive: CorrectablePrimitive): Artifact {
   const next = cloneArtifact(original);
@@ -41,7 +41,7 @@ export function correctNodePrimitive(original: Artifact, id: string, primitive: 
 }
 
 function isCorrectablePrimitive(primitive: SceneNode['primitive']): primitive is CorrectablePrimitive {
-  return primitive === 'box' || primitive === 'ellipse' || primitive === 'image' || primitive === 'path';
+  return primitive === 'box' || primitive === 'ellipse' || primitive === 'diamond' || primitive === 'parallelogram' || primitive === 'document' || primitive === 'database' || primitive === 'image' || primitive === 'path';
 }
 
 function correctedRole(role: string, primitive: CorrectablePrimitive): string {
@@ -143,10 +143,15 @@ export function resizeNode(original: Artifact, id: string, corner: ResizeCorner,
 }
 
 
-export function findEdgeConnections(artifact: Artifact, from: Point, to: Point, radius: number): { fromNode?: SceneNode; toNode?: SceneNode } {
-  const fromNode = nearestNodeWithin(artifact, from, radius);
-  const toNode = nearestNodeWithin(artifact, to, radius, fromNode ? [fromNode.id] : []);
-  return { fromNode, toNode };
+export function findEdgeConnections(
+  artifact: Artifact,
+  from: Point,
+  to: Point,
+  radius: number
+): { fromNode?: SceneNode; toNode?: SceneNode; fromTarget?: ConnectionTargetHit; toTarget?: ConnectionTargetHit } {
+  const fromTarget = nearestConnectionWithin(artifact, from, radius);
+  const toTarget = nearestConnectionWithin(artifact, to, radius, fromTarget ? [fromTarget.id] : []);
+  return { fromNode: fromTarget?.node, toNode: toTarget?.node, fromTarget, toTarget };
 }
 
 export function edgeKindForConnection(artifact: Artifact, kind: EdgeKind, fromNode?: SceneNode, toNode?: SceneNode): EdgeKind {
@@ -169,7 +174,14 @@ export function connectionPreviewForStroke(
   points: Point[],
   radius: number,
   minimumLength = 8
-): { from: Point; to: Point; fromNode?: SceneNode; toNode?: SceneNode } | null {
+): {
+  from: Point;
+  to: Point;
+  fromNode?: SceneNode;
+  toNode?: SceneNode;
+  fromTarget?: ConnectionTargetHit;
+  toTarget?: ConnectionTargetHit;
+} | null {
   if (points.length < 2) return null;
   const start = points[0];
   let tipIndex = 0;
@@ -188,19 +200,28 @@ export function connectionPreviewForStroke(
   if (bodyStraightness < 0.55) return null;
 
   const tip = points[tipIndex];
-  const { fromNode, toNode } = findEdgeConnections(artifact, start, tip, radius);
-  if (!fromNode && !toNode) return null;
+  const { fromNode, toNode, fromTarget, toTarget } = findEdgeConnections(artifact, start, tip, radius);
+  if (!fromTarget && !toTarget) return null;
   return {
     fromNode,
     toNode,
-    from: fromNode ? connectionEndpointPoint(fromNode, start, tip, radius) : start,
-    to: toNode ? connectionEndpointPoint(toNode, tip, start, radius) : tip
+    fromTarget,
+    toTarget,
+    from: fromTarget ? connectionEndpointPoint(fromTarget, start, tip, radius) : start,
+    to: toTarget ? connectionEndpointPoint(toTarget, tip, start, radius) : tip
   };
 }
 
-function connectionEndpointPoint(node: SceneNode, point: Point, toward: Point, radius: number): Point {
-  const anchor = boundaryConnectionAnchor(node, point, radius, toward);
-  return anchor ? anchoredBoundaryPoint(node, anchor) : boundaryPoint(node, toward);
+function connectionEndpointPoint(target: ConnectionTargetHit, point: Point, toward: Point, radius: number): Point {
+  if (target.edge) return target.point ?? point;
+  if (!target.node) return point;
+  const anchor = boundaryConnectionAnchor(target.node, point, radius, toward);
+  return anchor ? anchoredBoundaryPoint(target.node, anchor) : boundaryPoint(target.node, toward);
+}
+
+export function connectionTargetAnchor(target: ConnectionTargetHit, point: Point, radius: number, toward: Point): Point | undefined {
+  if (target.edge) return target.anchor;
+  return target.node ? boundaryConnectionAnchor(target.node, point, radius, toward) : undefined;
 }
 
 export function moveEdgeEndpoint(original: Artifact, id: string, end: EdgeEnd, point: Point, radius = 12): Artifact {
@@ -208,17 +229,20 @@ export function moveEdgeEndpoint(original: Artifact, id: string, end: EdgeEnd, p
   const edge = next.edges.find((entry) => entry.id === id);
   if (!edge) return next;
   const otherId = end === 'from' ? edge.toId : edge.fromId;
-  const hit = nearestNodeWithin(next, point, radius, otherId ? [otherId] : []);
+  const cyclicOrSelfIds = next.edges
+    .filter((candidate) => candidate.id === id || edgeDependsOn(next, candidate.id, id))
+    .map((candidate) => candidate.id);
+  const hit = nearestConnectionWithin(next, point, radius, [...cyclicOrSelfIds, ...(otherId ? [otherId] : [])]);
   const currentEnds = edgeEndpoints(next, edge);
   const toward = end === 'from' ? currentEnds.to : currentEnds.from;
   if (end === 'from') {
     edge.from = { x: point.x, y: point.y };
     edge.fromId = hit?.id ?? null;
-    edge.fromAnchor = hit ? boundaryConnectionAnchor(hit, point, radius, toward) : undefined;
+    edge.fromAnchor = hit ? connectionTargetAnchor(hit, point, radius, toward) : undefined;
   } else {
     edge.to = { x: point.x, y: point.y };
     edge.toId = hit?.id ?? null;
-    edge.toAnchor = hit ? boundaryConnectionAnchor(hit, point, radius, toward) : undefined;
+    edge.toAnchor = hit ? connectionTargetAnchor(hit, point, radius, toward) : undefined;
   }
   return next;
 }

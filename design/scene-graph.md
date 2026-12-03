@@ -151,10 +151,16 @@ Primitive types:
 
 - `box`
 - `ellipse`
+- `diamond`
+- `parallelogram`
+- `document`
+- `database`
 - `text`
 - `image`
 - `path`
 - `group`
+
+`diamond`, `parallelogram`, `document`, and `database` are semantic flow/architecture shapes available through the Shape variant menu, correction, import, and agent-authored scenes. Sketch recognition does not infer them automatically.
 
 ### Edge model
 
@@ -188,7 +194,7 @@ Required edge fields:
 - `source`
 - `confidence`
 
-Edges may be floating when the user has not connected them to objects yet. Floating endpoints store coordinates instead of object IDs. Connected endpoints may store optional `fromAnchor` and `toAnchor` normalized coordinates in the endpoint object's bounds. For recognized non-path shapes, anchors resolve to the four cardinal perimeter snap points: top `{ "x": 0.5, "y": 0 }`, right `{ "x": 1, "y": 0.5 }`, bottom `{ "x": 0.5, "y": 1 }`, and left `{ "x": 0, "y": 0.5 }`. Legacy or imported intermediate anchors resolve to the nearest directional cardinal snap point. Path shapes may keep continuous anchors on their visible ink. Anchors preserve the chosen attachment semantics when that object moves or resizes.
+Edges may be floating when the user has not connected them to objects yet. Floating endpoints store coordinates instead of object IDs. Connected endpoints may reference either a node or another edge; cyclic edge endpoint references are invalid. Connected endpoints may store optional `fromAnchor` and `toAnchor` normalized coordinates. For node targets, anchor coordinates are normalized in the endpoint object's bounds. For recognized non-path shapes, anchors resolve to the four cardinal perimeter snap points: top `{ "x": 0.5, "y": 0 }`, right `{ "x": 1, "y": 0.5 }`, bottom `{ "x": 0.5, "y": 1 }`, and left `{ "x": 0, "y": 0.5 }`. Legacy or imported intermediate anchors resolve to the nearest directional cardinal snap point. Path shapes may keep continuous anchors on their visible ink. For edge targets, anchor `x` is the normalized distance along the target edge from its `from` endpoint (`0`) to its `to` endpoint (`1`); anchor `y` is ignored. Anchors preserve the chosen attachment semantics when target geometry changes.
 
 ### Sketch intent and persistence
 

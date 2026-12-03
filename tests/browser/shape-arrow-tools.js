@@ -48,7 +48,15 @@
     { x, y: y + height / 2 }, { x, y }
   ];
 
-  check(document.querySelector('[aria-label="Shape (D)"]')?.ariaPressed === 'true', 'Shape is not the default tool');
+  const shapeButton = document.querySelector('[aria-label="Shape (D)"]');
+  check(shapeButton?.ariaPressed === 'true', 'Shape is not the default tool');
+  check(shapeButton?.getAttribute('data-shape-variant') === 'square', `default shape variant is ${shapeButton?.getAttribute('data-shape-variant')}, expected square`);
+  const badgeBox = shapeButton?.querySelector('.shortcut-badge')?.getBoundingClientRect();
+  check(Boolean(badgeBox && badgeBox.width > 5 && badgeBox.height > 5), 'Shape hotkey badge is not visible');
+  await drag([{ x: -240, y: 80 }, { x: -160, y: 160 }]);
+  const directSquare = scene().nodes.at(-1);
+  check(directSquare?.primitive === 'box' && directSquare?.bounds.width === directSquare?.bounds.height, `direct drag created ${directSquare?.primitive} ${directSquare?.bounds.width}×${directSquare?.bounds.height}, expected a square box`);
+
   document.querySelector('[aria-label="Arrow (A)"]').click();
   await settle();
   await drag([{ x: -220, y: -160 }, { x: -80, y: -160 }]);
@@ -108,6 +116,38 @@
   const connectedArrow = scene().edges.at(-1);
   check(connectedArrow?.fromAnchor?.x === 1 && connectedArrow?.fromAnchor?.y === 0.5, `arrow tool fromAnchor ${JSON.stringify(connectedArrow?.fromAnchor)}, expected right cardinal anchor`);
   check(connectedArrow?.toAnchor?.x === 0 && connectedArrow?.toAnchor?.y === 0.5, `arrow tool toAnchor ${JSON.stringify(connectedArrow?.toAnchor)}, expected left cardinal anchor`);
+
+  document.querySelector('[aria-label="Line (L)"]').click();
+  await settle();
+  await drag([{ x: -300, y: 40 }, { x: -180, y: 40 }]);
+  const explicitLine = scene().edges.at(-1);
+  check(explicitLine?.kind === 'line', `line tool created ${explicitLine?.kind}, expected line`);
+  check(!explicitLine?.fromId && !explicitLine?.toId, 'empty-space line should remain floating');
+
+  document.querySelector('[aria-label="Shape (D)"]').click();
+  await settle();
+  check(document.querySelector('.shape-menu') === null, 'inactive Shape button should arm the tool before opening the shape menu');
+  document.querySelector('[aria-label="Shape (D)"]').click();
+  await settle();
+  check(document.querySelector('.shape-menu') !== null, 'pressing the active Shape button did not open the shape menu');
+  [...document.querySelectorAll('.shape-menu button')].find((button) => button.textContent.includes('Decision'))?.click();
+  await settle();
+  check(document.querySelector('[aria-label="Shape (D)"]').getAttribute('data-shape-variant') === 'diamond', `selected shape variant is ${document.querySelector('[aria-label="Shape (D)"]')?.getAttribute('data-shape-variant')}, expected diamond`);
+  await drag([{ x: 360, y: 40 }, { x: 450, y: 130 }]);
+  const diamond = scene().nodes.at(-1);
+  check(diamond?.primitive === 'diamond', `decision drag created ${diamond?.primitive}, expected diamond`);
+  check(document.querySelector('[aria-label="Arrow (A)"]') !== null, 'Arrow is not a separate toolbar tool');
+
+  document.querySelector('[aria-label="Shape (D)"]').click();
+  await settle();
+  document.querySelector('[aria-label="Shape (D)"]').click();
+  await settle();
+  [...document.querySelectorAll('.shape-menu [role="menuitemradio"]')].find(button => button.textContent.includes('Database'))?.click();
+  await settle();
+  await drag([{ x: 620, y: -100 }, { x: 622, y: -98 }]);
+  const database = scene().nodes.at(-1);
+  check(database?.primitive === 'database', `database click became ${database?.primitive}, expected database`);
+  check(Math.abs(database?.bounds.width - 136) < 0.001 && Math.abs(database?.bounds.height - 104) < 0.001, `database click bounds ${JSON.stringify(database?.bounds)}, expected default 136x104 scene units`);
 
   if (failures.length) throw new Error(failures.join('; '));
   return 'shape and arrow tool regression checks passed';

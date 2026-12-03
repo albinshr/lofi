@@ -17,7 +17,7 @@ import { composeMenuIcon, consumeControlMark, isStatefulControl, toggleControlSt
 import { SceneSvg } from './SceneSvg';
 import { BrandMark } from './BrandMark';
 import { SelectionContextBar } from './selectionContext';
-import { boundsIntersect, boundaryConnectionAnchor, connectionSnapPoints, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
+import { boundsIntersect, connectionSnapPoints, distance, edgeEndpoints, hitTest, simplifyPoints } from './geometry';
 import {
   containsBounds,
   adaptiveSmoothStrokePoint,
@@ -31,14 +31,16 @@ import {
   pointInBox,
   resizeNode,
   correctNodePrimitive,
+  connectionTargetAnchor,
+  type CorrectablePrimitive,
   type DragState,
   type EdgeEnd,
   type ResizeCorner,
   type Tool
 } from './interaction';
 import { activePage, createPagesState, replaceActiveArtifact, type PagesState } from './pages';
-import { exportSceneWf, flushPendingWrites, loadAutosnapPreference, loadEmptyStateDismissedPreference, loadLocalPages, loadLocalVersionHistory, PAGES_STORAGE_KEY, parsePagesState, saveAutosnapPreference, saveEmptyStateDismissedPreference, saveLocalPages, saveLocalVersionHistory, serializePagesState, VERSIONS_STORAGE_KEY } from './persistence';
-import { recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
+import { exportSceneWf, flushPendingWrites, loadAutosnapPreference, loadEmptyStateDismissedPreference, loadLocalPages, loadLocalVersionHistory, loadScreenKindPreference, PAGES_STORAGE_KEY, parsePagesState, saveAutosnapPreference, saveEmptyStateDismissedPreference, saveLocalPages, saveLocalVersionHistory, saveScreenKindPreference, serializePagesState, VERSIONS_STORAGE_KEY } from './persistence';
+import { quantizeQuantum, recognizeStrokeAtZoom, type RecognitionResult } from './recognition';
 import { roughSquirclePath } from './rough';
 import { cloneArtifact, allocateEdgeId, allocateIntentNoteId, allocateNodeId, makeEdge, makeIntentNote, makeNode, removeIds, translateArtifact } from './scene';
 import { addScreen, containingScreenId, duplicateScreen, expandScreenSelection, isScreenNode, type ScreenKind } from './screens';
@@ -78,14 +80,98 @@ import {
   type ArtifactVersion,
   type VersionHistory
 } from './versions';
-import type { Artifact, Bounds, IntentNote, Point, SceneNode, StrokePoint } from './types';
+import type { Artifact, Bounds, IntentNote, Point, Primitive, SceneNode, StrokePoint } from './types';
+
+type ShapeVariantId = 'square' | 'rectangle' | 'terminator' | 'diamond' | 'parallelogram' | 'document' | 'database';
+
+interface ShapeVariant {
+  id: ShapeVariantId;
+  label: string;
+  primitive: Primitive;
+  role?: string;
+  width: number;
+  height: number;
+}
+
+const shapeVariants: ShapeVariant[] = [
+  { id: 'square', label: 'Square', primitive: 'box', width: 96, height: 96 },
+  { id: 'rectangle', label: 'Process', primitive: 'box', width: 160, height: 96 },
+  { id: 'terminator', label: 'Start/End', primitive: 'box', role: 'flow.terminal', width: 160, height: 72 },
+  { id: 'diamond', label: 'Decision', primitive: 'diamond', width: 144, height: 96 },
+  { id: 'parallelogram', label: 'Input/Output', primitive: 'parallelogram', width: 160, height: 88 },
+  { id: 'document', label: 'Document', primitive: 'document', width: 160, height: 104 },
+  { id: 'database', label: 'Database', primitive: 'database', width: 136, height: 104 }
+];
+
+const screenKinds: ScreenKind[] = ['mobile', 'tablet', 'desktop'];
+const screenKindLabels: Record<ScreenKind, string> = {
+  mobile: 'Mobile',
+  tablet: 'Tablet',
+  desktop: 'Desktop'
+};
+
+function shapeVariantById(id: ShapeVariantId): ShapeVariant {
+  return shapeVariants.find((variant) => variant.id === id) ?? shapeVariants[0];
+}
+
+function strokeLength(points: Point[]): number {
+  let length = 0;
+  for (let index = 1; index < points.length; index += 1) length += distance(points[index - 1], points[index]);
+  return length;
+}
+
+function directShapeDrag(stroke: StrokePoint[], zoom: number): boolean {
+  if (stroke.length < 2) return false;
+  const first = stroke[0];
+  const last = stroke[stroke.length - 1];
+  const xs = stroke.map((point) => point.x);
+  const ys = stroke.map((point) => point.y);
+  const width = Math.max(...xs) - Math.min(...xs);
+  const height = Math.max(...ys) - Math.min(...ys);
+  const length = strokeLength(stroke);
+  const clickSize = 8 / Math.max(0.01, zoom);
+  if (length <= clickSize && width <= clickSize && height <= clickSize) return true;
+  if (width < 24 || height < 24 || length === 0) return false;
+  return distance(first, last) / length >= 0.72;
+}
+
+function directShapeBounds(stroke: StrokePoint[], variant: ShapeVariant, zoom: number): Bounds {
+  const first = stroke[0];
+  const last = stroke[stroke.length - 1];
+  const length = strokeLength(stroke);
+  const clickSize = 8 / Math.max(0.01, zoom);
+  if (length <= clickSize) {
+    return { x: first.x - variant.width / 2, y: first.y - variant.height / 2, width: variant.width, height: variant.height };
+  }
+
+  const drawnWidth = Math.abs(last.x - first.x);
+  const drawnHeight = Math.abs(last.y - first.y);
+  let width = Math.max(24, drawnWidth);
+  let height = Math.max(24, drawnHeight);
+  if (variant.id === 'square') {
+    const side = quantizeQuantum(Math.max(width, height), 24, 24);
+    width = side;
+    height = side;
+  } else {
+    width = quantizeQuantum(width, 8, 8);
+    height = quantizeQuantum(height, 8, 8);
+  }
+  let x = last.x >= first.x ? first.x : first.x - width;
+  let y = last.y >= first.y ? first.y : first.y - height;
+  const xGrid = Math.round(x / 24) * 24;
+  const yGrid = Math.round(y / 24) * 24;
+  if (Math.abs(xGrid - x) <= 12) x = xGrid;
+  if (Math.abs(yGrid - y) <= 12) y = yGrid;
+  return { x, y, width, height };
+}
 
 const tools: Array<{ id: Tool; label: string; shortcut: string }> = [
   { id: 'select', label: 'Select', shortcut: 'V' },
-  { id: 'shape', label: 'Shape', shortcut: 'D' },
   { id: 'arrow', label: 'Arrow', shortcut: 'A' },
+  { id: 'shape', label: 'Shape', shortcut: 'D' },
   { id: 'erase', label: 'Erase', shortcut: 'E' },
-  { id: 'text', label: 'Text', shortcut: 'T' }
+  { id: 'text', label: 'Text', shortcut: 'T' },
+  { id: 'line', label: 'Line', shortcut: 'L' }
 ];
 
 interface TextEditing {
@@ -153,12 +239,16 @@ export default function App() {
   const [pagesState, setPagesState] = useState<PagesState>(() => loadLocalPages() ?? createPagesState());
   const artifact = activePage(pagesState).artifact;
   const [tool, setTool] = useState<Tool>('shape');
+  const [shapeVariant, setShapeVariant] = useState<ShapeVariantId>('square');
+  const [showShapeMenu, setShowShapeMenu] = useState(false);
+  const [screenKind, setScreenKind] = useState<ScreenKind>(() => loadScreenKindPreference());
+  const [showScreenMenu, setShowScreenMenu] = useState(false);
   const [autosnap, setAutosnap] = useState(() => loadAutosnapPreference());
   const [selection, setSelection] = useState<string[]>([]);
   const [camera, setCamera] = useState<CameraState>(DEFAULT_CAMERA);
   const [viewportSize, setViewportSize] = useState<ViewportSize>({ width: 1280, height: 720 });
   const [activeStroke, setActiveStroke] = useState<StrokePoint[]>([]);
-  const [arrowDraft, setArrowDraft] = useState<{ from: Point; to: Point } | null>(null);
+  const [arrowDraft, setArrowDraft] = useState<{ from: Point; to: Point; kind: 'arrow' | 'line' } | null>(null);
   const [marquee, setMarquee] = useState<{ start: Point; current: Point } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [editingText, setEditingText] = useState<TextEditing | null>(null);
@@ -205,6 +295,7 @@ export default function App() {
   const undoStack = useRef<Artifact[]>([]);
   const redoStack = useRef<Artifact[]>([]);
   const artifactRef = useRef(artifact);
+  const shapeVariantRef = useRef<ShapeVariantId>(shapeVariant);
   const cameraRef = useRef(camera);
   const viewportSizeRef = useRef(viewportSize);
   const activePageIdRef = useRef(pagesState.activePageId);
@@ -310,6 +401,10 @@ export default function App() {
   }, [artifact]);
 
   useEffect(() => {
+    shapeVariantRef.current = shapeVariant;
+  }, [shapeVariant]);
+
+  useEffect(() => {
     const focused = focusedObjectIdRef.current;
     if (focused && !objectIdsForArtifact(artifact).includes(focused)) setFocusedObjectId(null);
   }, [artifact]);
@@ -399,8 +494,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (tool !== 'shape') cancelActiveStroke();
-    if (tool !== 'arrow') setArrowDraft(null);
+    if (tool !== 'shape') {
+      cancelActiveStroke();
+      setShowShapeMenu(false);
+    }
+    if (tool !== 'arrow' && tool !== 'line') setArrowDraft(null);
   }, [tool]);
 
   useEffect(() => {
@@ -620,7 +718,7 @@ export default function App() {
         const entry = tools.find(({ shortcut }) => shortcut.toLowerCase() === key);
         if (entry) {
           setTool(entry.id);
-          const creates = entry.id === 'shape' || entry.id === 'arrow' || entry.id === 'text';
+          const creates = entry.id === 'shape' || entry.id === 'arrow' || entry.id === 'line' || entry.id === 'text';
           if (!event.repeat && creates && isCanvasKeyboardContext(event.target)) {
             setCreationArm(entry.id);
             announce(`${entry.label} creation armed. Press Enter to insert at the viewport center, or Escape to cancel.`);
@@ -818,12 +916,13 @@ export default function App() {
       return true;
     }
     if (armed === 'shape') {
-      const width = 160 / cameraRef.current.zoom;
-      const height = 96 / cameraRef.current.zoom;
+      const variant = shapeVariantById(shapeVariantRef.current);
+      const width = variant.width / cameraRef.current.zoom;
+      const height = variant.height / cameraRef.current.zoom;
       const next = cloneArtifact(artifactRef.current);
       const id = allocateNodeId(next);
-      next.nodes.push(makeNode(id, 'box', { x: center.x - width / 2, y: center.y - height / 2, width, height }, {
-        role: 'unknown',
+      next.nodes.push(makeNode(id, variant.primitive, { x: center.x - width / 2, y: center.y - height / 2, width, height }, {
+        role: variant.role ?? 'unknown',
         confidence: 1,
         snapped: true,
         sizeQuantum: 24,
@@ -836,14 +935,15 @@ export default function App() {
       setSelection([id]);
       setFocusedObjectId(id);
       setTool('select');
-      announce(`Box ${id} inserted at the viewport center and selected.`);
+      announce(`${variant.label} ${id} inserted at the viewport center and selected.`);
       return true;
     }
-    if (armed === 'arrow') {
+    if (armed === 'arrow' || armed === 'line') {
+      const kind = armed === 'line' ? 'line' : 'arrow';
       const next = cloneArtifact(artifactRef.current);
       const id = allocateEdgeId(next);
       const halfLength = 64 / cameraRef.current.zoom;
-      next.edges.push(makeEdge(id, 'arrow', { x: center.x - halfLength, y: center.y }, { x: center.x + halfLength, y: center.y }, {
+      next.edges.push(makeEdge(id, kind, { x: center.x - halfLength, y: center.y }, { x: center.x + halfLength, y: center.y }, {
         confidence: 1,
         role: 'unknown',
         strokeWidth: 2
@@ -852,7 +952,7 @@ export default function App() {
       setSelection([id]);
       setFocusedObjectId(id);
       setTool('select');
-      announce(`Arrow ${id} inserted at the viewport center and selected.`);
+      announce(`${kind === 'line' ? 'Line' : 'Arrow'} ${id} inserted at the viewport center and selected.`);
       return true;
     }
     return false;
@@ -1040,9 +1140,9 @@ export default function App() {
     } else if (tool === 'shape') {
       dragRef.current = { type: 'draw' };
       startStroke(point, event.pointerType);
-    } else if (tool === 'arrow') {
-      dragRef.current = { type: 'arrow', start: point, moved: false };
-      setArrowDraft({ from: point, to: point });
+    } else if (tool === 'arrow' || tool === 'line') {
+      dragRef.current = { type: 'arrow', start: point, moved: false, kind: tool === 'line' ? 'line' : 'arrow' };
+      setArrowDraft({ from: point, to: point, kind: tool === 'line' ? 'line' : 'arrow' });
     } else if (tool === 'erase') {
       dragRef.current = { type: 'erase' };
       eraseAt(point);
@@ -1076,7 +1176,7 @@ export default function App() {
     if (drag.type === 'arrow') {
       const moved = drag.moved || distance(drag.start, point) > 4 / cameraRef.current.zoom;
       dragRef.current = { ...drag, moved };
-      setArrowDraft({ from: drag.start, to: point });
+      setArrowDraft({ from: drag.start, to: point, kind: drag.kind });
       return;
     }
     if (drag.type === 'marquee') {
@@ -1091,7 +1191,7 @@ export default function App() {
       const dx = point.x - drag.start.x;
       const dy = point.y - drag.start.y;
       if (!drag.moved && Math.hypot(dx, dy) < 2 / cameraRef.current.zoom) return;
-      const next = moveSelection(drag.original, selection, dx, dy);
+      const next = moveSelection(drag.original, drag.selection, dx, dy);
       dragRef.current = { ...drag, moved: true };
       setActiveArtifact(next);
       return;
@@ -1137,7 +1237,7 @@ export default function App() {
       return;
     }
     if (drag.type === 'arrow') {
-      finishArrow(drag.start, point);
+      finishConnector(drag.start, point, drag.kind);
       setArrowDraft(null);
       return;
     }
@@ -1165,17 +1265,17 @@ export default function App() {
     setMarquee(null);
   }
 
-  function finishArrow(start: Point, end: Point): void {
+  function finishConnector(start: Point, end: Point, kind: 'arrow' | 'line'): void {
     if (distance(start, end) < 8 / cameraRef.current.zoom || editingLocked()) return;
     const next = cloneArtifact(artifactRef.current);
     const id = allocateEdgeId(next);
     const radius = 12 / cameraRef.current.zoom;
-    const { fromNode, toNode } = findEdgeConnections(next, start, end, radius);
-    next.edges.push(makeEdge(id, 'arrow', start, end, {
-      fromId: fromNode?.id ?? null,
-      toId: toNode?.id ?? null,
-      fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, start, radius, end) : undefined,
-      toAnchor: toNode ? boundaryConnectionAnchor(toNode, end, radius, start) : undefined,
+    const { fromTarget, toTarget } = findEdgeConnections(next, start, end, radius);
+    next.edges.push(makeEdge(id, kind, start, end, {
+      fromId: fromTarget?.id ?? null,
+      toId: toTarget?.id ?? null,
+      fromAnchor: fromTarget ? connectionTargetAnchor(fromTarget, start, radius, end) : undefined,
+      toAnchor: toTarget ? connectionTargetAnchor(toTarget, end, radius, start) : undefined,
       confidence: 1,
       role: 'unknown',
       strokeWidth: 2
@@ -1187,6 +1287,27 @@ export default function App() {
 
   function finishStroke(stroke: StrokePoint[], rawStroke: StrokePoint[] = stroke): void {
     if (stroke.length < 2 || editingLocked()) return;
+    if (autosnap && directShapeDrag(stroke, strokeZoomRef.current)) {
+      const variant = shapeVariantById(shapeVariantRef.current);
+      const next = cloneArtifact(artifactRef.current);
+      const id = allocateNodeId(next);
+      next.nodes.push(makeNode(id, variant.primitive, directShapeBounds(stroke, variant, strokeZoomRef.current), {
+        role: variant.role ?? 'unknown',
+        confidence: 1,
+        rawStroke,
+        snapped: true,
+        sizeQuantum: 24,
+        zIndex: 10 + next.nodes.length,
+        style: { strokeWidth: 2 }
+      }));
+      const created = next.nodes.find((node) => node.id === id);
+      if (created) created.parentId = containingScreenId(next, created.bounds);
+      commitScene(next);
+      setSelection([id]);
+      setFocusedObjectId(id);
+      setTool('select');
+      return;
+    }
     const [result] = recognizeStrokeAtZoom(stroke, 1, { snap: autosnap });
     if (!result) return;
     const currentArtifact = artifactRef.current;
@@ -1204,13 +1325,13 @@ export default function App() {
       const from = result.from ?? stroke[0];
       const to = result.to ?? stroke[stroke.length - 1];
       const connectionRadius = 12 / cameraRef.current.zoom;
-      const { fromNode, toNode } = findEdgeConnections(next, from, to, connectionRadius);
+      const { fromNode, toNode, fromTarget, toTarget } = findEdgeConnections(next, from, to, connectionRadius);
       const kind = edgeKindForConnection(next, result.kind, fromNode, toNode);
       next.edges.push(makeEdge(id, kind, from, to, {
-        fromId: fromNode?.id ?? null,
-        toId: toNode?.id ?? null,
-        fromAnchor: fromNode ? boundaryConnectionAnchor(fromNode, from, connectionRadius, to) : undefined,
-        toAnchor: toNode ? boundaryConnectionAnchor(toNode, to, connectionRadius, from) : undefined,
+        fromId: fromTarget?.id ?? null,
+        toId: toTarget?.id ?? null,
+        fromAnchor: fromTarget ? connectionTargetAnchor(fromTarget, from, connectionRadius, to) : undefined,
+        toAnchor: toTarget ? connectionTargetAnchor(toTarget, to, connectionRadius, from) : undefined,
         confidence: result.confidence,
         role: kind === 'arrow' ? 'unknown' : 'divider',
         strokeWidth
@@ -1254,7 +1375,7 @@ export default function App() {
     return similar ? { ...result.bounds, width: similar.bounds.width, height: similar.bounds.height } : result.bounds;
   }
 
-  function correctSelectedPrimitive(primitive: 'box' | 'ellipse' | 'image' | 'path'): void {
+  function correctSelectedPrimitive(primitive: CorrectablePrimitive): void {
     if (selection.length !== 1 || editingLocked()) return;
     const id = selection[0];
     const current = artifactRef.current.nodes.find((node) => node.id === id);
@@ -1559,7 +1680,7 @@ export default function App() {
     event.stopPropagation();
     const nextSelection = event.shiftKey ? (selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id]) : selection.includes(id) ? selection : [id];
     setSelection(nextSelection);
-    dragRef.current = { type: 'move', start: toWorld(event), original: cloneArtifact(artifactRef.current), id, moved: false };
+    dragRef.current = { type: 'move', start: toWorld(event), original: cloneArtifact(artifactRef.current), id, selection: nextSelection, moved: false };
   }
 
   function onEdgePointerDown(event: React.PointerEvent<SVGElement>, id: string): void {
@@ -1573,8 +1694,9 @@ export default function App() {
     }
     if (tool !== 'select') return;
     event.stopPropagation();
-    setSelection(event.shiftKey ? (selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id]) : selection.includes(id) ? selection : [id]);
-    dragRef.current = { type: 'move', start: toWorld(event), original: cloneArtifact(artifactRef.current), id, moved: false };
+    const nextSelection = event.shiftKey ? (selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id]) : selection.includes(id) ? selection : [id];
+    setSelection(nextSelection);
+    dragRef.current = { type: 'move', start: toWorld(event), original: cloneArtifact(artifactRef.current), id, selection: nextSelection, moved: false };
   }
 
   function onResizeHandlePointerDown(event: React.PointerEvent<SVGElement>, id: string, corner: ResizeCorner): void {
@@ -1592,8 +1714,8 @@ export default function App() {
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { type: 'arrow', start: { x: point.x, y: point.y }, moved: false };
-    setArrowDraft({ from: { x: point.x, y: point.y }, to: { x: point.x, y: point.y } });
+    dragRef.current = { type: 'arrow', start: { x: point.x, y: point.y }, moved: false, kind: 'arrow' };
+    setArrowDraft({ from: { x: point.x, y: point.y }, to: { x: point.x, y: point.y }, kind: 'arrow' });
   }
 
   function onEndpointPointerDown(event: React.PointerEvent<SVGElement>, id: string, end: EdgeEnd): void {
@@ -1635,6 +1757,14 @@ export default function App() {
       cancelIntentComposer();
       return;
     }
+    if (showShapeMenu) {
+      setShowShapeMenu(false);
+      return;
+    }
+    if (showScreenMenu) {
+      setShowScreenMenu(false);
+      return;
+    }
     if (showHotkeys) {
       setShowHotkeys(false);
       return;
@@ -1668,6 +1798,13 @@ export default function App() {
     commitScene(result.artifact);
     setSelection([result.id]);
     applyCamera(fitCameraToArtifact(result.artifact, viewportSizeRef.current));
+  }
+
+  function chooseScreenKind(kind: ScreenKind): void {
+    setScreenKind(kind);
+    saveScreenKindPreference(kind);
+    setShowScreenMenu(false);
+    insertScreen(kind);
   }
 
   function generateInitialArtifact(prompt: string): WireframeHostResult | Promise<WireframeHostResult> {
@@ -2400,26 +2537,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="toolbar" ref={toolbarRef}>
-        <div className="tool-group" aria-label="Tools">
-          {tools.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={`tool-button ${tool === entry.id ? 'active' : ''}`}
-              aria-pressed={tool === entry.id}
-              aria-keyshortcuts={entry.shortcut}
-              onClick={() => {
-                setCreationArm(null);
-                setTool(entry.id);
-              }}
-              aria-label={`${entry.label} (${entry.shortcut})`}
-              title={`${entry.id === 'text' ? 'Add text' : entry.label} (${entry.shortcut})`}
-            >
-              <ToolIcon tool={entry.id} />
-              <kbd className="shortcut-badge" aria-hidden="true">{entry.shortcut}</kbd>
-            </button>
-          ))}
-        </div>
+        <button type="button" className="icon-button fit-button" aria-label="Fit content" title="Fit content (Cmd/Ctrl+0)" onClick={fitContent}>Fit</button>
         <button
           type="button"
           className={`icon-button ${autosnap ? 'active' : ''}`}
@@ -2433,17 +2551,120 @@ export default function App() {
           <kbd className="shortcut-badge" aria-hidden="true">S</kbd>
         </button>
         <span className="toolbar-divider" />
-        <button type="button" className="icon-button" aria-label="Add mobile screen" title="Add mobile screen" onClick={() => insertScreen('mobile')}>
-          <ScreenIcon kind="mobile" />
-        </button>
-        <button type="button" className="icon-button" aria-label="Add tablet screen" title="Add tablet screen" onClick={() => insertScreen('tablet')}>
-          <ScreenIcon kind="tablet" />
-        </button>
-        <button type="button" className="icon-button" aria-label="Add desktop screen" title="Add desktop screen" onClick={() => insertScreen('desktop')}>
-          <ScreenIcon kind="desktop" />
-        </button>
-        <span className="toolbar-divider" />
-        <button type="button" className="icon-button fit-button" aria-label="Fit content" title="Fit content (Cmd/Ctrl+0)" onClick={fitContent}>Fit</button>
+        <div className="tool-group" aria-label="Tools">
+          {tools.map((entry) => {
+            const button = (
+              <button
+                key={entry.id}
+                type="button"
+                className={`tool-button ${tool === entry.id ? 'active' : ''}`}
+                aria-pressed={tool === entry.id}
+                aria-keyshortcuts={entry.shortcut}
+                aria-haspopup={entry.id === 'shape' ? 'menu' : undefined}
+                aria-expanded={entry.id === 'shape' ? showShapeMenu : undefined}
+                data-shape-variant={entry.id === 'shape' ? shapeVariant : undefined}
+                onClick={() => {
+                  setCreationArm(null);
+                  setShowScreenMenu(false);
+                  if (entry.id === 'shape') {
+                    if (tool === 'shape') setShowShapeMenu((visible) => !visible);
+                    else {
+                      setTool('shape');
+                      setShowShapeMenu(false);
+                    }
+                  } else {
+                    setShowShapeMenu(false);
+                    setTool(entry.id);
+                  }
+                }}
+                aria-label={`${entry.label} (${entry.shortcut})`}
+                title={entry.id === 'shape' ? `Shape (${entry.shortcut}) — ${shapeVariantById(shapeVariant).label}` : `${entry.id === 'text' ? 'Add text' : entry.label} (${entry.shortcut})`}
+              >
+                <ToolIcon tool={entry.id} shapeVariant={shapeVariant} />
+                <kbd className="shortcut-badge" aria-hidden="true">{entry.shortcut}</kbd>
+              </button>
+            );
+            if (entry.id !== 'shape') return button;
+            return (
+              <div key={entry.id} className="shape-tool-slot">
+                {button}
+                {showShapeMenu ? (
+                  <div className="shape-menu" role="menu" aria-label="Shape type">
+                    {shapeVariants.map((variant) => (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={shapeVariant === variant.id}
+                        className={shapeVariant === variant.id ? 'active' : ''}
+                        onClick={() => {
+                          setShapeVariant(variant.id);
+                          shapeVariantRef.current = variant.id;
+                          setTool('shape');
+                          setShowShapeMenu(false);
+                        }}
+                      >
+                        <ShapeVariantIcon variant={variant.id} />
+                        <span>{variant.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        <div className="screen-tool-slot">
+          <div className="screen-tool-buttons">
+            <button
+              type="button"
+              className="icon-button screen-main-button"
+              aria-label={`Add ${screenKind} screen`}
+              title={`Add ${screenKind} screen`}
+              data-screen-kind={screenKind}
+              onClick={() => {
+                setShowShapeMenu(false);
+                setShowScreenMenu(false);
+                insertScreen(screenKind);
+              }}
+            >
+              <ScreenIcon kind={screenKind} />
+            </button>
+            <button
+              type="button"
+              className="icon-button screen-menu-button"
+              aria-label="Choose screen type"
+              aria-haspopup="menu"
+              aria-expanded={showScreenMenu}
+              title="Choose screen type"
+              onClick={() => {
+                setShowShapeMenu(false);
+                setShowScreenMenu((visible) => !visible);
+              }}
+            >
+              <ChevronDownIcon />
+            </button>
+          </div>
+          {showScreenMenu ? (
+            <div className="shape-menu screen-menu" role="menu" aria-label="Screen type">
+              {screenKinds.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={screenKind === kind}
+                  aria-label={`Add ${kind} screen`}
+                  data-screen-menu-item={kind}
+                  className={screenKind === kind ? 'active' : ''}
+                  onClick={() => chooseScreenKind(kind)}
+                >
+                  <ScreenIcon kind={kind} />
+                  <span>{screenKindLabels[kind]}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <span className="toolbar-divider" />
         <button
           type="button"
@@ -2455,10 +2676,10 @@ export default function App() {
         >?</button>
         {showHotkeys ? (
           <div className="hotkey-guide" role="region" aria-label="Keyboard shortcuts">
-            <HotkeyRow action="Select / Shape / Arrow / Erase / Text" keys="V D A E T" />
+            <HotkeyRow action="Select / Arrow / Shape / Erase / Text / Line" keys="V A D E T L" />
             <HotkeyRow action="Previous / next scene object" keys="[ ]" />
             <HotkeyRow action="Select focused object / multi-toggle" keys="Enter Space · ⇧Enter" />
-            <HotkeyRow action="Add centered text / shape / arrow" keys="T D A then Enter" />
+            <HotkeyRow action="Add centered text / shape / arrow / line" keys="T D A L then Enter" />
             <HotkeyRow action="Autosnap" keys="S" />
             <HotkeyRow action="Create intent note for selection" keys="C" />
             <HotkeyRow action="Apply agent preview" keys="Enter" />
@@ -2481,6 +2702,8 @@ export default function App() {
         aria-label="Drawing canvas. Use left and right bracket to move object focus, Enter or Space to select, and arrow keys to move the selection."
         onPointerDown={(event) => {
           setShowHotkeys(false);
+          setShowShapeMenu(false);
+          setShowScreenMenu(false);
           if (creationArmRef.current) setCreationArm(null);
           const chromeTarget = event.target instanceof Element && event.target.closest(CHROME_TARGET_SELECTOR);
           if (!chromeTarget) event.currentTarget.focus({ preventScroll: true });
@@ -2520,7 +2743,7 @@ export default function App() {
             {armedToolLabel ? `${armedToolLabel} + Enter` : focusedObjectName ? `Object ${focusedObjectIndex + 1}/${sceneObjectIds.length}` : `${sceneObjectIds.length} objects`}
           </button>
           <p id="object-navigator-help" className="sr-only">
-            Use left bracket for the previous object and right bracket for the next object. Enter or Space selects the focused object. Shift Enter toggles it in the current selection. Press T, D, or A and then Enter to create text, a box, or an arrow at the viewport center.
+            Use left bracket for the previous object and right bracket for the next object. Enter or Space selects the focused object. Shift Enter toggles it in the current selection. Press T, D, A, or L and then Enter to create text, a shape, an arrow, or a line at the viewport center.
           </p>
         </div>
         <SceneSvg
@@ -2801,7 +3024,7 @@ export default function App() {
                 setEmptyStateDismissed(true);
               }}>Draw with Shape</button>
             </div>
-            <p className="empty-hints">No design-tool knowledge required. Draw rough boxes with D, arrows with A, and add text with T. Cmd/Ctrl+0 fits the board.</p>
+            <p className="empty-hints">No design-tool knowledge required. Draw rough boxes with D, arrows with A, lines with L, and add text with T. Cmd/Ctrl+0 fits the board.</p>
           </section>
         ) : null}
 
@@ -3321,20 +3544,37 @@ function measureTextEditor(edit: TextEditing, camera: CameraState, viewport: Vie
   };
 }
 
-function ToolIcon({ tool }: { tool: Tool }) {
+function ToolIcon({ tool, shapeVariant = 'square' }: { tool: Tool; shapeVariant?: ShapeVariantId }) {
   if (tool === 'select') {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 L18 12 L12 13.5 L15 20 L12 21 L9 14.5 L5 18 Z" /></svg>;
   }
   if (tool === 'shape') {
-    return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="11" height="8" rx="1" /><circle cx="15" cy="16" r="5" /></svg>;
+    return <ShapeVariantIcon variant={shapeVariant} />;
   }
   if (tool === 'arrow') {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 L18 5" /><path d="M10 5 L18 5 L18 13" /></svg>;
+  }
+  if (tool === 'line') {
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 L20 5" /></svg>;
   }
   if (tool === 'text') {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 5" /><path d="M12 5 L12 19" /><path d="M9 19 L15 19" /></svg>;
   }
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15 L12.5 7.5 L18 13 L10.5 20.5 L5 20.5 Z" /><path d="M11 9.5 L16 14.5" /><path d="M4 20.5 L20 20.5" /></svg>;
+}
+
+function ShapeVariantIcon({ variant }: { variant: ShapeVariantId }) {
+  if (variant === 'rectangle') return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="10" rx="1" /></svg>;
+  if (variant === 'terminator') return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="10" rx="5" /></svg>;
+  if (variant === 'diamond') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 L20 12 L12 20 L4 12 Z" /></svg>;
+  if (variant === 'parallelogram') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6 L20 6 L16 18 L4 18 Z" /></svg>;
+  if (variant === 'document') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 5 L19 16 C16 19 14 15 12 17 C10 19 8 15 5 17 Z" /></svg>;
+  if (variant === 'database') return <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6 L5 17 C5 18.7 8.1 20 12 20 C15.9 20 19 18.7 19 17 L19 6" /><path d="M5 17 C5 15.3 8.1 14 12 14 C15.9 14 19 15.3 19 17" /></svg>;
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1" /></svg>;
+}
+
+function ChevronDownIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10 L12 15 L17 10" /></svg>;
 }
 
 function SnapIcon() {

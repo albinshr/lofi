@@ -233,22 +233,18 @@ button.active:hover {
 }
 
 .shortcut-badge {
-  /* Shortcuts live in the hotkey guide; badges stay in the DOM (tests rely on
-     the markup) but are visually hidden and were already aria-hidden. */
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
+  right: 3px;
+  bottom: 2px;
+  min-width: 10px;
+  padding: 0 1px 1px;
   border: 0;
   background: transparent;
   font-family: inherit;
   font-size: 8px;
+  font-weight: var(--wf-font-chrome-weight-semibold);
   line-height: 1;
+  text-align: center;
   color: var(--wf-color-chrome-text-muted, var(--wf-color-ink-muted));
   pointer-events: none;
 }
@@ -257,6 +253,86 @@ button.active:hover {
 .icon-button svg {
   /* 18px glyphs on a 24px grid inside a 32px hit target: normalized stroke
      weight and density, optically centered via grid place-items. */
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shape-tool-slot {
+  position: relative;
+  display: flex;
+}
+
+.screen-tool-slot {
+  position: relative;
+  display: flex;
+}
+
+.screen-tool-buttons {
+  display: flex;
+  align-items: center;
+}
+
+.screen-main-button {
+  width: 30px;
+  border-top-right-radius: 9px;
+  border-bottom-right-radius: 9px;
+}
+
+.screen-menu-button {
+  width: 20px;
+  margin-left: -2px;
+  border-top-left-radius: 9px;
+  border-bottom-left-radius: 9px;
+}
+
+.screen-menu-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.screen-menu {
+  right: 0;
+  left: auto;
+  min-width: 132px;
+}
+
+.shape-menu {
+  position: absolute;
+  top: calc(100% + var(--wf-space-2));
+  left: 0;
+  z-index: 32;
+  display: grid;
+  min-width: 148px;
+  padding: var(--wf-space-1);
+  border: 1px solid var(--wf-chrome-hairline);
+  border-radius: var(--wf-radius-panel-sm);
+  corner-shape: squircle;
+  background: var(--wf-chrome-surface-strong);
+  box-shadow:
+    var(--wf-chrome-inner-highlight),
+    var(--wf-chrome-shadow-high);
+  -webkit-backdrop-filter: var(--wf-chrome-blur-strong);
+  backdrop-filter: var(--wf-chrome-blur-strong);
+  color: var(--wf-color-chrome-text);
+}
+
+.shape-menu button {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  align-items: center;
+  gap: var(--wf-space-2);
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--wf-space-2);
+  text-align: left;
+}
+
+.shape-menu svg {
   width: 18px;
   height: 18px;
   fill: none;
@@ -381,7 +457,8 @@ button.active:hover {
 }
 
 .scene-tool-shape,
-.scene-tool-arrow {
+.scene-tool-arrow,
+.scene-tool-line {
   cursor: crosshair;
 }
 
@@ -1654,6 +1731,7 @@ button.active:hover {
 
   .toolbar,
   .hotkey-guide,
+  .shape-menu,
   .preview-panel,
   .empty-state,
   .selection-context,

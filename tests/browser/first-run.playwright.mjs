@@ -38,7 +38,7 @@ export default async function firstRunRegression(page) {
   ];
 
   const emptyCopy = await page.locator('.empty-state').textContent();
-  check(Boolean(emptyCopy?.includes('Draw rough boxes with D, arrows with A, and add text with T')), `empty-state copy missing rough box/arrow/text guidance: ${emptyCopy}`);
+  check(Boolean(emptyCopy?.includes('Draw rough boxes with D, arrows with A, lines with L, and add text with T')), `empty-state copy missing rough box/arrow/line/text guidance: ${emptyCopy}`);
   check(!emptyCopy?.includes('edit with T'), 'empty-state copy still implies T edits every object');
   check(!emptyCopy?.includes('your agent') && !emptyCopy?.includes('agent preview'), `static empty-state copy still promises agent control: ${emptyCopy}`);
   check(Boolean(emptyCopy?.includes('drop a .wf file')), 'static empty-state copy does not explain .wf import');

@@ -2,6 +2,7 @@ import { parseArtifact, serializeArtifact, toCompactArtifact } from './serializa
 import { serializeWf } from './wf';
 import { HAND_FONT_STACK } from './text';
 import { flattenPagesState, type PagesState, type WireframePage } from './pages';
+import type { ScreenKind } from './screens';
 import { parseVersionHistory, serializeVersionHistory, type VersionHistory } from './versions';
 import type { Artifact } from './types';
 
@@ -12,6 +13,7 @@ export const VERSIONS_STORAGE_KEY = 'wireframe.version-history.v1';
 const PAGES_KEY = PAGES_STORAGE_KEY;
 const VERSIONS_KEY = VERSIONS_STORAGE_KEY;
 const AUTOSNAP_KEY = 'wireframe.autosnap';
+const SCREEN_KIND_KEY = 'wireframe.screen-kind';
 const EMPTY_STATE_DISMISSED_KEY = 'wireframe.empty-state-dismissed';
 const LEGACY_STORAGE_KEY = 'lofi.artifact.v1';
 const LEGACY_RAW_STROKE_KEY = 'lofi.raw-strokes.v1';
@@ -81,6 +83,15 @@ export function loadAutosnapPreference(): boolean {
 
 export function saveAutosnapPreference(enabled: boolean): void {
   localStorage.setItem(AUTOSNAP_KEY, enabled ? 'on' : 'off');
+}
+
+export function loadScreenKindPreference(): ScreenKind {
+  const stored = localStorage.getItem(SCREEN_KIND_KEY);
+  return stored === 'mobile' || stored === 'tablet' ? stored : 'desktop';
+}
+
+export function saveScreenKindPreference(kind: ScreenKind): void {
+  localStorage.setItem(SCREEN_KIND_KEY, kind);
 }
 
 export function loadEmptyStateDismissedPreference(): boolean {

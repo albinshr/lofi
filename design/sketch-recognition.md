@@ -10,21 +10,22 @@ Sketch tools, local shape recognition, confidence behavior, endpoint snapping, a
 
 ### Tools
 
-Only five drawing tools are visible:
+Only six drawing tools are visible:
 
 | Tool | Shortcut | Purpose |
 |---|---|---|
 | Select | `V` | Select, move, resize, edit, toggle controls |
-| Shape | `D` | Draw boxes, circles, lines, controls, containers, and copy marks |
 | Arrow | `A` | Drag straight directional connectors |
+| Shape | `D` | Draw recognized shapes and controls, or directly construct the selected shape variant |
 | Erase | `E` | Remove objects by clicking or dragging over them |
 | Text | `T` | Create or edit explicit text |
+| Line | `L` | Drag straight nondirectional lines |
 
-There are no rectangle, ellipse, line, database, or flowchart tools. Those are outputs inferred from sketch input, position, labels, and context. Arrow is the one explicit connector tool because direction and endpoint attachment are the user's intent, not a shape-family guess.
+There are no separate rectangle, ellipse, database, or flowchart tools. The one Shape tool includes a compact variant menu for Square, Rectangle, Start/End, Ellipse, Decision, Input/Output, Document, and Database. Clicking the active Shape toolbar button opens that menu. A click inserts the selected variant at its fixed scene-unit default size; a mostly straight drag constructs it from the drag bounds. Other strokes use local recognition. Decision, input/output, document, and database become flow/architecture primitives; Start/End remains a box with the `flow.terminal` role. Arrow and Line are explicit connector tools because directionality is user intent, not a shape-family guess.
 
 ### Sketch recognition
 
-When the user releases a sketch stroke, classify it into the closest primitive:
+Direct variant clicks and mostly straight drags bypass classification because the user already chose the primitive. For other released sketch strokes, classify the input into the closest primitive:
 
 | Sketched input | Snapped output |
 |---|---|
@@ -102,7 +103,7 @@ Implementation notes:
 - Store detailed recognition features locally for debugging, but omit them from normal agent payloads.
 - Show the recognized primitive in the selection context so users can notice and correct misrecognition.
 - Do not force users to choose semantic roles before drawing. Infer first; correct later.
-- The selection popover must allow correcting the primitive, such as changing a box-like result to an ellipse or annotation.
+- The selection popover must allow correcting the primitive, such as changing a box-like result to an ellipse, diamond, parallelogram, document, database, image, or annotation.
 - Undo after a mistaken snap removes the created object. A later version may support reverting to the original stroke without deleting it.
 
 ### Recognition quality bar
@@ -133,11 +134,11 @@ Position and size snapping run in template/world coordinates, never in stroke-lo
 - Lines become straight.
 - Arrows become straight edges with one arrowhead.
 - Position and size snap to the template grid when within `12px`.
-- Edges snap to nearby objects when within `8px`.
+- Edges snap to nearby objects or existing edges when within `12px`.
 - Stroke endpoints snap to object boundaries, endpoints, centers, corners, and edge midpoints when within `12px`.
-- Arrow endpoints snap to cardinal object anchors when within `12px`.
+- Arrow endpoints snap to cardinal object anchors or to the nearest point on an existing edge when within `12px`.
 - While drawing a line-like stroke, show cardinal snap points and connector dots at the predicted attachment points.
-- A straight stroke that connects separate screen frames, separate canvas objects, or objects in different screens becomes a directional arrow in the direction it was drawn. A line between elements inside the same screen remains a line. Connected endpoints on recognized shapes snap to cardinal edge-midpoint anchors; endpoints deep inside an object use the direction toward the other endpoint when the drawn position is ambiguous.
+- A straight stroke that connects separate screen frames, separate canvas objects, or objects in different screens becomes a directional arrow in the direction it was drawn. A line between elements inside the same screen remains a line. Connected endpoints on recognized shapes snap to cardinal edge-midpoint anchors; endpoints deep inside an object use the direction toward the other endpoint when the drawn position is ambiguous. Endpoints connected to existing edges snap to the nearest point on the target edge and keep that normalized position as the target edge geometry changes.
 - Endpoint targeting uses the nearest visible boundary when boundaries are close; inside overlapping content it chooses the innermost containing element, with the containing screen as fallback.
 - Snap must not move an object far from the user’s drawn intent.
 - Agent refinement may make larger layout changes, but only as a reviewable proposal.

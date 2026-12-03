@@ -71,7 +71,9 @@
   document.querySelector('[aria-label="Show keyboard shortcuts"]').click();
   await settle();
 
-  document.querySelector('[aria-label="Add mobile screen"]').click();
+  document.querySelector('[aria-label="Choose screen type"]').click();
+  await settle();
+  document.querySelector('[data-screen-menu-item="mobile"]').click();
   await settle();
   const base = scene();
   const target = base.nodes.at(-1);

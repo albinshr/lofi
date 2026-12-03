@@ -34,10 +34,14 @@
     }));
   };
 
-  document.querySelector('[aria-label="Add mobile screen"]').click();
+  document.querySelector('[aria-label="Choose screen type"]').click();
+  await settle();
+  document.querySelector('[data-screen-menu-item="mobile"]').click();
   await settle();
   const firstId = scene().nodes.at(-1).id;
-  document.querySelector('[aria-label="Add mobile screen"]').click();
+  document.querySelector('[aria-label="Choose screen type"]').click();
+  await settle();
+  document.querySelector('[data-screen-menu-item="mobile"]').click();
   await settle();
   const secondId = scene().nodes.at(-1).id;
   const first = scene().nodes.find(node => node.id === firstId);

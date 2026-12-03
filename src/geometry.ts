@@ -77,10 +77,7 @@ const CARDINAL_CONNECTION_ANCHORS: Point[] = [
 
 export function connectionSnapPoints(node: SceneNode): Point[] {
   if (node.primitive === 'path') return [];
-  return CARDINAL_CONNECTION_ANCHORS.map((anchor) => ({
-    x: node.bounds.x + anchor.x * node.bounds.width,
-    y: node.bounds.y + anchor.y * node.bounds.height
-  }));
+  return CARDINAL_CONNECTION_ANCHORS.map((anchor) => snapPointForAnchor(node, anchor));
 }
 
 function cardinalAnchorFromVector(node: SceneNode, point: Point): Point {
@@ -100,9 +97,17 @@ function cardinalAnchorToward(node: SceneNode, point: Point, toward?: Point): Po
 }
 
 function snapPointForAnchor(node: SceneNode, anchor: Point): Point {
+  const { x, y, width, height } = node.bounds;
+  if (node.primitive === 'parallelogram') {
+    const slant = Math.min(width * 0.22, height * 0.55);
+    if (anchor.x === 0.5 && anchor.y === 0) return { x: x + (width + slant) / 2, y };
+    if (anchor.x === 1 && anchor.y === 0.5) return { x: x + width - slant / 2, y: y + height / 2 };
+    if (anchor.x === 0.5 && anchor.y === 1) return { x: x + (width - slant) / 2, y: y + height };
+    if (anchor.x === 0 && anchor.y === 0.5) return { x: x + slant / 2, y: y + height / 2 };
+  }
   return {
-    x: node.bounds.x + anchor.x * node.bounds.width,
-    y: node.bounds.y + anchor.y * node.bounds.height
+    x: x + anchor.x * width,
+    y: y + anchor.y * height
   };
 }
 
@@ -138,22 +143,59 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export function edgeEndpoints(artifact: Artifact, edge: SceneEdge): { from: Point; to: Point } {
+  return resolveEdgeEndpoints(artifact, edge, new Set());
+}
+
+function resolveEdgeEndpoints(artifact: Artifact, edge: SceneEdge, resolving: Set<string>): { from: Point; to: Point } {
+  if (resolving.has(edge.id)) return { from: edge.from, to: edge.to };
+  resolving.add(edge.id);
   const fromNode = edge.fromId ? artifact.nodes.find((node) => node.id === edge.fromId) : undefined;
   const toNode = edge.toId ? artifact.nodes.find((node) => node.id === edge.toId) : undefined;
+  const fromEdge = !fromNode && edge.fromId ? artifact.edges.find((entry) => entry.id === edge.fromId) : undefined;
+  const toEdge = !toNode && edge.toId ? artifact.edges.find((entry) => entry.id === edge.toId) : undefined;
+  const fromEdgeEndpoints = fromEdge ? resolveEdgeEndpoints(artifact, fromEdge, resolving) : undefined;
+  const toEdgeEndpoints = toEdge ? resolveEdgeEndpoints(artifact, toEdge, resolving) : undefined;
   const fallbackFrom = edge.from;
   const fallbackTo = edge.to;
-  const provisionalFrom = fromNode ? center(fromNode.bounds) : fallbackFrom;
-  const provisionalTo = toNode ? center(toNode.bounds) : fallbackTo;
-  return {
-    from: fromNode ? connectedEndpoint(fromNode, edge.fromAnchor, provisionalTo) : provisionalFrom,
-    to: toNode ? connectedEndpoint(toNode, edge.toAnchor, provisionalFrom) : provisionalTo
+  const provisionalFrom = fromNode ? center(fromNode.bounds) : fromEdgeEndpoints ? midpoint(fromEdgeEndpoints.from, fromEdgeEndpoints.to) : fallbackFrom;
+  const provisionalTo = toNode ? center(toNode.bounds) : toEdgeEndpoints ? midpoint(toEdgeEndpoints.from, toEdgeEndpoints.to) : fallbackTo;
+  const endpoints = {
+    from: fromNode
+      ? connectedEndpoint(fromNode, edge.fromAnchor, provisionalTo)
+      : fromEdgeEndpoints
+        ? connectedEdgeEndpoint(fromEdgeEndpoints, edge.fromAnchor, provisionalTo)
+        : provisionalFrom,
+    to: toNode
+      ? connectedEndpoint(toNode, edge.toAnchor, provisionalFrom)
+      : toEdgeEndpoints
+        ? connectedEdgeEndpoint(toEdgeEndpoints, edge.toAnchor, provisionalFrom)
+        : provisionalTo
   };
+  resolving.delete(edge.id);
+  return endpoints;
 }
 
 function connectedEndpoint(node: SceneNode, anchor: Point | undefined, toward: Point): Point {
   if (anchor) return anchoredBoundaryPoint(node, anchor);
   if (node.primitive !== 'path') return snapPointForAnchor(node, cardinalAnchorToward(node, toward));
   return boundaryPoint(node, toward);
+}
+
+function connectedEdgeEndpoint(endpoints: { from: Point; to: Point }, anchor: Point | undefined, toward: Point): Point {
+  if (anchor) return pointOnEdgeAnchor(endpoints.from, endpoints.to, anchor);
+  return nearestPointOnSegment(toward, endpoints.from, endpoints.to);
+}
+
+export function pointOnEdgeAnchor(from: Point, to: Point, anchor: Point): Point {
+  const t = clamp01(anchor.x);
+  return {
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t
+  };
+}
+
+function midpoint(a: Point, b: Point): Point {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
 export function nearestNodeWithin(artifact: Artifact, point: Point, radius: number, excludeIds: string[] = []): SceneNode | undefined {
@@ -188,6 +230,73 @@ export function nearestNodeWithin(artifact: Artifact, point: Point, radius: numb
       a.area - b.area ||
       b.node.zIndex - a.node.zIndex
     )[0]?.node;
+}
+
+export interface ConnectionTargetHit {
+  id: string;
+  node?: SceneNode;
+  edge?: SceneEdge;
+  distance: number;
+  inside: boolean;
+  point?: Point;
+  anchor?: Point;
+}
+
+export function nearestConnectionWithin(artifact: Artifact, point: Point, radius: number, excludeIds: string[] = []): ConnectionTargetHit | undefined {
+  const node = nearestNodeWithin(artifact, point, radius, excludeIds);
+  const edgeHit = nearestEdgeWithin(artifact, point, radius, excludeIds);
+  if (!node) return edgeHit;
+  const nodeDistance = connectionBorderDistance(point, node);
+  const nodeHit: ConnectionTargetHit = {
+    id: node.id,
+    node,
+    distance: nodeDistance,
+    inside: pointInBounds(point, node.bounds)
+  };
+  if (!edgeHit) return nodeHit;
+  return edgeHit.distance < nodeDistance ? edgeHit : nodeHit;
+}
+
+export function nearestEdgeWithin(artifact: Artifact, point: Point, radius: number, excludeIds: string[] = []): ConnectionTargetHit | undefined {
+  let best: { hit: ConnectionTargetHit; index: number } | undefined;
+  for (const [index, edge] of artifact.edges.entries()) {
+    if (excludeIds.includes(edge.id)) continue;
+    const endpoints = edgeEndpoints(artifact, edge);
+    const nearest = nearestPointOnSegment(point, endpoints.from, endpoints.to);
+    const hitDistance = distance(point, nearest);
+    if (hitDistance > radius) continue;
+    const hit: ConnectionTargetHit = {
+      id: edge.id,
+      edge,
+      distance: hitDistance,
+      inside: false,
+      point: nearest,
+      anchor: { x: segmentParameter(point, endpoints.from, endpoints.to), y: 0 }
+    };
+    if (!best || hitDistance < best.hit.distance || (hitDistance === best.hit.distance && index > best.index)) best = { hit, index };
+  }
+  return best?.hit;
+}
+
+export function edgeDependsOn(artifact: Artifact, edgeId: string, dependencyId: string): boolean {
+  const seen = new Set<string>();
+  const visit = (id: string): boolean => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const edge = artifact.edges.find((entry) => entry.id === id);
+    if (!edge) return false;
+    for (const endpointId of [edge.fromId, edge.toId]) {
+      if (!endpointId) continue;
+      if (endpointId === dependencyId) return true;
+      if (artifact.edges.some((entry) => entry.id === endpointId) && visit(endpointId)) return true;
+    }
+    return false;
+  };
+  return visit(edgeId);
+}
+
+export function hasEdgeEndpointCycle(artifact: Artifact): boolean {
+  return artifact.edges.some((edge) => edgeDependsOn(artifact, edge.id, edge.id));
 }
 
 function connectionBorderDistance(point: Point, node: SceneNode): number {
@@ -268,10 +377,14 @@ function nearestPointOnPath(point: Point, points: Point[]): Point {
 }
 
 function nearestPointOnSegment(point: Point, a: Point, b: Point): Point {
-  const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
-  if (lengthSq === 0) return a;
-  const t = Math.max(0, Math.min(1, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / lengthSq));
+  const t = segmentParameter(point, a, b);
   return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+}
+
+function segmentParameter(point: Point, a: Point, b: Point): number {
+  const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+  if (lengthSq === 0) return 0;
+  return clamp01(((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / lengthSq);
 }
 
 function nearBoundsEdge(point: Point, bounds: Bounds, tolerance: number): boolean {

@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import type React from 'react';
 import { viewportWorldBounds, type CameraState, type ViewportSize, type WorldBounds } from './camera';
-import { connectionSnapPoints, edgeEndpoints } from './geometry';
+import { connectionSnapPoints, edgeEndpoints, type ConnectionTargetHit } from './geometry';
 import { connectionPreviewForStroke } from './interaction';
 import { continuousSquirclePath, roughArrowheadPath, roughEllipsePath, roughLinePath, roughSquirclePath } from './rough';
 import {
@@ -25,7 +25,7 @@ interface SceneSvgProps {
   artifact: Artifact;
   camera?: CameraState;
   viewport?: ViewportSize;
-  interactionMode?: 'select' | 'shape' | 'arrow' | 'erase' | 'text' | 'pan';
+  interactionMode?: 'select' | 'shape' | 'arrow' | 'erase' | 'text' | 'line' | 'pan';
   selectedIds: string[];
   focusedObjectId?: string | null;
   affectedIds?: string[];
@@ -33,7 +33,7 @@ interface SceneSvgProps {
   patchPreviewArtifact?: Artifact | null;
   dimmed?: boolean;
   activeStroke?: Point[];
-  arrowDraft?: { from: Point; to: Point } | null;
+  arrowDraft?: { from: Point; to: Point; kind?: 'arrow' | 'line' } | null;
   marquee?: Bounds | null;
   onBackgroundPointerDown?: (event: React.PointerEvent<SVGSVGElement>) => void;
   onNodePointerDown?: (event: React.PointerEvent<SVGElement>, id: string) => void;
@@ -93,11 +93,12 @@ export function SceneSvg({
   const renderArrowDraft = arrowDraft
     ? {
         from: arrowConnectionPreview?.from ?? arrowDraft.from,
-        to: arrowConnectionPreview?.to ?? arrowDraft.to
+        to: arrowConnectionPreview?.to ?? arrowDraft.to,
+        kind: arrowDraft.kind ?? 'arrow'
       }
     : null;
   const connectableNodeIds = new Set(nodes.filter(isConnectableNode).map((node) => node.id));
-  const showAllConnectionAnchors = interactionMode === 'arrow' || Boolean(connectionPreview) || selectedIds.some((id) => edges.some((edge) => edge.id === id));
+  const showAllConnectionAnchors = interactionMode === 'arrow' || interactionMode === 'line' || Boolean(connectionPreview) || selectedIds.some((id) => edges.some((edge) => edge.id === id));
   const contextualConnectionNodeIds = new Set(selectedIds.filter((id) => connectableNodeIds.has(id)));
   if (interactionMode === 'select' && hoveredNodeId && connectableNodeIds.has(hoveredNodeId)) contextualConnectionNodeIds.add(hoveredNodeId);
   const showConnectionAnchors = showAllConnectionAnchors || contextualConnectionNodeIds.size > 0;
@@ -161,7 +162,7 @@ export function SceneSvg({
               offsetX={offsetX}
               offsetY={offsetY}
               visibleNodeIds={showAllConnectionAnchors ? undefined : contextualConnectionNodeIds}
-              interactive={interactionMode === 'select' || interactionMode === 'arrow'}
+              interactive={interactionMode === 'select' || interactionMode === 'arrow' || interactionMode === 'line'}
               onPointPointerDown={onConnectionPointPointerDown}
             />
           ) : null}
@@ -205,17 +206,19 @@ export function SceneSvg({
               strokeWidth={2}
               strokeLinecap="round"
             />
-            <path
-              d={roughArrowheadPath(
-                { x: renderArrowDraft.from.x - offsetX, y: renderArrowDraft.from.y - offsetY },
-                { x: renderArrowDraft.to.x - offsetX, y: renderArrowDraft.to.y - offsetY },
-                'arrow-draft-head'
-              )}
-              fill="none"
-              stroke="var(--wf-color-ink)"
-              strokeWidth={2}
-              strokeLinecap="round"
-            />
+            {renderArrowDraft.kind !== 'line' ? (
+              <path
+                d={roughArrowheadPath(
+                  { x: renderArrowDraft.from.x - offsetX, y: renderArrowDraft.from.y - offsetY },
+                  { x: renderArrowDraft.to.x - offsetX, y: renderArrowDraft.to.y - offsetY },
+                  'arrow-draft-head'
+                )}
+                fill="none"
+                stroke="var(--wf-color-ink)"
+                strokeWidth={2}
+                strokeLinecap="round"
+              />
+            ) : null}
           </g>
         ) : null}
         {marquee ? (
@@ -380,6 +383,8 @@ function ReplacementNodeGhost({
           ry={shifted.bounds.height / 2}
           {...replacementGhostShape}
         />
+      ) : flowShapePrimitive(node.primitive) ? (
+        <path d={flowShapeOutline(node.primitive, shifted.bounds) ?? ''} {...replacementGhostShape} />
       ) : node.primitive === 'path' ? (
         <path d={pathData(shifted)} {...replacementGhostShape} />
       ) : (
@@ -519,6 +524,8 @@ function RemovedNodeGhost({ node, offsetX, offsetY }: { node: SceneNode; offsetX
     <g data-patch-remove-node={node.id} data-x={node.bounds.x} data-y={node.bounds.y}>
       {node.primitive === 'ellipse' ? (
         <ellipse cx={x + width / 2} cy={y + height / 2} rx={width / 2} ry={height / 2} {...removalGhostShape} />
+      ) : flowShapePrimitive(node.primitive) ? (
+        <path d={flowShapeOutline(node.primitive, shifted.bounds) ?? ''} {...removalGhostShape} />
       ) : node.primitive === 'path' ? (
         <path d={pathData(shifted)} {...removalGhostShape} />
       ) : (
@@ -612,15 +619,15 @@ function ActiveConnectionPreview({
   offsetX,
   offsetY
 }: {
-  preview: { from: Point; to: Point; fromNode?: SceneNode; toNode?: SceneNode } | null;
+  preview: { from: Point; to: Point; fromNode?: SceneNode; toNode?: SceneNode; fromTarget?: ConnectionTargetHit; toTarget?: ConnectionTargetHit } | null;
   zoom: number;
   offsetX: number;
   offsetY: number;
 }) {
   if (!preview) return null;
   const endpoints = [
-    preview.fromNode ? { end: 'from' as const, point: preview.from } : null,
-    preview.toNode ? { end: 'to' as const, point: preview.to } : null
+    preview.fromTarget || preview.fromNode ? { end: 'from' as const, point: preview.from } : null,
+    preview.toTarget || preview.toNode ? { end: 'to' as const, point: preview.to } : null
   ].filter((entry): entry is { end: 'from' | 'to'; point: Point } => Boolean(entry));
   return (
     <g data-connection-preview="true" pointerEvents="none">
@@ -723,6 +730,9 @@ function cornerMetricsForNode(node: SceneNode): { radius: number; smoothing: num
   } else if (node.role === 'screen.desktop') {
     radius = 24;
     smoothing = 80;
+  } else if (role.includes('terminal') || role.includes('start-end')) {
+    radius = node.bounds.height / 2;
+    smoothing = 72;
   } else if (role.includes('modal') || role.includes('sheet') || role.includes('popover')) {
     radius = 28;
     smoothing = 84;
@@ -764,6 +774,78 @@ function cornerMetricsForNode(node: SceneNode): { radius: number; smoothing: num
     radius: clampNumber(radius, 0, minSize / 2),
     smoothing: clampNumber(smoothing, 0, 100)
   };
+}
+
+function diamondPath(bounds: Bounds): string {
+  const { x, y, width, height } = bounds;
+  return `M ${x + width / 2} ${y} L ${x + width} ${y + height / 2} L ${x + width / 2} ${y + height} L ${x} ${y + height / 2} Z`;
+}
+
+function parallelogramPath(bounds: Bounds): string {
+  const { x, y, width, height } = bounds;
+  const slant = Math.min(width * 0.22, height * 0.55);
+  return `M ${x + slant} ${y} L ${x + width} ${y} L ${x + width - slant} ${y + height} L ${x} ${y + height} Z`;
+}
+
+function documentPath(bounds: Bounds): string {
+  const { x, y, width, height } = bounds;
+  const wave = Math.min(12, height * 0.18);
+  const bottom = y + height;
+  const base = bottom - wave;
+  return [
+    `M ${x} ${y}`,
+    `L ${x + width} ${y}`,
+    `L ${x + width} ${base}`,
+    `C ${x + width * 0.82} ${bottom + wave * 0.25} ${x + width * 0.68} ${base - wave * 0.45} ${x + width * 0.5} ${base}`,
+    `C ${x + width * 0.32} ${bottom + wave * 0.25} ${x + width * 0.18} ${base - wave * 0.45} ${x} ${base}`,
+    'Z'
+  ].join(' ');
+}
+
+function databaseGeometry(bounds: Bounds): { body: string; cx: number; cy: number; rx: number; ry: number } {
+  const { x, y, width, height } = bounds;
+  const rx = width / 2;
+  const ry = Math.min(height * 0.18, 18);
+  const top = y + ry;
+  const bottom = y + height - ry;
+  const body = `M ${x} ${top} L ${x} ${bottom} A ${rx} ${ry} 0 0 0 ${x + width} ${bottom} L ${x + width} ${top} Z`;
+  return { body, cx: x + rx, cy: top, rx, ry };
+}
+
+function flowShapePrimitive(primitive: SceneNode['primitive']): boolean {
+  return primitive === 'diamond' || primitive === 'parallelogram' || primitive === 'document' || primitive === 'database';
+}
+
+function flowShapeOutline(primitive: SceneNode['primitive'], bounds: Bounds): string | null {
+  if (primitive === 'diamond') return diamondPath(bounds);
+  if (primitive === 'parallelogram') return parallelogramPath(bounds);
+  if (primitive === 'document') return documentPath(bounds);
+  if (primitive === 'database') {
+    const geometry = databaseGeometry(bounds);
+    return `${geometry.body} M ${geometry.cx - geometry.rx} ${geometry.cy} A ${geometry.rx} ${geometry.ry} 0 0 1 ${geometry.cx + geometry.rx} ${geometry.cy} A ${geometry.rx} ${geometry.ry} 0 0 1 ${geometry.cx - geometry.rx} ${geometry.cy}`;
+  }
+  return null;
+}
+
+function FlowShape({ node, fill, stroke, dash }: { node: SceneNode; fill: string; stroke: string; dash?: string }) {
+  const common = {
+    stroke,
+    strokeWidth: node.style.strokeWidth,
+    strokeLinejoin: 'round' as const,
+    strokeDasharray: dash
+  };
+  if (node.primitive === 'database') {
+    const geometry = databaseGeometry(node.bounds);
+    return (
+      <g>
+        <path d={geometry.body} fill={fill} {...common} />
+        <ellipse cx={geometry.cx} cy={geometry.cy} rx={geometry.rx} ry={geometry.ry} fill={fill} {...common} />
+      </g>
+    );
+  }
+  const outline = flowShapeOutline(node.primitive, node.bounds);
+  if (!outline) return null;
+  return <path d={outline} fill={fill} {...common} />;
 }
 
 function NodeShape({
@@ -845,6 +927,7 @@ function NodeShape({
           strokeDasharray={dash}
         />
       ) : null}
+      {flowShapePrimitive(node.primitive) ? <FlowShape node={node} fill={fill} stroke={stroke} dash={dash} /> : null}
       {node.primitive === 'image' ? (
         <g>
           <RoughRect

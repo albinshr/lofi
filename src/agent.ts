@@ -2,7 +2,7 @@ import { inferAiEdgeRole, inferAiNodeRole } from './ai';
 import { cloneArtifact } from './scene';
 import { syncScreenParents } from './screens';
 import { coordinationStateEquivalent, scenesEquivalent } from './versions';
-import { distanceToBounds } from './geometry';
+import { distanceToBounds, hasEdgeEndpointCycle } from './geometry';
 import { hydrateCompactArtifact, type CompactArtifact } from './serialization';
 import { isScreenNode } from './types';
 import type { Artifact, IntentNote, Point, SceneEdge, SceneNode } from './types';
@@ -255,7 +255,7 @@ export interface PatchApplicationResult {
   coordinationChanged: boolean;
 }
 
-const PRIMITIVES = new Set(['box', 'ellipse', 'text', 'image', 'path', 'group']);
+const PRIMITIVES = new Set(['box', 'ellipse', 'diamond', 'parallelogram', 'document', 'database', 'text', 'image', 'path', 'group']);
 const EDGE_KINDS = new Set(['line', 'arrow']);
 const SOURCES = new Set(['user', 'agent', 'template']);
 const NODE_STATUSES = new Set(['draft', 'proposed', 'refined']);
@@ -387,14 +387,20 @@ function validateObjectGraph(artifact: Artifact, context: string): void {
   for (const note of artifact.intentNotes ?? []) addId(note.id, 'an intent note');
 
   const nodeIds = new Set(artifact.nodes.map((node) => node.id));
+  const endpointTargetIds = new Set([...artifact.nodes.map((node) => node.id), ...artifact.edges.map((edge) => edge.id)]);
   for (const node of artifact.nodes) {
     if (node.parentId && !nodeIds.has(node.parentId)) throw new Error(`${context} has dangling parent ${node.parentId} on node ${node.id}`);
   }
   for (const edge of artifact.edges) {
-    if ((edge.fromId && !nodeIds.has(edge.fromId)) || (edge.toId && !nodeIds.has(edge.toId))) {
+    if ((edge.fromId && !endpointTargetIds.has(edge.fromId)) || (edge.toId && !endpointTargetIds.has(edge.toId))) {
       throw new Error(`${context} has dangling endpoint on edge ${edge.id}`);
     }
   }
+  if (hasEdgeEndpointCycle(artifact)) throw new Error(`${context} has cyclic edge endpoint references`);
+}
+
+function endpointTargetExists(artifact: Artifact, id: string): boolean {
+  return artifact.nodes.some((node) => node.id === id) || artifact.edges.some((edge) => edge.id === id);
 }
 
 function validatePatchShape(patch: ScenePatch): void {
@@ -649,7 +655,7 @@ export function applyPatchWithResult(
     if (op.op === 'connect') {
       const edge = next.edges.find((entry) => entry.id === op.edge);
       if (!edge) throw new Error(`patch targets missing edge ${op.edge}`);
-      if ((typeof op.from === 'string' && !next.nodes.some((node) => node.id === op.from)) || (typeof op.to === 'string' && !next.nodes.some((node) => node.id === op.to))) {
+      if ((typeof op.from === 'string' && !endpointTargetExists(next, op.from)) || (typeof op.to === 'string' && !endpointTargetExists(next, op.to))) {
         throw new Error(`patch connects edge ${op.edge} to a missing node`);
       }
       const fromId = op.from === undefined ? edge.fromId : op.from;
@@ -692,7 +698,10 @@ export function applyPatchWithResult(
     }
     if (op.op === 'addEdge') {
       if (objectIdExists(next, op.edge.id)) throw new Error(`patch reuses object id ${op.edge.id}`);
-      if ((op.edge.fromId && !next.nodes.some((node) => node.id === op.edge.fromId)) || (op.edge.toId && !next.nodes.some((node) => node.id === op.edge.toId))) {
+      if (
+        (op.edge.fromId && op.edge.fromId !== op.edge.id && !endpointTargetExists(next, op.edge.fromId))
+        || (op.edge.toId && op.edge.toId !== op.edge.id && !endpointTargetExists(next, op.edge.toId))
+      ) {
         throw new Error(`patch adds edge ${op.edge.id} with a missing endpoint node`);
       }
       next.edges.push(structuredClone(op.edge));

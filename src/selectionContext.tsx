@@ -1,12 +1,16 @@
 import type React from 'react';
 import type { SceneNode } from './types';
 
-type CorrectablePrimitive = 'box' | 'ellipse' | 'image' | 'path';
+type CorrectablePrimitive = 'box' | 'ellipse' | 'diamond' | 'parallelogram' | 'document' | 'database' | 'image' | 'path';
 type EditableField = 'label' | 'role';
 
 const primitiveOptions: Array<{ id: CorrectablePrimitive; label: string }> = [
   { id: 'box', label: 'Box' },
   { id: 'ellipse', label: 'Ellipse' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'parallelogram', label: 'Parallelogram' },
+  { id: 'document', label: 'Document' },
+  { id: 'database', label: 'Database' },
   { id: 'image', label: 'Image' },
   { id: 'path', label: 'Annotation' }
 ];

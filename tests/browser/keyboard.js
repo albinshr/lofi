@@ -20,7 +20,9 @@
   };
   const failures = [];
   const check = (ok, message) => { if (!ok) failures.push(message); };
-  document.querySelector('[aria-label="Add mobile screen"]').click();
+  document.querySelector('[aria-label="Choose screen type"]').click();
+  await settle();
+  document.querySelector('[data-screen-menu-item="mobile"]').click();
   await settle();
   const initial = scene();
   const screen = initial.nodes.at(-1);
@@ -41,7 +43,7 @@
   check(scene().rev === rev + 1, `undo: rev ${rev} → ${scene().rev}; expected ${rev + 1}`);
   await press('z', { ctrlKey: true, shiftKey: true });
   check(scene().rev === rev + 2, `redo: rev ${scene().rev}; expected ${rev + 2}`);
-  for (const [key, label] of [['v', 'Select'], ['d', 'Shape'], ['a', 'Arrow'], ['e', 'Erase'], ['t', 'Text']]) {
+  for (const [key, label] of [['v', 'Select'], ['d', 'Shape'], ['a', 'Arrow'], ['e', 'Erase'], ['t', 'Text'], ['l', 'Line']]) {
     await press(key);
     check(document.querySelector(`[aria-label="${label} (${key.toUpperCase()})"]`).ariaPressed === 'true', `${key} should select ${label}`);
   }
@@ -55,7 +57,9 @@
   check(snap.ariaPressed === String(!wasOn), 'repeat and Ctrl+S must not toggle autosnap');
   await press('s');
   check(snap.ariaPressed === String(wasOn), 'second S should restore autosnap');
-  document.querySelector('[aria-label="Add mobile screen"]').click();
+  document.querySelector('[aria-label="Choose screen type"]').click();
+  await settle();
+  document.querySelector('[data-screen-menu-item="mobile"]').click();
   await settle();
   const clipboardBase = scene();
   const baseCount = clipboardBase.nodes.length;

@@ -11,8 +11,9 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 ### Included
 
 - Mobile UI, tablet UI, desktop UI, and design canvas templates.
-- Select, Shape, Arrow, Erase, Text.
+- Select, Arrow, Shape, Erase, Text, Line.
 - Local geometric shape recognition and snapping.
+- Compact direct-shape variants inside the single Shape tool for square, rectangle, terminator, ellipse, decision, input/output, document, and database construction.
 - Connected arrows/edges.
 - Multi-screen user flows on the design canvas using fixed-size screen frames.
 - AI R&D system diagrams using simple semantic blocks and typed edges.
@@ -39,7 +40,7 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 
 - Infinite canvas is the default drawing surface; infinite-canvas-specific minimaps/navigators.
 - Multiple independent page documents or a page panel. Multi-screen flows use screen frames on one shared design canvas instead.
-- Manual shape tools for every primitive.
+- A full manual shape palette for every primitive beyond the compact Shape variant menu.
 - General multi-stroke composite shape recognition beyond the documented control compositions.
 - Rotation.
 - Layers panel.
@@ -62,12 +63,12 @@ Scope boundaries and verifiable acceptance criteria for the first implementation
 The design is working when:
 
 1. A user can choose mobile, tablet, desktop, or design canvas and produce a recognizable artifact in under two minutes.
-2. Drawing a rough square-like stroke creates an exact square quantized to the standard `24px` size quantum, without choosing a rectangle tool.
+2. Drawing a rough square-like stroke creates an exact square quantized to the standard `24px` size quantum without choosing a rectangle tool; choosing Square in the Shape variant menu and clicking or straight-dragging also creates an exact square directly.
 3. Drawing a rough circle-like stroke creates a clean ellipse or circle.
-4. Dragging with the Arrow tool creates a directional connector; drawing a line with a head in the same Shape stroke also creates an arrow, and a straight connector between separate flow targets becomes directional.
+4. Dragging with the Arrow tool creates a directional connector; dragging with the Line tool creates a nondirectional edge; drawing a line with a head in the same Shape stroke also creates an arrow, and a straight connector between separate flow targets becomes directional.
 5. One completed stroke creates at most one primary object and never splits strokes. Only deterministic control composition may consume a mark or merge exactly three aligned divider lines.
 6. Low-confidence or ambiguous strokes remain editable annotations instead of becoming wrong shapes.
-7. Arrows can connect objects and become first-class edges, including objects in different screen frames.
+7. Arrows can connect objects or existing edges and become first-class edges, including objects in different screen frames.
 8. A user can add, move, duplicate, and connect multiple mobile, tablet, or desktop screen frames in one flow.
 9. Every object has structured primitive, role, label, bounds, parent, and status data.
 10. A user can compose a simple AI R&D experiment system with objective, dataset, training run, model, evaluation, and feedback edges without choosing specialized tools.
@@ -101,5 +102,5 @@ The design is working when:
 37. Creating or editing an open note does not increment the visual scene `rev`, while applying the corresponding scene patch does.
 38. Intent notes survive local persistence, compact serialization, and `.wf` export/import when present.
 39. Open, queued, interpreting, preview-ready, or stale instruction notes block implementation handoff unless dismissed or explicitly carried into unresolved questions.
-40. First-run canvas copy tells a technical non-designer to describe the project or draw rough boxes, arrows, and text without requiring scene-graph, `.wf`, or design-tool knowledge.
+40. First-run canvas copy tells a technical non-designer to describe the project or draw rough boxes, arrows, lines, and text without requiring scene-graph, `.wf`, or design-tool knowledge.
 41. A user can complete the draw-review-refine loop without reading or writing `.wf`; `.wf` remains optional export and agent interchange.

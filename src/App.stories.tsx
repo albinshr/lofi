@@ -25,7 +25,8 @@ export const EmptyCanvas: Story = {
 
 export const InsertMobileScreen: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /add mobile screen/i }));
+    await userEvent.click(canvas.getByRole('button', { name: /choose screen type/i }));
+    await userEvent.click(canvas.getByRole('menuitemradio', { name: /add mobile screen/i }));
     await expect(await canvas.findByLabelText(/close mobile 1/i)).toBeVisible();
   }
 };

@@ -23,6 +23,22 @@ describe('SVG rendering contract', () => {
   });
 
 
+  it('renders flowchart and database primitives as SVG shapes', () => {
+    const artifact = createArtifact('design');
+    artifact.nodes = [
+      makeNode('decision', 'diamond', { x: 0, y: 0, width: 120, height: 80 }),
+      makeNode('io', 'parallelogram', { x: 140, y: 0, width: 140, height: 80 }),
+      makeNode('doc', 'document', { x: 300, y: 0, width: 140, height: 90 }),
+      makeNode('db', 'database', { x: 460, y: 0, width: 120, height: 100 })
+    ];
+    const markup = renderToStaticMarkup(<SceneSvg artifact={artifact} selectedIds={[]} />);
+
+    for (const primitive of ['diamond', 'parallelogram', 'document', 'database']) {
+      expect(markup).toContain(`data-primitive="${primitive}"`);
+    }
+    expect(markup).not.toContain('<canvas');
+  });
+
   it('shows connector attachment dots while a line-like stroke hovers across connectable shapes', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [

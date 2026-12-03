@@ -140,6 +140,17 @@ describe('primitive correction', () => {
     expect(corrected.confidence).toBe(1);
   });
 
+  it('corrects a recognized shape to flow and database primitives', () => {
+    const artifact = createArtifact('design', 'test', false);
+    artifact.nodes.push(makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 96 }, {
+      rawStroke: [{ x: 10, y: 10, t: 1 }, { x: 100, y: 100, t: 2 }]
+    }));
+
+    for (const primitive of ['diamond', 'parallelogram', 'document', 'database'] as const) {
+      expect(correctNodePrimitive(artifact, 'n1', primitive).nodes[0].primitive).toBe(primitive);
+    }
+  });
+
   it('preserves a user or agent assigned semantic role during correction', () => {
     const artifact = createArtifact('design', 'test', false);
     artifact.nodes.push(makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 96 }, {

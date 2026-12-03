@@ -1,4 +1,4 @@
-export type Primitive = 'box' | 'ellipse' | 'text' | 'image' | 'path' | 'group';
+export type Primitive = 'box' | 'ellipse' | 'diamond' | 'parallelogram' | 'document' | 'database' | 'text' | 'image' | 'path' | 'group';
 export type EdgeKind = 'line' | 'arrow';
 export type Source = 'user' | 'agent' | 'template';
 export type Status = 'draft' | 'proposed' | 'refined';

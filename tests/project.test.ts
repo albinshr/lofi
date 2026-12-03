@@ -107,4 +107,28 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
     const replaced = applyPatch(base, preview.patch);
     expect(replaced.intentNotes![0].targetIds).toEqual(['n2', 'e2', 'cta']);
   });
+  it('rewrites edge-to-edge endpoint references when replacement edge ids are rebased', () => {
+    const base = createArtifact('design', 'Existing artifact', false);
+    base.edges.push(makeEdge('e1', 'arrow', { x: 0, y: 0 }, { x: 100, y: 0 }));
+    const generated = createArtifact('design', 'Generated branching flow', false);
+    generated.edges = [
+      makeEdge('e1', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }, { label: 'target' }),
+      makeEdge('e2', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }, {
+        label: 'branch',
+        toId: 'e1',
+        toAnchor: { x: 0.45, y: 0 }
+      })
+    ];
+
+    const preview = buildGeneratedReplacementPreview(base, generated);
+    const op = preview.patch.ops[0];
+    if (op.op !== 'replaceArtifact') throw new Error('expected replacement op');
+
+    const replacement = op.artifact as Artifact;
+    const target = replacement.edges.find((edge) => edge.label === 'target')!;
+    const branch = replacement.edges.find((edge) => edge.label === 'branch')!;
+    expect(target.id).not.toBe('e1');
+    expect(branch.toId).toBe(target.id);
+  });
+
 });

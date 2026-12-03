@@ -23,7 +23,7 @@ Start with the row matching the task. Do not read every design file by default.
 
 ## Non-negotiable implementation rules
 
-1. Keep tools minimal: Select, Shape, Arrow, Erase, Text.
+1. Keep tools minimal: Select, Arrow, Shape, Erase, Text, Line.
 2. One completed stroke produces at most one primary object. Deterministic composition may consume a simple mark into an existing control or merge exactly three aligned divider lines into a menu icon.
 3. Recognition must be conservative. Ambiguous strokes remain annotations.
 4. Do not copy external recognizer implementations, gesture templates, visual designs, or interactions verbatim.

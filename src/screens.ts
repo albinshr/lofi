@@ -96,8 +96,8 @@ export function expandScreenSelection(artifact: Artifact, selection: string[]): 
     const contentIds = new Set(screenContentNodeIds(artifact, id));
     for (const contentId of contentIds) expanded.add(contentId);
     for (const edge of artifact.edges) {
-      const fromInside = edge.fromId ? contentIds.has(edge.fromId) : pointInBounds(edge.from, screen.bounds);
-      const toInside = edge.toId ? contentIds.has(edge.toId) : pointInBounds(edge.to, screen.bounds);
+      const fromInside = endpointInsideScreen(artifact, edge, edge.fromId, edge.from, id, contentIds);
+      const toInside = endpointInsideScreen(artifact, edge, edge.toId, edge.to, id, contentIds);
       if ((!edge.fromId && fromInside) || (!edge.toId && toInside) || (fromInside && toInside)) expanded.add(edge.id);
     }
   }
@@ -142,14 +142,19 @@ export function duplicateScreen(artifact: Artifact, screenId: string): { artifac
     else if (idMap.has(copiedNode.parentId)) copiedNode.parentId = idMap.get(copiedNode.parentId)!;
   }
 
+  const sourceEdges = artifact.edges.filter((sourceEdge) => edgeInsideScreen(artifact, sourceEdge, screenId, new Set(sourceContentIds)));
+  const edgeIdMap = new Map<string, string>();
+  for (const sourceEdge of sourceEdges) {
+    edgeIdMap.set(sourceEdge.id, allocateEdgeId(next));
+  }
+
   const copiedEdgeIds: string[] = [];
-  for (const sourceEdge of artifact.edges) {
-    if (!edgeInsideScreen(artifact, sourceEdge, screenId, new Set(sourceContentIds))) continue;
-    const copiedEdgeId = allocateEdgeId(next);
+  for (const sourceEdge of sourceEdges) {
+    const copiedEdgeId = edgeIdMap.get(sourceEdge.id)!;
     const copiedEdge = structuredClone(sourceEdge);
     copiedEdge.id = copiedEdgeId;
-    copiedEdge.fromId = copiedEdge.fromId ? idMap.get(copiedEdge.fromId) ?? null : null;
-    copiedEdge.toId = copiedEdge.toId ? idMap.get(copiedEdge.toId) ?? null : null;
+    copiedEdge.fromId = copiedEdge.fromId ? idMap.get(copiedEdge.fromId) ?? edgeIdMap.get(copiedEdge.fromId) ?? null : null;
+    copiedEdge.toId = copiedEdge.toId ? idMap.get(copiedEdge.toId) ?? edgeIdMap.get(copiedEdge.toId) ?? null : null;
     copiedEdge.from = offsetPoint(copiedEdge.from, dx, dy);
     copiedEdge.to = offsetPoint(copiedEdge.to, dx, dy);
     next.edges.push(copiedEdge);
@@ -167,12 +172,35 @@ function boundsWithin(outer: Bounds, inner: Bounds): boolean {
   return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 }
 
-function edgeInsideScreen(artifact: Artifact, edge: SceneEdge, screenId: string, contentIds: Set<string>): boolean {
+function edgeInsideScreen(artifact: Artifact, edge: SceneEdge, screenId: string, contentIds: Set<string>, visiting: Set<string> = new Set()): boolean {
+  const screen = artifact.nodes.find((node) => node.id === screenId);
+  if (!screen || visiting.has(edge.id)) return false;
+  visiting.add(edge.id);
+  const fromInside = endpointInsideScreen(artifact, edge, edge.fromId, edge.from, screenId, contentIds, visiting);
+  const toInside = endpointInsideScreen(artifact, edge, edge.toId, edge.to, screenId, contentIds, visiting);
+  visiting.delete(edge.id);
+  return fromInside && toInside;
+}
+
+function endpointInsideScreen(
+  artifact: Artifact,
+  edge: SceneEdge,
+  endpointId: string | null,
+  fallbackPoint: Point,
+  screenId: string,
+  contentIds: Set<string>,
+  visiting: Set<string> = new Set()
+): boolean {
   const screen = artifact.nodes.find((node) => node.id === screenId);
   if (!screen) return false;
-  const fromInside = edge.fromId ? contentIds.has(edge.fromId) : pointInBounds(edge.from, screen.bounds);
-  const toInside = edge.toId ? contentIds.has(edge.toId) : pointInBounds(edge.to, screen.bounds);
-  return fromInside && toInside;
+  if (!endpointId) return pointInBounds(fallbackPoint, screen.bounds);
+  if (contentIds.has(endpointId)) return true;
+  const targetEdge = artifact.edges.find((entry) => entry.id === endpointId);
+  if (!targetEdge) return false;
+  visiting.add(edge.id);
+  const inside = edgeInsideScreen(artifact, targetEdge, screenId, contentIds, visiting);
+  visiting.delete(edge.id);
+  return inside;
 }
 
 function offsetBounds(bounds: Bounds, dx: number, dy: number): Bounds {

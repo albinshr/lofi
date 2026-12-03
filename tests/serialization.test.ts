@@ -69,6 +69,21 @@ describe('compact scene serialization', () => {
     expect(parsed.edges[0].toAnchor).toEqual({ x: 0.02, y: 0.2 });
   });
 
+  it('round-trips arrow-to-arrow endpoint references and parametric anchors', () => {
+    const artifact = createArtifact('design');
+    artifact.edges = [
+      makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }),
+      makeEdge('branch', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }, {
+        toId: 'target',
+        toAnchor: { x: 0.45, y: 0 }
+      })
+    ];
+
+    const parsed = parseArtifact(serializeArtifact(artifact));
+    expect(parsed.edges[1].toId).toBe('target');
+    expect(parsed.edges[1].toAnchor).toEqual({ x: 0.45, y: 0 });
+  });
+
   it('stores token names rather than raw colors', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [makeNode('n1', 'box', { x: 0, y: 0, width: 24, height: 24 }, { style: { stroke: 'ink', fill: 'paper' } })];

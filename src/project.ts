@@ -147,8 +147,8 @@ function rebaseGeneratedArtifactIds(base: Artifact, generated: Artifact, reserve
     if (node.parentId) node.parentId = nodeIds.get(node.parentId) ?? node.parentId;
   }
   for (const edge of replacement.edges) {
-    if (edge.fromId) edge.fromId = nodeIds.get(edge.fromId) ?? edge.fromId;
-    if (edge.toId) edge.toId = nodeIds.get(edge.toId) ?? edge.toId;
+    if (edge.fromId) edge.fromId = nodeIds.get(edge.fromId) ?? edgeIds.get(edge.fromId) ?? edge.fromId;
+    if (edge.toId) edge.toId = nodeIds.get(edge.toId) ?? edgeIds.get(edge.toId) ?? edge.toId;
   }
   for (const note of notes) {
     note.targetIds = note.targetIds.map((targetId) => nodeIds.get(targetId) ?? edgeIds.get(targetId) ?? targetId);

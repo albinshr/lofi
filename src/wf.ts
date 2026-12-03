@@ -1,8 +1,9 @@
+import { hasEdgeEndpointCycle } from './geometry';
 import { hydrateCompactArtifact, type CompactArtifact, type CompactEdge, type CompactNode } from './serialization';
 import type { Artifact, Intent, Point, Primitive, SceneEdge, SceneNode, Source, Status } from './types';
 
 const HEADER = '!wf 1';
-const PRIMITIVES = new Set<Primitive>(['box', 'ellipse', 'text', 'image', 'path', 'group']);
+const PRIMITIVES = new Set<Primitive>(['box', 'ellipse', 'diamond', 'parallelogram', 'document', 'database', 'text', 'image', 'path', 'group']);
 const SOURCES = new Set<Source>(['user', 'agent', 'template']);
 const STATUSES = new Set<Status>(['draft', 'proposed', 'refined']);
 const INTENTS = new Set<Intent>(['artifact', 'command', 'parameter', 'target', 'context', 'unknown']);
@@ -409,14 +410,16 @@ function validateWfArtifact(artifact: Artifact): void {
     objectIds.add(note.id);
   }
   const nodeIds = new Set(artifact.nodes.map((node) => node.id));
+  const endpointTargetIds = new Set([...artifact.nodes.map((node) => node.id), ...artifact.edges.map((edge) => edge.id)]);
   for (const node of artifact.nodes) {
     if (node.parentId && !nodeIds.has(node.parentId)) throw new Error(`.wf artifact has dangling parent ${node.parentId} on node ${node.id}`);
   }
   for (const edge of artifact.edges) {
-    if ((edge.fromId && !nodeIds.has(edge.fromId)) || (edge.toId && !nodeIds.has(edge.toId))) {
+    if ((edge.fromId && !endpointTargetIds.has(edge.fromId)) || (edge.toId && !endpointTargetIds.has(edge.toId))) {
       throw new Error(`.wf artifact has dangling endpoint on edge ${edge.id}`);
     }
   }
+  if (hasEdgeEndpointCycle(artifact)) throw new Error('.wf artifact has cyclic edge endpoint references');
 }
 
 function parseOptions(fields: string[], context: string): OptionEntries {

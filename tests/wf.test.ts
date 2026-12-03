@@ -130,6 +130,44 @@ describe('.wf serialization', () => {
   });
 
 
+  it('round-trips arrow-to-arrow endpoint references and parametric anchors', () => {
+    const artifact = createArtifact('design', 'Branching arrows', false);
+    artifact.edges = [
+      makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }),
+      makeEdge('branch', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }, {
+        toId: 'target',
+        toAnchor: { x: 0.45, y: 0 }
+      })
+    ];
+
+    const parsed = parseWf(serializeWf(artifact));
+    expect(parsed.edges[1].toId).toBe('target');
+    expect(parsed.edges[1].toAnchor).toEqual({ x: 0.45, y: 0 });
+  });
+
+  it('rejects cyclic arrow-to-arrow endpoint references', () => {
+    const artifact = createArtifact('design', 'Cyclic arrows', false);
+    artifact.edges = [
+      makeEdge('e1', 'arrow', { x: 0, y: 0 }, { x: 100, y: 0 }, { toId: 'e2', toAnchor: { x: 0.5, y: 0 } }),
+      makeEdge('e2', 'arrow', { x: 100, y: 0 }, { x: 100, y: 100 }, { toId: 'e1', toAnchor: { x: 0.5, y: 0 } })
+    ];
+
+    expect(() => parseWf(serializeWf(artifact))).toThrow('cyclic edge endpoint');
+  });
+
+  it('round-trips flowchart and database primitives', () => {
+    const artifact = createArtifact('design', 'Flow primitives', false);
+    artifact.nodes = [
+      makeNode('decision', 'diamond', { x: 0, y: 0, width: 120, height: 80 }),
+      makeNode('io', 'parallelogram', { x: 140, y: 0, width: 140, height: 80 }),
+      makeNode('doc', 'document', { x: 300, y: 0, width: 140, height: 90 }),
+      makeNode('db', 'database', { x: 460, y: 0, width: 120, height: 100 })
+    ];
+
+    const parsed = parseWf(serializeWf(artifact));
+    expect(parsed.nodes.map((node) => node.primitive)).toEqual(['diamond', 'parallelogram', 'document', 'database']);
+  });
+
   it('round-trips tablet artifacts and control state', () => {
     const artifact = createArtifact('tablet', 'Tablet demo', false);
     artifact.nodes = [makeNode('switch', 'box', { x: 24, y: 80, width: 64, height: 32 }, { role: 'toggle', state: 'on' })];

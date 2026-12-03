@@ -39,7 +39,7 @@ export interface ImportedSceneInput {
   edges?: ImportedEdgeInput[];
 }
 
-const PRIMITIVES = new Set<Primitive>(['box', 'ellipse', 'text', 'image', 'path', 'group']);
+const PRIMITIVES = new Set<Primitive>(['box', 'ellipse', 'diamond', 'parallelogram', 'document', 'database', 'text', 'image', 'path', 'group']);
 const TEMPLATES = new Set<TemplateKind>(['mobile', 'tablet', 'desktop', 'design']);
 const KINDS = new Set<ArtifactKind>(['ui-wireframe', 'architecture', 'flow', 'design-doc', 'ai-rd-system', 'mixed']);
 

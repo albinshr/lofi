@@ -26,7 +26,9 @@
   await settle();
   check(!document.querySelector('.empty-state'), 'Draw with Shape should dismiss the empty-state overlay so drawing is possible');
 
-  button('Add mobile screen').click();
+  button('Choose screen type').click();
+  await settle();
+  document.querySelector('[data-screen-menu-item="mobile"]').click();
   await settle();
   check(scene().nodes.length > 0, 'manual screen insertion should create content');
   check(Boolean(button('Approve first version')), 'manual content without history should expose first-version approval');
@@ -107,7 +109,9 @@
   check(controls().textContent.includes('approved'), 'approved state should be visible in the readout');
   check(host.summary().versions.workingCopyMatchesApproved === true, 'summary should report a clean approval');
 
-  button('Add mobile screen').click();
+  button('Choose screen type').click();
+  await settle();
+  document.querySelector('[data-screen-menu-item="mobile"]').click();
   await settle();
   check(controls().textContent.includes('working copy · unversioned edits based on v2'), `manual edit should expose dirty working-copy state, got: ${controls().textContent}`);
 

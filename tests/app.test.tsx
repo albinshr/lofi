@@ -25,11 +25,20 @@ describe('minimal app shell', () => {
 
     expect(markup).toContain('aria-label="Select (V)"');
     expect(markup).toContain('aria-label="Shape (D)"');
+    expect(markup).toContain('data-shape-variant="square"');
     expect(markup).toContain('aria-label="Erase (E)"');
     expect(markup).toContain('Toggle autosnap');
-    expect(markup).toContain('Add mobile screen');
-    expect(markup).toContain('Add tablet screen');
-    expect(markup).toContain('Add desktop screen');
+    expect(markup).toContain('aria-label="Line (L)"');
+    expect(markup).toContain('data-screen-kind="desktop"');
+    expect(markup).toContain('aria-label="Choose screen type"');
+    expect(markup.indexOf('Fit content')).toBeLessThan(markup.indexOf('Toggle autosnap'));
+    expect(markup.indexOf('Toggle autosnap')).toBeLessThan(markup.indexOf('aria-label="Select (V)"'));
+    expect(markup.indexOf('aria-label="Select (V)"')).toBeLessThan(markup.indexOf('aria-label="Arrow (A)"'));
+    expect(markup.indexOf('aria-label="Arrow (A)"')).toBeLessThan(markup.indexOf('aria-label="Shape (D)"'));
+    expect(markup.indexOf('aria-label="Shape (D)"')).toBeLessThan(markup.indexOf('aria-label="Erase (E)"'));
+    expect(markup.indexOf('aria-label="Erase (E)"')).toBeLessThan(markup.indexOf('aria-label="Text (T)"'));
+    expect(markup.indexOf('aria-label="Text (T)"')).toBeLessThan(markup.indexOf('aria-label="Line (L)"'));
+    expect(markup.indexOf('aria-label="Line (L)"')).toBeLessThan(markup.indexOf('aria-label="Add desktop screen"'));
     expect(markup).toContain('data-camera-zoom="0.6"');
     expect(markup).not.toContain('New page');
     expect(markup).not.toContain('Delete page');
@@ -45,7 +54,7 @@ describe('minimal app shell', () => {
     expect(markup).not.toContain('agent-panel');
     expect(markup).toContain('Sketch the idea. Keep the structure editable.');
     expect(markup).toContain('No design-tool knowledge required');
-    expect(markup).toContain('Draw rough boxes with D, arrows with A, and add text with T');
+    expect(markup).toContain('Draw rough boxes with D, arrows with A, lines with L, and add text with T');
     expect(markup).not.toContain('edit with T');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">V<');
     expect(markup).toContain('class="shortcut-badge" aria-hidden="true">D<');
@@ -66,6 +75,15 @@ describe('minimal app shell', () => {
     expect(markup).toContain('Start mobile screen');
     expect(markup).toContain('Draw with Shape');
     expect(markup).not.toContain('version-controls');
+  });
+
+  it('uses the remembered screen kind as the main screen action default', () => {
+    stubStorage({ 'wireframe.screen-kind': 'mobile' });
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).toContain('data-screen-kind="mobile"');
+    expect(markup).toContain('aria-label="Add mobile screen"');
+    expect(markup).not.toContain('aria-label="Add desktop screen"');
   });
 
   it('does not render the empty-state overlay after its first dismissal is stored', () => {

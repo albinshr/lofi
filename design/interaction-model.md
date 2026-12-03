@@ -19,13 +19,14 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 
 ### Drawing
 
-- Drag with Shape to create a rough shape or control.
-- Release to snap it.
+- Drag with Shape to create a rough shape or control, then release to snap it.
+- Click the active Shape toolbar button to choose Square, Rectangle, Start/End, Ellipse, Decision, Input/Output, Document, or Database. A click inserts the selected variant at its fixed scene-unit default size; a mostly straight drag constructs it from the drag bounds. Recognition still handles freehand strokes.
+- Drag with Line to create a nondirectional straight edge. Use Arrow when direction is meaningful.
 - On trackpads, enable Click draw: click once to start, move without holding the button, then click again to finish. `Escape` cancels the active stroke.
 - Slow mouse/trackpad input receives light adaptive smoothing. Raw strokes remain local debugging data.
 - Use Arrow, or draw a small head at the end of the same line stroke with Shape, to make an arrow.
-- Draw a straight connector from one screen or independent object to another to make a directional flow arrow; connector dots preview the attachment points before release.
-- Connected endpoints keep normalized cardinal attachment anchors, so moving or resizing a shape preserves the chosen side at its midpoint.
+- Draw a straight connector from one screen, independent object, or existing edge to another to make a directional flow arrow; connector dots preview the attachment points before release.
+- Connected endpoints keep normalized attachment anchors: cardinal edge-midpoint anchors on shapes and parametric positions on target edges. Target geometry changes preserve the chosen attachment semantics.
 
 ### Text
 
@@ -44,7 +45,7 @@ Drawing, editing, navigation, shortcuts, and pointer behavior.
 - Dragging a screen frame moves the objects contained in that frame.
 - Drag corner handles resizes it. Screen frames keep fixed template dimensions.
 - Hovering or selecting a connectable object reveals cardinal midpoint connector handles. Dragging a midpoint handle starts an arrow from that exact anchor; dropping near another object snaps the arrow to that object's nearest cardinal anchor. Corner handles always remain resize handles.
-- Drag arrow endpoints to connect or disconnect them. Dropping near an object boundary snaps the endpoint to a cardinal attachment point as the object moves or resizes.
+- Drag arrow endpoints to connect or disconnect them. Dropping near an object boundary snaps the endpoint to a cardinal attachment point as the object moves or resizes. Dropping near another edge attaches the endpoint to the nearest point on that edge; targets that would create cyclic edge endpoint references are ignored.
 - `Delete` or `Backspace` removes selected objects.
 - Erase removes drawn objects and edges, but never screen frames.
 - The small close control next to a screen frame's label removes the frame and contained objects; drawing an X remains ordinary ink.
@@ -90,7 +91,7 @@ The default board is unbounded. There is no fixed artboard edge. Mobile, tablet,
 ### Single board and screen frames
 
 - The artifact is one infinite board. There are no page creation, deletion, or switching controls.
-- Mobile, tablet, and desktop controls insert fixed-size placeholder frames near the current viewport center, then fit the camera so the screen arrangement is visible.
+- The screen split button inserts the remembered mobile, tablet, or desktop frame near the current viewport center, then fits the camera so the screen arrangement is visible. Its menu chooses a different screen type and remembers that choice for the main button.
 - Screen frames are content containers inside the board, not pages.
 
 ### Navigation
@@ -107,7 +108,7 @@ The default board is unbounded. There is no fixed artboard edge. Mobile, tablet,
 
 ### Shortcuts
 
-Tool and autosnap buttons carry a tiny corner letter showing their key, so shortcuts are discoverable without opening documentation. The toolbar **?** button opens a compact shortcut guide.
+Tool and autosnap buttons carry a tiny corner letter showing their key, so shortcuts are discoverable without opening documentation. Toolbar order is **Fit**, autosnap, Select, Arrow, Shape, Erase, Text, Line, the screen split button, then the shortcut guide. The toolbar **?** button opens a compact shortcut guide.
 
 | Action | Shortcut |
 |---|---|
@@ -115,6 +116,7 @@ Tool and autosnap buttons carry a tiny corner letter showing their key, so short
 | Shape | `D` |
 | Arrow | `A` |
 | Erase | `E` |
+| Line | `L` |
 | Text | `T`, then click or press `Enter` for viewport-center insertion |
 | Focus previous/next object | `[` / `]` |
 | Select focused object | `Enter` or `Space` |

@@ -125,4 +125,22 @@ describe('screen frames for flow wireframes', () => {
     expect(next.nodes.some((node) => node.id === copiedEdge.fromId)).toBe(true);
     expect(next.nodes.some((node) => node.id === copiedEdge.toId)).toBe(true);
   });
+  it('duplicates contained edge-to-edge connections with remapped target ids', () => {
+    const { artifact, screenId } = artifactWithScreen('desktop');
+    artifact.edges.push(makeEdge('target', 'arrow', { x: 200, y: 300 }, { x: 400, y: 300 }, { label: 'target' }));
+    artifact.edges.push(makeEdge('branch', 'arrow', { x: 250, y: 400 }, { x: 300, y: 305 }, {
+      label: 'branch',
+      toId: 'target',
+      toAnchor: { x: 0.5, y: 0 }
+    }));
+
+    const result = duplicateScreen(artifact, screenId);
+    expect(result).not.toBeNull();
+    const targetCopy = result!.artifact.edges.find((edge) => edge.label === 'target' && edge.id !== 'target');
+    const branchCopy = result!.artifact.edges.find((edge) => edge.label === 'branch' && edge.id !== 'branch');
+
+    expect(targetCopy).toBeDefined();
+    expect(branchCopy?.toId).toBe(targetCopy?.id);
+  });
+
 });

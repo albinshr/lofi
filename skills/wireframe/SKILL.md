@@ -62,7 +62,7 @@ Patch operations currently supported by the canvas runtime are:
 - `move`: `{ op: "move", id, x, y }`
 - `resize`: `{ op: "resize", id, width, height }`
 - `set`: `{ op: "set", id, field: "role" | "label" | "status" | "intent", value }`
-- `connect`: `{ op: "connect", edge, from?, to? }`
+- `connect`: `{ op: "connect", edge, from?, to? }`; `from` and `to` may be node IDs or edge IDs. Edge-to-edge endpoint references must stay acyclic.
 - `addNode`, `addEdge`, `remove`, and `replaceArtifact`
 
 Prefer targeted operations. Use unique IDs for additions and never reuse existing IDs. If you are unsure how to construct a complete valid node or edge, use the `.wf` round-trip instead of guessing.

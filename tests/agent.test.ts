@@ -259,6 +259,21 @@ describe('deterministic mock agent', () => {
     expect(artifact).toEqual(before);
   });
 
+  it('accepts edge endpoint references and rejects cyclic edge attachments in patches', () => {
+    const artifact = createArtifact('design');
+    artifact.edges = [makeEdge('e1', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 })];
+    const branch = makeEdge('e2', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }, {
+      toId: 'e1',
+      toAnchor: { x: 0.45, y: 0 }
+    });
+
+    const patched = applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'addEdge', edge: branch }] });
+    expect(patched.edges[1].toId).toBe('e1');
+
+    const cyclic = makeEdge('e3', 'arrow', { x: 0, y: 0 }, { x: 20, y: 20 }, { fromId: 'e3' });
+    expect(() => applyPatch(artifact, { baseRev: artifact.rev, ops: [{ op: 'addEdge', edge: cyclic }] })).toThrow('cyclic edge endpoint');
+  });
+
   it('rejects duplicate cross-namespace ids and dangling references in incremental patches', () => {
     const artifact = createArtifact('design');
     artifact.nodes = [makeNode('n1', 'box', { x: 10, y: 10, width: 96, height: 72 })];

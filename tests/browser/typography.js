@@ -22,7 +22,9 @@
   check(Boolean(emptyBrand), 'empty-state brand missing');
   check(emptyBrand && getComputedStyle(emptyBrand).fontFamily === bodyFont, `empty-state brand should keep the hand font: ${emptyBrand && getComputedStyle(emptyBrand).fontFamily} vs ${bodyFont}`);
 
-  document.querySelector('[aria-label="Add mobile screen"]').click();
+  document.querySelector('[aria-label="Choose screen type"]').click();
+  await settle();
+  document.querySelector('[data-screen-menu-item="mobile"]').click();
   await settle();
   const sceneText = document.querySelector('.scene-svg text');
   check(Boolean(sceneText), 'scene text missing');
