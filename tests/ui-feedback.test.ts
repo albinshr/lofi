@@ -194,4 +194,12 @@ describe('UI feedback refinement', () => {
     expect(addOp && addOp.op === 'addNode' ? addOp.node.parentId : '').toBe(list.id);
   });
 
+
+  it('interprets should-be phrasing as resize feedback', () => {
+    const scene = artifact();
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const preview = buildFeedbackRefinement(scene, 'the detail panel should be bigger');
+    expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === detail.id)).toBe(true);
+  });
+
 });

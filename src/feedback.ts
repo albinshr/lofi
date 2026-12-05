@@ -369,7 +369,8 @@ function parseUiCorrections(
     }
   }
 
-  const resizeMatch = /\bmake\s+((?:the\s+)?[^,.!?]+?)\s+(taller|shorter|wider|narrower|bigger|smaller)(?:\s*[.!?]?\s*$)/i.exec(text);
+  const resizeMatch = /\bmake\s+((?:the\s+)?[^,.!?]+?)\s+(taller|shorter|wider|narrower|bigger|smaller)(?:\s*[.!?]?\s*$)/i.exec(text)
+    ?? /^((?:the\s+)?[^,.!?]+?)\s+(?:should|needs to|has to|must)\s+be\s+(taller|shorter|wider|narrower|bigger|smaller)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (resizeMatch) {
     const resolution = resolveUiTarget(artifact, resizeMatch[1]);
     if (resolution.ambiguous) {
