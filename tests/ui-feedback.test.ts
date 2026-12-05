@@ -388,4 +388,28 @@ describe('UI feedback refinement', () => {
     expect(movedChild.bounds.y).toBe(child.bounds.y + dy);
   });
 
+
+  it('does not reparent into a container removed by the same feedback', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const preview = buildFeedbackRefinement(scene, 'move the close button into the customer context panel and remove the customer context panel');
+
+    const applied = applyPatch(scene, preview.patch);
+    const archive = applied.nodes.find((node) => node.id === closeBtn.id);
+    if (archive) {
+      const parentGone = !applied.nodes.some((node) => node.id === archive.parentId);
+      expect(parentGone).toBe(false);
+    }
+  });
+
+
+  it('splits compound instructions at and-then conjunctions', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const preview = buildFeedbackRefinement(scene, 'make the review queue taller and then remove the close button');
+
+    expect(preview.patch.ops.some((op) => op.op === 'resize')).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id)).toBe(true);
+  });
+
 });

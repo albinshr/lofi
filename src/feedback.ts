@@ -102,6 +102,7 @@ export function buildFeedbackRefinement(artifact: Artifact, feedback: string): R
     }
     const removedIds = new Set(ops.filter((op) => op.op === 'remove').map((op) => op.id));
     if (removedIds.size > 0) {
+      const orphanedMoves = new Set<string>();
       for (let index = ops.length - 1; index >= 0; index -= 1) {
         const op = ops[index];
         if (op.op === 'addNode' && op.node.parentId && removedIds.has(op.node.parentId)) {
@@ -110,6 +111,19 @@ export function buildFeedbackRefinement(artifact: Artifact, feedback: string): R
           if (orphanIndex >= 0) addedNodes.splice(orphanIndex, 1);
           usedNodeIds.delete(op.node.id);
           uncertainty.push(`skipped adding ${op.node.label || op.node.id}: its container is removed by the same feedback`);
+        }
+        if (op.op === 'set' && op.field === 'parentId' && removedIds.has(op.value)) {
+          ops.splice(index, 1);
+          orphanedMoves.add(op.id);
+          uncertainty.push(`skipped moving ${op.id} into a container removed by the same feedback`);
+        }
+      }
+      if (orphanedMoves.size > 0) {
+        for (let index = ops.length - 1; index >= 0; index -= 1) {
+          const op = ops[index];
+          if (op.op === 'move' && orphanedMoves.has(op.id) && !ops.some((other) => other.op === 'set' && other.id === op.id && other.field === 'parentId')) {
+            ops.splice(index, 1);
+          }
         }
       }
     }
@@ -332,7 +346,7 @@ function splitFeedbackClauses(text: string): string[] {
   const sentences = text.split(/[;.!?]+/).map((clause) => clause.trim()).filter(Boolean);
   const clauses: string[] = [];
   for (const sentence of sentences) {
-    const parts = sentence.split(/\s+and\s+(?=(?:also\s+)?(?:remove|delete|move|make|add|swap|duplicate|rename)\b)/i);
+    const parts = sentence.split(/\s+and\s+(?=(?:also\s+|then\s+)?(?:remove|delete|move|make|add|swap|duplicate|rename|connect)\b)/i);
     for (const part of parts) {
       const trimmed = part.trim().replace(/^and\s+/i, '');
       if (trimmed) clauses.push(trimmed);
