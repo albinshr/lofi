@@ -544,4 +544,16 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === list.id)).toBe(true);
   });
 
+
+  it('interprets should-connect phrasing as connect intent', () => {
+    const scene = artifact();
+    const escalate = scene.nodes.find((node) => node.role === 'button' && node.label.startsWith('Escalate'))!;
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'the escalate button should connect to the review queue');
+
+    expect(preview.patch.ops.some((op) => op.op === 'addEdge')).toBe(true);
+    const applied = applyPatch(scene, preview.patch);
+    expect(applied.edges.some((edge) => edge.fromId === escalate.id && edge.toId === list.id)).toBe(true);
+  });
+
 });

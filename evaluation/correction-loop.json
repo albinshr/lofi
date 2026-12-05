@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T10:14:34.652Z",
+  "generatedAt": "2026-12-05T10:16:55.919Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -113,11 +113,81 @@
           "probe": "rename Close to Close ticket",
           "ops": 1,
           "accurate": true
+        },
+        {
+          "probe": "shrink the detail panel",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "widen the review queue",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "remove the close button and the search",
+          "ops": 2,
+          "accurate": true
+        },
+        {
+          "probe": "the detail panel is too narrow",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "the cards look cramped",
+          "ops": 5,
+          "accurate": true
+        },
+        {
+          "probe": "the search should be below the review queue",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "I want the review queue to be wider",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "get rid of the close button",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "shift the review queue to the left",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "could you make the review queue taller please",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "remove the close button, move the search below the review queue",
+          "ops": 2,
+          "accurate": true
+        },
+        {
+          "probe": "the escalate button should connect to the review queue",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "make the review queue bigger and the detail panel smaller",
+          "ops": 2,
+          "accurate": true
+        },
+        {
+          "probe": "move the ticket detail into the customer context panel",
+          "ops": 9,
+          "accurate": true
         }
       ],
-      "interpreted": 14,
-      "accurateTargets": 14,
-      "total": 14
+      "interpreted": 28,
+      "accurateTargets": 28,
+      "total": 28
     }
   },
   "fixtures": [

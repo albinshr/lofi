@@ -124,7 +124,21 @@ try {
     { text: 'connect the close button to the review queue', op: 'addEdge' },
     { text: 'remove the second card', op: 'remove', role: 'card' },
     { text: 'make the cards taller', op: 'resize', role: 'card' },
-    { text: 'rename Close to Close ticket', op: 'set', role: 'button', label: 'Close' }
+    { text: 'rename Close to Close ticket', op: 'set', role: 'button', label: 'Close' },
+    { text: 'shrink the detail panel', op: 'resize', role: 'content.panel' },
+    { text: 'widen the review queue', op: 'resize', role: 'list' },
+    { text: 'remove the close button and the search', op: 'remove', role: 'button', label: 'Close' },
+    { text: 'the detail panel is too narrow', op: 'resize', role: 'content.panel' },
+    { text: 'the cards look cramped', op: 'resize', role: 'card' },
+    { text: 'the search should be below the review queue', op: 'move', role: 'input' },
+    { text: 'I want the review queue to be wider', op: 'resize', role: 'list' },
+    { text: 'get rid of the close button', op: 'remove', role: 'button', label: 'Close' },
+    { text: 'shift the review queue to the left', op: 'move', role: 'list' },
+    { text: 'could you make the review queue taller please', op: 'resize', role: 'list' },
+    { text: 'remove the close button, move the search below the review queue', op: 'remove', role: 'button', label: 'Close' },
+    { text: 'the escalate button should connect to the review queue', op: 'addEdge' },
+    { text: 'make the review queue bigger and the detail panel smaller', op: 'resize', role: 'list' },
+    { text: 'move the ticket detail into the customer context panel', op: 'set', role: 'content.panel' }
   ];
   const probeResults = correctionProbes.map((probe) => {
     const preview = buildFeedbackRefinement(support, probe.text);

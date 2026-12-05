@@ -35,8 +35,8 @@ These are serialization-size estimates (UTF-8 bytes / 4), not vendor tokenizer c
 | Intent-note targets preserved | yes |
 | Preview provenance complete | yes |
 | High-severity findings on generated scene | 0 |
-| Correction interpretation coverage | 14/14 probes stage operations |
-| Target-selection accuracy | 14/14 probes hit the intended target (positioning target: 90%) |
+| Correction interpretation coverage | 28/28 probes stage operations |
+| Target-selection accuracy | 28/28 probes hit the intended target (positioning target: 90%) |
 | AI R&D fixture | 8 nodes, 8 edges |
 
 ## Status

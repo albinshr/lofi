@@ -407,6 +407,10 @@ function parseUiCorrections(
     }
   }
 
+  const shouldConnect = /^((?:the\s+)?[^,.!?]+?)\s+should\s+connect\s+to\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (shouldConnect) {
+    text = `connect ${shouldConnect[1]} to ${shouldConnect[2]}`;
+  }
   const shiftMove = /^shift\s+(.+)$/i.exec(text);
   if (shiftMove) {
     text = `move ${shiftMove[1]}`;
