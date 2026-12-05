@@ -44,6 +44,7 @@
     edges: [{ id: 'cta-flow', fromId: 'cta', toId: 'screen', role: 'opens' }]
   });
   check(staged.ok, `replacement staging failed: ${staged.message}`);
+  await waitFor(() => Boolean(document.querySelector('.preview-panel')));
   const panelText = document.querySelector('.preview-panel')?.textContent ?? '';
   check(panelText.includes('imported scene: “Tiny mobile”'), 'replacement preview mislabels compact scene input');
   check(panelText.includes('incoming UI wireframe: “Tiny mobile” (mobile, 2 nodes and 1 edge)'), 'replacement preview does not summarize the incoming artifact');
@@ -91,6 +92,7 @@
     edges: [{ id: 'desktop-flow', fromId: 'desktop-cta', toId: 'desktop-screen', role: 'opens' }]
   });
   check(reverse.ok, `mobile-to-desktop replacement staging failed: ${reverse.message}`);
+  await waitFor(() => Boolean(document.querySelector('[data-replacement-preview="true"]')));
   const reverseGhost = document.querySelector('[data-replacement-preview="true"]');
   check(Boolean(reverseGhost), 'mobile-to-desktop replacement does not render incoming geometry before apply');
   const desktopFrameGhost = document.querySelector('[data-replacement-node="desktop-screen"]');
