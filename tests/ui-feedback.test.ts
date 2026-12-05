@@ -159,4 +159,39 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === list.id)).toBe(true);
   });
 
+
+  it('resolves search bar references to the search input', () => {
+    const scene = artifact();
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const preview = buildFeedbackRefinement(scene, 'delete the search bar');
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === search.id)).toBe(true);
+  });
+
+  it('renames the semantic object when a label is shared with captions', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'rename "Review queue" to "Triage"');
+    expect(preview.patch.ops.some((op) => op.op === 'set' && op.id === list.id)).toBe(true);
+  });
+
+  it('resizes both dimensions for bigger and smaller', () => {
+    const scene = artifact();
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const preview = buildFeedbackRefinement(scene, 'make the detail panel bigger');
+    const resizeOp = preview.patch.ops.find((op) => op.op === 'resize' && op.id === detail.id);
+    expect(resizeOp && resizeOp.op === 'resize' ? resizeOp.width : 0).toBeGreaterThan(detail.bounds.width);
+    expect(resizeOp && resizeOp.op === 'resize' ? resizeOp.height : 0).toBeGreaterThan(detail.bounds.height);
+  });
+
+  it('adds typed controls with adjective labels to referenced parents', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'add a filter dropdown to the review queue');
+
+    const addOp = preview.patch.ops.find((op) => op.op === 'addNode');
+    expect(addOp && addOp.op === 'addNode' ? addOp.node.role : '').toBe('dropdown');
+    expect(addOp && addOp.op === 'addNode' ? addOp.node.label : '').toBe('Filter');
+    expect(addOp && addOp.op === 'addNode' ? addOp.node.parentId : '').toBe(list.id);
+  });
+
 });

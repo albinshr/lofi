@@ -158,13 +158,29 @@ function parseRename(
   if (!match) return;
   const [, fromLabel, toLabel] = match;
   const matches = artifact.nodes.filter((node) => node.label.toLowerCase() === fromLabel.toLowerCase());
-  if (matches.length !== 1) {
-    uncertainty.push(`rename source “${fromLabel}” is not unique; no label changed`);
+  if (matches.length === 0) {
+    uncertainty.push(`rename source “${fromLabel}” not found; no label changed`);
     return;
   }
-  ops.push({ op: 'set', id: matches[0].id, field: 'label', value: toLabel });
-  targets.add(matches[0].id);
-  changes.push(`renamed ${matches[0].id} to “${toLabel}”`);
+  let target = matches[0];
+  if (matches.length > 1) {
+    const scored = matches.map((node) => {
+      let score = 100;
+      if (node.role.startsWith('navigation.')) score -= 5;
+      if (node.primitive === 'text') score -= 10;
+      return { node, score };
+    });
+    const best = Math.max(...scored.map((entry) => entry.score));
+    const winners = scored.filter((entry) => entry.score === best);
+    if (winners.length !== 1) {
+      uncertainty.push(`rename source “${fromLabel}” is not unique; no label changed`);
+      return;
+    }
+    target = winners[0].node;
+  }
+  ops.push({ op: 'set', id: target.id, field: 'label', value: toLabel });
+  targets.add(target.id);
+  changes.push(`renamed ${target.id} to “${toLabel}”`);
 }
 
 function parseConnect(
@@ -199,11 +215,13 @@ function parseConnect(
 
 
 
-const UI_CONTROL_TYPES = new Set(['panel', 'button', 'field', 'dropdown', 'input', 'list', 'card', 'section']);
+const UI_CONTROL_TYPES = new Set(['panel', 'button', 'field', 'dropdown', 'input', 'list', 'card', 'section', 'search', 'title']);
 
 function roleMatchesUiType(role: string, type: string): boolean {
   if (type === 'panel') return role === 'content.panel' || role === 'section';
   if (type === 'field') return role === 'input' || role === 'dropdown';
+  if (type === 'search') return role === 'input';
+  if (type === 'title') return role === 'doc.title';
   return role === type;
 }
 
@@ -221,7 +239,7 @@ interface UiResolution {
 }
 
 function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
-  const phrase = normalizeUiWords(rawPhrase);
+  const phrase = normalizeUiWords(rawPhrase).replace(/\bsearch bar\b/g, 'search');
   if (!phrase) return {};
   const words = phrase.split(' ');
   const typeHint = UI_CONTROL_TYPES.has(words[words.length - 1]) ? words[words.length - 1] : null;
@@ -351,7 +369,7 @@ function parseUiCorrections(
     }
   }
 
-  const resizeMatch = /\bmake\s+((?:the\s+)?[^,.!?]+?)\s+(taller|shorter|wider|narrower)(?:\s*[.!?]?\s*$)/i.exec(text);
+  const resizeMatch = /\bmake\s+((?:the\s+)?[^,.!?]+?)\s+(taller|shorter|wider|narrower|bigger|smaller)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (resizeMatch) {
     const resolution = resolveUiTarget(artifact, resizeMatch[1]);
     if (resolution.ambiguous) {
@@ -360,8 +378,8 @@ function parseUiCorrections(
       uncertainty.push(`resize target “${resizeMatch[1].trim()}” not found in the scene`);
     } else {
       const direction = resizeMatch[2].toLowerCase();
-      const width = resolution.node.bounds.width + (direction === 'wider' ? 96 : direction === 'narrower' ? -96 : 0);
-      const height = resolution.node.bounds.height + (direction === 'taller' ? 48 : direction === 'shorter' ? -48 : 0);
+      const width = resolution.node.bounds.width + (direction === 'wider' ? 96 : direction === 'narrower' ? -96 : direction === 'bigger' ? Math.round(resolution.node.bounds.width * 0.2) : direction === 'smaller' ? -Math.round(resolution.node.bounds.width * 0.2) : 0);
+      const height = resolution.node.bounds.height + (direction === 'taller' ? 48 : direction === 'shorter' ? -48 : direction === 'bigger' ? Math.round(resolution.node.bounds.height * 0.2) : direction === 'smaller' ? -Math.round(resolution.node.bounds.height * 0.2) : 0);
       if (width < 24 || height < 24) {
         uncertainty.push(`resizing ${resolution.node.label || resolution.node.id} ${direction} would make it too small`);
       } else {
@@ -424,16 +442,16 @@ function parseUiCorrections(
     }
   }
 
-  const addControlMatch = /\badd\s+(?:a|an)\s+(button|input|field|dropdown|card)\s+(?:labeled|labelled|called|named)\s+["“]?([^"”,.!?]+?)["”]?\s+(?:to|into|in)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  const addControlMatch = /\badd\s+(?:a|an)\s+(?:(\w+)\s+)?(button|input|field|dropdown|card)\s+(?:(?:labeled|labelled|called|named)\s+["“]?([^"”,.!?]+?)["”]?\s+)?(?:to|into|in)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (addControlMatch) {
-    const resolution = resolveUiTarget(artifact, addControlMatch[3]);
+    const resolution = resolveUiTarget(artifact, addControlMatch[4]);
     if (resolution.ambiguous) {
       uncertainty.push('add target container is ambiguous; nothing added');
     } else if (!resolution.node) {
-      uncertainty.push(`add target container “${addControlMatch[3].trim()}” not found in the scene`);
+      uncertainty.push(`add target container “${addControlMatch[4].trim()}” not found in the scene`);
     } else {
-      const role = addControlMatch[1].toLowerCase() === 'field' ? 'input' : addControlMatch[1].toLowerCase();
-      const label = addControlMatch[2].trim();
+      const role = addControlMatch[2].toLowerCase() === 'field' ? 'input' : addControlMatch[2].toLowerCase();
+      const label = (addControlMatch[3] ?? addControlMatch[1] ?? role).trim().replace(/^\w/, (c) => c.toUpperCase());
       const container = resolution.node;
       const width = Math.min(220, container.bounds.width - 24);
       const node = makeNode(allocateNodeId(), 'box', {
