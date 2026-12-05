@@ -52,6 +52,7 @@ import { generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsit
 import { normalizeImportedScene } from './sceneimport';
 import { createAgentPacket, diffArtifacts, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions, type SceneDiff } from './serialization';
 import { parseWf, serializeWf } from './wf';
+import supportConsoleExampleWf from '../examples/support-console/approved-support-console.wf?raw';
 import { connectAgentBridge, type AgentBridgeEventSender, type AgentBridgeStatus } from './agentBridge';
 import type { WireframeHostApi, WireframeHostPatchExplanation, WireframeHostResult, WireframeHostSummary, WireframeHostViewport } from './host';
 
@@ -1856,6 +1857,18 @@ export default function App() {
     }
   }
 
+  function loadSupportConsoleExample(): void {
+    try {
+      const generated = parseWf(supportConsoleExampleWf);
+      generated.status = 'draft';
+      generated.metadata.importedVia = 'example';
+      const result = commitGeneratedArtifact(generated, `Loaded example: ${generated.title}`);
+      if (!result.ok) setAgentStatus(result.message, true);
+    } catch (error) {
+      setAgentStatus(error instanceof Error ? error.message : 'Could not load the example.', true);
+    }
+  }
+
   function replaceWfArtifact(text: string): WireframeHostResult {
     try {
       const replacement = parseWf(text);
@@ -3018,6 +3031,7 @@ export default function App() {
             </ol>
             <div className="empty-actions">
               <button type="button" className="empty-primary" onClick={() => insertScreen('mobile')}>Start mobile screen</button>
+              <button type="button" className="empty-secondary" onClick={loadSupportConsoleExample}>Load support example</button>
               <button type="button" className="empty-secondary" onClick={() => {
                 setTool('shape');
                 saveEmptyStateDismissedPreference();

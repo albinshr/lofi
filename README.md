@@ -20,7 +20,7 @@ Its first use is pre-implementation correction of internal tools built with codi
 | Draw and edit wireframes, use templates, navigate versions, and import/export `.wf` files. | Includes the static canvas plus MCP tools for generation, imports, refinement previews, version review, and implementation handoff. |
 | Does not provide the supported MCP control channel or live agent-space connection. | Requires Node.js, a loopback agent-space server, a live external-browser or IDE-webview canvas, and MCP host registration. |
 
-**Static canvas:** open [https://albinshr.github.io/wireframe/](https://albinshr.github.io/wireframe/). The GitHub Pages deployment is live.
+**Static canvas:** open [https://albinshr.github.io/wireframe/](https://albinshr.github.io/wireframe/). The GitHub Pages deployment is live. Use **Load support example** on the first-run canvas for an editable semantic tour.
 
 **Full agent-controlled local quickstart:** use Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, git, and npm. On macOS or Linux, run:
 
