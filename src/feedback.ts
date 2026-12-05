@@ -407,6 +407,16 @@ function parseUiCorrections(
     }
   }
 
+  const shiftMove = /^shift\s+(.+)$/i.exec(text);
+  if (shiftMove) {
+    text = `move ${shiftMove[1]}`;
+  }
+  const multiResize = /^make\s+((?:the\s+)?[^,.!?]+?)\s+(taller|shorter|wider|narrower|bigger|smaller)\s+and\s+((?:the\s+)?[^,.!?]+?)\s+(taller|shorter|wider|narrower|bigger|smaller)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (multiResize) {
+    parseUiCorrections(`make ${multiResize[1]} ${multiResize[2]}`, artifact, ops, changes, targets, uncertainty, actions, allocateNodeId, usedNodeIds, addedNodes, connectUi);
+    parseUiCorrections(`make ${multiResize[3]} ${multiResize[4]}`, artifact, ops, changes, targets, uncertainty, actions, allocateNodeId, usedNodeIds, addedNodes, connectUi);
+    return;
+  }
   const positionalShould = /^((?:the\s+)?[^,.!?]+?)\s+(?:should|needs to|has to|must)\s+be\s+(above|below)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (positionalShould) {
     text = `move ${positionalShould[1]} ${positionalShould[2]} ${positionalShould[3]}`;

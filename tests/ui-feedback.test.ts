@@ -524,4 +524,24 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === list.id && op.width > list.bounds.width)).toBe(true);
   });
 
+
+  it('resizes multiple objects joined by and with per-object directions', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const preview = buildFeedbackRefinement(scene, 'make the review queue bigger and the detail panel smaller');
+
+    const listOp = preview.patch.ops.find((op) => op.op === 'resize' && op.id === list.id);
+    const detailOp = preview.patch.ops.find((op) => op.op === 'resize' && op.id === detail.id);
+    expect(listOp && listOp.op === 'resize' ? listOp.width : 0).toBeGreaterThan(list.bounds.width);
+    expect(detailOp && detailOp.op === 'resize' ? detailOp.width : detail.bounds.width * 2).toBeLessThan(detail.bounds.width);
+  });
+
+  it('interprets shift as a move synonym', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'shift the review queue to the left');
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === list.id)).toBe(true);
+  });
+
 });
