@@ -628,4 +628,17 @@ describe('UI feedback refinement', () => {
     expect(added!.parentId).toBe(sidebar.id);
   });
 
+
+  it('resolves column references to top-level kanban cards', () => {
+    const scene = generateProjectArtifact('kanban board for hiring pipeline');
+    const columns = scene.nodes.filter((node) => node.role === 'card' && node.parentId === scene.nodes.find((n) => n.role === 'content.main')?.id);
+    expect(columns.length).toBeGreaterThan(1);
+    const first = [...columns].sort((a, b) => a.bounds.x - b.bounds.x)[0];
+    const preview = buildFeedbackRefinement(scene, 'remove the first column');
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === first.id)).toBe(true);
+
+    const wide = buildFeedbackRefinement(scene, 'make the columns wider');
+    expect(wide.patch.ops.filter((op) => op.op === 'resize').length).toBe(columns.length);
+  });
+
 });

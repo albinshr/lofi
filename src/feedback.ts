@@ -243,7 +243,7 @@ function parseConnect(
 
 
 
-const UI_CONTROL_TYPES = new Set(['panel', 'button', 'field', 'dropdown', 'input', 'list', 'card', 'section', 'search', 'title', 'header', 'sidebar']);
+const UI_CONTROL_TYPES = new Set(['panel', 'button', 'field', 'dropdown', 'input', 'list', 'card', 'section', 'search', 'title', 'header', 'sidebar', 'column']);
 
 function roleMatchesUiType(role: string, type: string): boolean {
   if (type === 'panel') return role === 'content.panel' || role === 'section';
@@ -309,12 +309,21 @@ function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
     }
   }
 
+  const matchesTypeHint = (node: SceneNode): boolean => {
+    if (typeHint === 'column') {
+      if (node.role !== 'card') return false;
+      const parent = artifact.nodes.find((candidate) => candidate.id === node.parentId);
+      return parent?.role === 'content.main';
+    }
+    return typeHint ? roleMatchesUiType(node.role, typeHint) : false;
+  };
+
   let pool = artifact.nodes.filter((node) => node.source !== 'template' && node.label.trim());
   if (typeHint) {
-    const typed = pool.filter((node) => roleMatchesUiType(node.role, typeHint));
+    const typed = pool.filter((node) => matchesTypeHint(node));
     if (typed.length > 0) pool = typed;
     else {
-      const structural = artifact.nodes.filter((node) => roleMatchesUiType(node.role, typeHint));
+      const structural = artifact.nodes.filter((node) => matchesTypeHint(node));
       if (structural.length > 0) pool = structural;
     }
   }

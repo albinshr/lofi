@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyPatch } from '../src/agent';
-import { buildGeneratedReplacementPreview, generateProjectArtifact } from '../src/project';
+import { buildGeneratedReplacementPreview, generateProjectArtifact, internalToolArchetype } from '../src/project';
 import { allocateNodeId, createArtifact, makeEdge, makeIntentNote, makeNode } from '../src/scene';
 import { normalizeImportedScene } from '../src/sceneimport';
 import { parseWf } from '../src/wf';
@@ -208,6 +208,12 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
     expect(generateProjectArtifact('mobile app for tracking habits').nodes.some((node) => node.label === 'Primary content')).toBe(true);
   });
 
+
+  it('routes explicit form prompts past expense domain hints', () => {
+    expect(internalToolArchetype('expense report submission form')).toBe('form');
+    expect(internalToolArchetype('approval flow for expense requests')).toBe('approval');
+    expect(internalToolArchetype('expense approvals')).toBe('approval');
+  });
 
   it('generates intake forms with input fields and submit actions', () => {
     const form = generateProjectArtifact('intake form for vendor onboarding');

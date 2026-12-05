@@ -88,6 +88,15 @@
   const reparented = scene().nodes.find(node => node.id === buttonNode?.id);
   check(reparented?.parentId === listNode?.id, `reparented button parent ${reparented?.parentId}, expected ${listNode?.id}`);
 
+  const detailPanel = scene().nodes.find(node => node.role === 'content.panel');
+  const observational = await host.refine('the detail panel is too narrow');
+  check(observational.ok, `observational refinement did not stage: ${observational.message}`);
+  await settle();
+  buttonByText('Apply preview')?.click();
+  await settle();
+  const widenedPanel = scene().nodes.find(node => node.id === detailPanel?.id);
+  check(widenedPanel && detailPanel && widenedPanel.bounds.width > detailPanel.bounds.width, `observational resize missing: ${widenedPanel?.bounds.width} vs ${detailPanel?.bounds.width}`);
+
   if (failures.length) throw new Error(failures.join('; '));
   return 'ui-feedback-correction regression checks passed';
 })()

@@ -28,8 +28,8 @@ export function internalToolArchetype(prompt: string): InternalToolArchetype {
   if (/\b(dashboard|monitoring|monitor|metrics|observability|analytics)\b/.test(p)) return 'dashboard';
   if (/\b(crud|admin|inventory|records?|back office|catalog)\b/.test(p)) return 'crud';
   if (/\b(kanban|sprint|backlog)\b/.test(p)) return 'kanban';
-  if (/\b(approvals?|sign-?offs?|expense|expenses|review flow)\b/.test(p)) return 'approval';
   if (/\bforms?\b|\bintake\b|\bsign-?ups?\b|\bregistration\b|\bsurvey\b|\bonboarding form\b/.test(p)) return 'form';
+  if (/\b(approvals?|sign-?offs?|expense|expenses|review flow)\b/.test(p)) return 'approval';
   if (/\b(zendesk|intercom|freshdesk|helpscout)\b/.test(p)) return 'support';
   if (/\b(salesforce|hubspot|pipedrive)\b/.test(p)) return 'pipeline';
   if (/\b(grafana|datadog|pagerduty)\b/.test(p)) return 'dashboard';
