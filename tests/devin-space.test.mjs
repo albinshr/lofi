@@ -246,6 +246,7 @@ it('reports the external-browser surface and next action when no canvas authenti
       extraEnv: { WIREFRAME_DEVIN_READY_TIMEOUT_MS: '300' }
     });
     await waitForOutput(child, 'wireframe Devin canvas not ready: surface tried: external browser');
+    await waitForOutput(child, 'Next: open that launcher file in an external browser');
     expect(child.output).toContain('Next: open that launcher file in an external browser');
     expect(child.output).toContain('Devin browser preview is not supported for live MCP control');
     expect(existsSync(join(home, '.config', 'wireframe', `devin-canvas-launcher-${port}.html`))).toBe(true);
