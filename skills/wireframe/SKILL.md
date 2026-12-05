@@ -58,6 +58,8 @@ A revision used for `baseRev` must be current at staging time. If staging return
 
 For broad conversational feedback, `refine({ feedback })` builds the deterministic interpretation preview. For precise agent-authored edits, use `stage_scene_patch`.
 
+The deterministic interpreter handles a conservative vocabulary and stays silent when references are ambiguous, so do not rely on it for nuanced corrections. For UI wireframes it interprets: exact-quote renames (`rename "Close" to "Close ticket"`), removal with cascade (`remove the customer context panel`), repositioning (`move the search below the review queue`), relative resize (`make the invoice card taller`), and labeled-control addition (`add a button labeled Mark spam to the ticket detail`). Anything beyond that vocabulary — precise geometry, restyling, multi-object restructure, role changes — needs an explicit `stage_scene_patch` you author yourself.
+
 Patch operations currently supported by the canvas runtime are:
 
 - `move`: `{ op: "move", id, x, y }`

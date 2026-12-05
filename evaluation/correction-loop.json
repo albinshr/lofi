@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T09:14:34.669Z",
+  "generatedAt": "2026-12-05T09:15:56.560Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -41,6 +41,36 @@
       "kind": "ai-rd-system",
       "nodes": 8,
       "edges": 8
+    },
+    "correctionInterpretation": {
+      "probes": [
+        {
+          "probe": "remove the customer context panel",
+          "ops": 5
+        },
+        {
+          "probe": "move the search below the review queue",
+          "ops": 1
+        },
+        {
+          "probe": "add a button labeled Mark spam to the ticket detail",
+          "ops": 1
+        },
+        {
+          "probe": "delete the close button",
+          "ops": 1
+        },
+        {
+          "probe": "make the invoice discrepancy card taller",
+          "ops": 1
+        },
+        {
+          "probe": "rename \"Close\" to \"Close ticket\"",
+          "ops": 1
+        }
+      ],
+      "interpreted": 6,
+      "total": 6
     }
   },
   "fixtures": [
