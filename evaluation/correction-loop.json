@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T10:16:55.919Z",
+  "generatedAt": "2026-12-05T10:19:44.509Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -183,11 +183,36 @@
           "probe": "move the ticket detail into the customer context panel",
           "ops": 9,
           "accurate": true
+        },
+        {
+          "probe": "put the search below the review queue",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "we do not need the close button",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "drop the close button",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "the panel on the right is too narrow",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "swap the positions of the review queue and the ticket detail",
+          "ops": 2,
+          "accurate": true
         }
       ],
-      "interpreted": 28,
-      "accurateTargets": 28,
-      "total": 28
+      "interpreted": 33,
+      "accurateTargets": 33,
+      "total": 33
     }
   },
   "fixtures": [

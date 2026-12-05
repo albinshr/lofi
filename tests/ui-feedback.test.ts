@@ -556,4 +556,53 @@ describe('UI feedback refinement', () => {
     expect(applied.edges.some((edge) => edge.fromId === escalate.id && edge.toId === list.id)).toBe(true);
   });
 
+
+  it('interprets put as a move synonym', () => {
+    const scene = artifact();
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'put the search below the review queue');
+
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
+    const applied = applyPatch(scene, preview.patch);
+    const moved = applied.nodes.find((node) => node.id === search.id)!;
+    expect(moved.bounds.y).toBeGreaterThanOrEqual(list.bounds.y + list.bounds.height - 1);
+  });
+
+  it('interprets not-needed negation as removal', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    for (const text of ['we do not need the close button', "we don't need the close button"]) {
+      const preview = buildFeedbackRefinement(scene, text);
+      expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id), text).toBe(true);
+    }
+  });
+
+  it('interprets lose and drop as removal synonyms', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    for (const text of ['can we lose the close button', 'drop the close button']) {
+      const preview = buildFeedbackRefinement(scene, text);
+      expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id), text).toBe(true);
+    }
+  });
+
+  it('resolves positional references among same-type candidates', () => {
+    const scene = artifact();
+    const section = scene.nodes.find((node) => node.role === 'section')!;
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const rightmost = section.bounds.x + section.bounds.width / 2 > detail.bounds.x + detail.bounds.width / 2 ? section : detail;
+    const leftmost = rightmost === section ? detail : section;
+    const right = buildFeedbackRefinement(scene, 'the panel on the right is too narrow');
+    expect(right.patch.ops.some((op) => op.op === 'resize' && op.id === rightmost.id)).toBe(true);
+    const left = buildFeedbackRefinement(scene, 'the panel on the left is too narrow');
+    expect(left.patch.ops.some((op) => op.op === 'resize' && op.id === leftmost.id)).toBe(true);
+  });
+
+  it('interprets swap-the-positions-of phrasing', () => {
+    const scene = artifact();
+    const preview = buildFeedbackRefinement(scene, 'swap the positions of the review queue and the ticket detail');
+    expect(preview.patch.ops.filter((op) => op.op === 'move').length).toBeGreaterThanOrEqual(2);
+  });
+
 });

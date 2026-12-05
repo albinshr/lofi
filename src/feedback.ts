@@ -279,9 +279,15 @@ function coreIncludesWordBoundary(haystack: string, needle: string): boolean {
 }
 
 function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
-  const phrase = normalizeUiWords(rawPhrase).replace(/\bsearch bar\b/g, 'search');
+  let phrase = normalizeUiWords(rawPhrase).replace(/\bsearch bar\b/g, 'search');
   if (!phrase) return {};
   if (/^(?:it|this|that|them|they|these|those|one)$/.test(phrase)) return {};
+  let position: 'right' | 'left' | 'top' | 'bottom' | null = null;
+  const positionMatch = /^(.+?)\s+on the (right|left|top|bottom)$/.exec(phrase);
+  if (positionMatch) {
+    phrase = positionMatch[1];
+    position = positionMatch[2] as 'right' | 'left' | 'top' | 'bottom';
+  }
   const words = phrase.split(' ');
   const lastWord = words[words.length - 1];
   const pluralType = !UI_CONTROL_TYPES.has(lastWord) && UI_CONTROL_TYPES.has(depluralize(lastWord));
@@ -330,6 +336,13 @@ function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
     return { node: ordered[index] };
   }
   if (winners.length === 1) return { node: winners[0].node };
+  if (position && winners.length > 1) {
+    const center = (node: SceneNode) => position === 'left' || position === 'right'
+      ? node.bounds.x + node.bounds.width / 2
+      : node.bounds.y + node.bounds.height / 2;
+    const sorted = winners.map((entry) => entry.node).sort((a, b) => center(a) - center(b));
+    return { node: position === 'right' || position === 'bottom' ? sorted[sorted.length - 1] : sorted[0] };
+  }
   if (pluralType && !core && winners.length > 1) {
     return { nodes: winners.map((entry) => entry.node).sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x) };
   }
@@ -411,7 +424,16 @@ function parseUiCorrections(
   if (shouldConnect) {
     text = `connect ${shouldConnect[1]} to ${shouldConnect[2]}`;
   }
-  const shiftMove = /^shift\s+(.+)$/i.exec(text);
+  const notNeeded = /^(?:we\s+)?(?:do not|don't|do es not)\s+need\s+(.+?)(?:\s*[.!?]?\s*$)/i.exec(text)
+    ?? /^(?:we\s+)?don\u2019t\s+need\s+(.+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (notNeeded) {
+    text = `remove ${notNeeded[1]}`;
+  }
+  const swapPositions = /^swap the positions of (.+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (swapPositions) {
+    text = `swap ${swapPositions[1]}`;
+  }
+  const shiftMove = /^(?:shift|put)\s+(.+)$/i.exec(text);
   if (shiftMove) {
     text = `move ${shiftMove[1]}`;
   }
@@ -457,7 +479,7 @@ function parseUiCorrections(
     text = synonymResized;
   }
 
-  const removeMatch = edgeRemoveMatch ? null : /\b(?:remove|delete|get rid of|take out|take away)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  const removeMatch = edgeRemoveMatch ? null : /\b(?:remove|delete|get rid of|take out|take away|lose|drop)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (removeMatch) {
     const removePhrase = removeMatch[1];
     const conjunctionParts = /\s+and\s+/i.test(removePhrase) ? removePhrase.split(/\s+and\s+/i).map((part) => part.trim()).filter(Boolean) : [];

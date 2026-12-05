@@ -138,7 +138,12 @@ try {
     { text: 'remove the close button, move the search below the review queue', op: 'remove', role: 'button', label: 'Close' },
     { text: 'the escalate button should connect to the review queue', op: 'addEdge' },
     { text: 'make the review queue bigger and the detail panel smaller', op: 'resize', role: 'list' },
-    { text: 'move the ticket detail into the customer context panel', op: 'set', role: 'content.panel' }
+    { text: 'move the ticket detail into the customer context panel', op: 'set', role: 'content.panel' },
+    { text: 'put the search below the review queue', op: 'move', role: 'input' },
+    { text: 'we do not need the close button', op: 'remove', role: 'button', label: 'Close' },
+    { text: 'drop the close button', op: 'remove', role: 'button', label: 'Close' },
+    { text: 'the panel on the right is too narrow', op: 'resize', role: 'section' },
+    { text: 'swap the positions of the review queue and the ticket detail', op: 'move', role: 'list' }
   ];
   const probeResults = correctionProbes.map((probe) => {
     const preview = buildFeedbackRefinement(support, probe.text);
