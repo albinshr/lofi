@@ -22,18 +22,27 @@ Its first use is pre-implementation correction of internal tools built with codi
 
 **Static canvas:** open [https://albinshr.github.io/wireframe/](https://albinshr.github.io/wireframe/). The GitHub Pages deployment is live.
 
-**Full agent-controlled local quickstart:** use Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, then run:
+**Full agent-controlled local quickstart:** use Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, git, and npm. On macOS or Linux, run:
 
 ```bash
-git clone https://github.com/albinshr/wireframe.git
-cd wireframe
-npm ci
-npm run devin-space
+curl -fsSL https://raw.githubusercontent.com/albinshr/wireframe/main/scripts/install-agent-space.cjs | node - --devin
 ```
 
-For Devin, `npm run devin-space` builds and starts the local agent space, registers or discovers the user-scope MCP stdio adapter, opens the live canvas in an external browser through a user-private launcher, and reports canvas authentication readiness. The keyed canvas URL is not placed in opener command-line arguments. If wireframe tools do not appear in an already-running Devin session, restart that session after first-time registration.
+For a generic MCP host instead of the automated Devin setup, omit `--devin`:
 
-Use an external browser for the automated Devin flow. A validated IDE webview is also a supported live surface when the extension is installed. Devin browser preview is not supported for live MCP control. Other MCP hosts can run `npm run agent-space` and use the generated configuration described in the detailed workflow below. There is no published npm package or one-command server installer yet; that distribution path is future work, and cloning this repository is the supported full-canvas setup path.
+```bash
+curl -fsSL https://raw.githubusercontent.com/albinshr/wireframe/main/scripts/install-agent-space.cjs | node -
+```
+
+The installer clones or fast-forward updates a shallow checkout at `~/.local/share/wireframe/agent-space` (`%LOCALAPPDATA%\wireframe\agent-space` on Windows), runs `npm ci`, and starts the selected local canvas command. Re-run the same command to update. It writes only user-owned installation and wireframe configuration files, does not use sudo, and never discards uncommitted changes in an existing checkout. `--devin` may add or reuse the user-scope Devin MCP registration and open an external browser.
+
+This is not an npm registry package install. It executes installer and project code fetched over HTTPS from GitHub and npm; inspect `scripts/install-agent-space.cjs` first if your security policy requires review. The stable MCP token stays in user-private generated configuration. The installer does not print it, place tokenized MCP URLs in shell arguments, or expose them in public pages.
+
+Installer failures are explicit: unsupported Node.js, missing git or npm, an existing non-checkout at the install path, a dirty or non-fast-forward checkout, network or dependency installation failure, and runtime port/browser/Devin registration errors. To uninstall, stop the canvas process, remove `~/.local/share/wireframe/agent-space` (or the Windows install directory), and run `devin mcp remove -s user wireframe` if Devin registration was added. Remove `~/.config/wireframe` only if no other local wireframe installation needs it.
+
+For Devin, the `--devin` path builds and starts the local agent space, registers or discovers the user-scope MCP stdio adapter, opens the live canvas in an external browser through a user-private launcher, and reports canvas authentication readiness. The keyed canvas URL is not placed in opener command-line arguments. If wireframe tools do not appear in an already-running Devin session, restart that session after first-time registration.
+
+Use an external browser for the automated Devin flow. A validated IDE webview is also a supported live surface when the extension is installed. Devin browser preview is not supported for live MCP control. Other MCP hosts use the generic installer path and the generated configuration described in the detailed workflow below.
 
 ## Who it is for
 
