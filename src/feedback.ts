@@ -335,6 +335,57 @@ function parseUiCorrections(
     }
   }
 
+  const swapMatch = /\bswap\s+((?:the\s+)?[^,.!?]+?)\s+and\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (swapMatch) {
+    const first = resolveUiTarget(artifact, swapMatch[1]);
+    const second = resolveUiTarget(artifact, swapMatch[2]);
+    if (first.ambiguous || second.ambiguous) {
+      uncertainty.push('swap request is ambiguous; nothing moved');
+    } else if (!first.node || !second.node) {
+      uncertainty.push(`swap request targets a missing object: “${swapMatch[1].trim()}” or “${swapMatch[2].trim()}”`);
+    } else if (first.node.id === second.node.id) {
+      uncertainty.push('swap request names the same object twice; nothing moved');
+    } else {
+      ops.push({ op: 'move', id: first.node.id, x: second.node.bounds.x, y: second.node.bounds.y });
+      ops.push({ op: 'move', id: second.node.id, x: first.node.bounds.x, y: first.node.bounds.y });
+      targets.add(first.node.id);
+      targets.add(second.node.id);
+      changes.push(`swapped ${first.node.label || first.node.id} with ${second.node.label || second.node.id}`);
+      actions.push(`swap ${first.node.label || first.node.id} and ${second.node.label || second.node.id}`);
+    }
+  }
+
+  const duplicateMatch = /\bduplicate\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (duplicateMatch) {
+    const resolution = resolveUiTarget(artifact, duplicateMatch[1]);
+    if (resolution.ambiguous) {
+      uncertainty.push('duplicate target is ambiguous; nothing duplicated');
+    } else if (!resolution.node) {
+      uncertainty.push(`duplicate target “${duplicateMatch[1].trim()}” not found in the scene`);
+    } else {
+      const source = resolution.node;
+      const copy = makeNode(allocateNodeId(), source.primitive, {
+        x: source.bounds.x,
+        y: source.bounds.y + source.bounds.height + 12,
+        width: source.bounds.width,
+        height: source.bounds.height
+      }, {
+        role: source.role,
+        label: source.label,
+        parentId: source.parentId,
+        source: 'agent',
+        confidence: 0.8,
+        zIndex: source.zIndex + 1
+      });
+      addedNodes.push(copy);
+      ops.push({ op: 'addNode', node: copy });
+      targets.add(copy.id);
+      targets.add(source.id);
+      changes.push(`duplicated ${source.label || source.id}`);
+      actions.push(`duplicate ${source.label || source.id}`);
+    }
+  }
+
   const addControlMatch = /\badd\s+(?:a|an)\s+(button|input|field|dropdown|card)\s+(?:labeled|labelled|called|named)\s+["“]?([^"”,.!?]+?)["”]?\s+(?:to|into|in)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (addControlMatch) {
     const resolution = resolveUiTarget(artifact, addControlMatch[3]);

@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T09:15:56.560Z",
+  "generatedAt": "2026-12-05T09:19:36.690Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -67,10 +67,18 @@
         {
           "probe": "rename \"Close\" to \"Close ticket\"",
           "ops": 1
+        },
+        {
+          "probe": "swap the review queue and the ticket detail",
+          "ops": 2
+        },
+        {
+          "probe": "duplicate the invoice discrepancy card",
+          "ops": 1
         }
       ],
-      "interpreted": 6,
-      "total": 6
+      "interpreted": 8,
+      "total": 8
     }
   },
   "fixtures": [

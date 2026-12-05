@@ -116,7 +116,9 @@ try {
     'add a button labeled Mark spam to the ticket detail',
     'delete the close button',
     'make the invoice discrepancy card taller',
-    'rename "Close" to "Close ticket"'
+    'rename "Close" to "Close ticket"',
+    'swap the review queue and the ticket detail',
+    'duplicate the invoice discrepancy card'
   ];
   const probeResults = correctionProbes.map((probe) => ({ probe, ops: buildFeedbackRefinement(support, probe).patch.ops.length }));
   const interpreted = probeResults.filter((entry) => entry.ops > 0).length;

@@ -74,4 +74,40 @@ describe('UI feedback refinement', () => {
     const preview = buildFeedbackRefinement(aiScene, 'add a metric');
     expect(preview.patch.ops.some((op) => op.op === 'addNode')).toBe(true);
   });
+
+  it('swaps two referenced objects', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const preview = buildFeedbackRefinement(scene, 'swap the review queue and the ticket detail');
+
+    expect(preview.patch.ops.filter((op) => op.op === 'move')).toHaveLength(2);
+    const applied = applyPatch(scene, preview.patch);
+    const movedList = applied.nodes.find((node) => node.id === list.id)!;
+    const movedDetail = applied.nodes.find((node) => node.id === detail.id)!;
+    expect(movedList.bounds.x).toBe(detail.bounds.x);
+    expect(movedDetail.bounds.x).toBe(list.bounds.x);
+  });
+
+  it('duplicates a referenced object below the original', () => {
+    const scene = artifact();
+    const card = scene.nodes.find((node) => node.role === 'card' && node.label.includes('TCK-1042'))!;
+    const before = scene.nodes.length;
+    const preview = buildFeedbackRefinement(scene, 'duplicate the invoice discrepancy card');
+
+    const addOp = preview.patch.ops.find((op) => op.op === 'addNode');
+    expect(addOp && addOp.op === 'addNode' ? addOp.node.label : '').toBe(card.label);
+    const applied = applyPatch(scene, preview.patch);
+    expect(applied.nodes.length).toBe(before + 1);
+    const copy = applied.nodes.find((node) => node.id !== card.id && node.label === card.label)!;
+    expect(copy.bounds.y).toBeGreaterThan(card.bounds.y);
+    expect(copy.id).not.toBe(card.id);
+  });
+
+  it('stays silent when a swap reference is missing', () => {
+    const preview = buildFeedbackRefinement(artifact(), 'swap the review queue and the settings panel');
+    expect(preview.patch.ops).toHaveLength(0);
+    expect(preview.uncertainty.length).toBeGreaterThan(0);
+  });
+
 });
