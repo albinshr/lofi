@@ -488,4 +488,40 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops).toHaveLength(0);
   });
 
+
+  it('interprets plural observational verb forms', () => {
+    const scene = artifact();
+    const cards = scene.nodes.filter((node) => node.role === 'card');
+    const preview = buildFeedbackRefinement(scene, 'the cards look cramped');
+    expect(preview.patch.ops.filter((op) => op.op === 'resize').length).toBeGreaterThanOrEqual(cards.length - 1);
+  });
+
+  it('interprets removal synonyms get rid of and take out', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    for (const text of ['get rid of the close button', 'take out the close button']) {
+      const preview = buildFeedbackRefinement(scene, text);
+      expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id), text).toBe(true);
+    }
+  });
+
+  it('interprets positional should-be feedback as move intent', () => {
+    const scene = artifact();
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'the search should be below the review queue');
+
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
+    const applied = applyPatch(scene, preview.patch);
+    const moved = applied.nodes.find((node) => node.id === search.id)!;
+    expect(moved.bounds.y).toBeGreaterThanOrEqual(list.bounds.y + list.bounds.height - 1);
+  });
+
+  it('interprets desire phrasing for resize intent', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'I want the review queue to be wider');
+    expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === list.id && op.width > list.bounds.width)).toBe(true);
+  });
+
 });

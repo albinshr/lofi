@@ -407,6 +407,19 @@ function parseUiCorrections(
     }
   }
 
+  const positionalShould = /^((?:the\s+)?[^,.!?]+?)\s+(?:should|needs to|has to|must)\s+be\s+(above|below)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (positionalShould) {
+    text = `move ${positionalShould[1]} ${positionalShould[2]} ${positionalShould[3]}`;
+  }
+  const desireResize = /^i\s+want\s+((?:the\s+)?[^,.!?]+?)\s+to\s+be\s+(taller|shorter|wider|narrower|bigger|smaller)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (desireResize) {
+    text = `make ${desireResize[1]} ${desireResize[2]}`;
+  }
+  const desireMove = /^i\s+want\s+((?:the\s+)?[^,.!?]+?)\s+(above|below)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (!positionalShould && desireMove) {
+    text = `move ${desireMove[1]} ${desireMove[2]} ${desireMove[3]}`;
+  }
+
   const OBSERVATIONAL_DIRECTIONS: Record<string, string> = {
     small: 'bigger',
     cramped: 'bigger',
@@ -417,7 +430,8 @@ function parseUiCorrections(
     short: 'taller',
     tall: 'shorter'
   };
-  const observational = /^((?:the\s+)?[^,.!?]+?)\s+(?:is|are|looks|seems|feels)(?:\s+(?:really|way|far|much|a\s+bit|little|bit))?\s*too\s+(small|cramped|big|large|narrow|wide|short|tall)(?:\s*[.!?]?\s*$)/i.exec(text);
+  const observational = /^((?:the\s+)?[^,.!?]+?)\s+(?:is|are|looks?|seems?|feels?)(?:\s+(?:really|way|far|much|a\s+bit|little|bit))?\s*too\s+(small|cramped|big|large|narrow|wide|short|tall)(?:\s*[.!?]?\s*$)/i.exec(text)
+    ?? /^((?:the\s+)?[^,.!?]+?)\s+(?:looks?|seems?|feels?)\s+(small|cramped|big|large|narrow|wide|short|tall)(?:\s*[.!?]?\s*$)/i.exec(text);
   const synonymResized = observational
     ? `make ${observational[1]} ${OBSERVATIONAL_DIRECTIONS[observational[2].toLowerCase()]}`
     : text
@@ -429,7 +443,7 @@ function parseUiCorrections(
     text = synonymResized;
   }
 
-  const removeMatch = edgeRemoveMatch ? null : /\b(?:remove|delete)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  const removeMatch = edgeRemoveMatch ? null : /\b(?:remove|delete|get rid of|take out|take away)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (removeMatch) {
     const removePhrase = removeMatch[1];
     const conjunctionParts = /\s+and\s+/i.test(removePhrase) ? removePhrase.split(/\s+and\s+/i).map((part) => part.trim()).filter(Boolean) : [];
