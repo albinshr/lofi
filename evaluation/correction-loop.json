@@ -1,0 +1,51 @@
+{
+  "format": "wireframe-correction-eval/v1",
+  "generatedAt": "2026-12-05T08:50:24.164Z",
+  "method": "utf8-byte-div4-estimate",
+  "metrics": {
+    "archetypeRecognition": {
+      "support": "support",
+      "structureOk": true
+    },
+    "generatedStructure": {
+      "nodes": 29,
+      "edges": 3,
+      "semanticRolesPresent": [
+        "navigation.sidebar",
+        "list",
+        "content.panel",
+        "button"
+      ],
+      "highSeverityFindings": 0
+    },
+    "payloadBytes": {
+      "fullSceneCompactJson": 5843,
+      "fullSceneWf": 2850,
+      "summaryMarkdown": 1983,
+      "correctionDiff": 299
+    },
+    "payloadTokenEstimates": {
+      "fullSceneCompactJson": 1461,
+      "fullSceneWf": 713,
+      "summaryMarkdown": 496,
+      "correctionDiff": 75
+    },
+    "correctionRound": {
+      "diffUpsertObjects": 1,
+      "unchangedObjectsResent": 0,
+      "diffSavingsRatio": 0.9488,
+      "intentNoteTargetsPreserved": true,
+      "previewProvenanceComplete": true
+    },
+    "aiRd": {
+      "kind": "ai-rd-system",
+      "nodes": 8,
+      "edges": 8
+    }
+  },
+  "fixtures": [
+    "prompt:customer support console for ticket triage",
+    "prompt:train a small model with evaluation feedback"
+  ],
+  "failures": []
+}

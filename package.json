@@ -2,7 +2,7 @@
   "name": "wireframe",
   "private": true,
   "version": "0.1.1",
-  "description": "wireframe — an agent-native wireframe canvas for AI coding tools",
+  "description": "wireframe \u2014 an agent-native wireframe canvas for AI coding tools",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -26,7 +26,8 @@
     "devin-space": "npm run build && node scripts/wireframe-devin-space.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "extension": "npm run build && node scripts/build-extension.mjs"
+    "extension": "npm run build && node scripts/build-extension.mjs",
+    "eval:correction": "node scripts/eval-correction.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

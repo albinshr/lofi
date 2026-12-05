@@ -40,7 +40,7 @@ jobs:
         run: npm test
 
       - name: Verify token benchmark
-        run: npm run bench:tokens
+        run: npm run bench:tokens && npm run eval:correction
 
       - name: Run browser regressions
         run: npm run test:browser
