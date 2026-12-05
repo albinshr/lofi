@@ -96,6 +96,10 @@ export function buildFeedbackRefinement(artifact: Artifact, feedback: string): R
 
   parseRename(text, artifact, ops, changes, targets, uncertainty);
 
+  if (artifact.kind !== 'ai-rd-system') {
+    parseUiCorrections(text, artifact, ops, changes, targets, uncertainty, actions, allocateNodeId, usedNodeIds, addedNodes);
+  }
+
   const negatedAdd = /\b(do not|don't|dont)\s+(add|include)\b/i.test(text);
   const addMatch = /(?:\badd\b|\binclude\b)([\s\S]*)/i.exec(text);
   if (addMatch && !negatedAdd) {
@@ -191,3 +195,177 @@ function parseConnect(
   actions.push(`connect ${fromRole} to ${toRole}`);
 }
 
+
+
+const UI_CONTROL_TYPES = new Set(['panel', 'button', 'field', 'dropdown', 'input', 'list', 'card', 'section']);
+
+function roleMatchesUiType(role: string, type: string): boolean {
+  if (type === 'panel') return role === 'content.panel' || role === 'section';
+  if (type === 'field') return role === 'input' || role === 'dropdown';
+  return role === type;
+}
+
+function normalizeUiWords(text: string): string {
+  return text.toLowerCase().trim().replace(/\s+/g, ' ').replace(/^the\s+/, '');
+}
+
+function depluralize(text: string): string {
+  return text.replace(/(\w)s\b/g, '$1');
+}
+
+interface UiResolution {
+  node?: SceneNode;
+  ambiguous?: boolean;
+}
+
+function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
+  const phrase = normalizeUiWords(rawPhrase);
+  if (!phrase) return {};
+  const words = phrase.split(' ');
+  const typeHint = UI_CONTROL_TYPES.has(words[words.length - 1]) ? words[words.length - 1] : null;
+  const core = typeHint && words.length > 1 ? words.slice(0, -1).join(' ') : typeHint ? '' : phrase;
+
+  let pool = artifact.nodes.filter((node) => node.source !== 'template' && node.label.trim());
+  if (typeHint) {
+    const typed = pool.filter((node) => roleMatchesUiType(node.role, typeHint));
+    if (typed.length > 0) pool = typed;
+  }
+
+  const scored: Array<{ node: SceneNode; score: number }> = [];
+  for (const node of pool) {
+    const label = node.label.trim().toLowerCase().replace(/\s+/g, ' ');
+    let score = 0;
+    if (!core) score = 50;
+    else if (label === core) score = 100;
+    else if (depluralize(label) === depluralize(core)) score = 95;
+    else if (label.includes(core) || core.includes(label)) score = 70;
+    if (score === 0) continue;
+    if (node.role.startsWith('navigation.')) score -= 5;
+    if (node.primitive === 'text') score -= 10;
+    scored.push({ node, score });
+  }
+  if (scored.length === 0) return {};
+  const best = Math.max(...scored.map((entry) => entry.score));
+  const winners = scored.filter((entry) => entry.score === best);
+  if (winners.length === 1) return { node: winners[0].node };
+  return { ambiguous: true };
+}
+
+function collectDescendants(artifact: Artifact, rootId: string): string[] {
+  const result: string[] = [];
+  let frontier = [rootId];
+  while (frontier.length > 0) {
+    const children = artifact.nodes.filter((node) => node.parentId && frontier.includes(node.parentId)).map((node) => node.id);
+    result.push(...children);
+    frontier = children;
+  }
+  return result;
+}
+
+function parseUiCorrections(
+  text: string,
+  artifact: Artifact,
+  ops: PatchOp[],
+  changes: string[],
+  targets: Set<string>,
+  uncertainty: string[],
+  actions: string[],
+  allocateNodeId: () => string,
+  usedNodeIds: Set<string>,
+  addedNodes: SceneNode[]
+): void {
+  const removeMatch = /\b(?:remove|delete)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (removeMatch) {
+    const resolution = resolveUiTarget(artifact, removeMatch[1]);
+    if (resolution.ambiguous) {
+      uncertainty.push(`removal target “${removeMatch[1].trim()}” is ambiguous; no objects removed`);
+    } else if (!resolution.node) {
+      uncertainty.push(`removal target “${removeMatch[1].trim()}” not found in the scene`);
+    } else {
+      const descendants = collectDescendants(artifact, resolution.node.id);
+      for (const id of [resolution.node.id, ...descendants]) {
+        ops.push({ op: 'remove', id });
+        targets.add(id);
+      }
+      changes.push(`removed ${resolution.node.label || resolution.node.id}${descendants.length ? ` and ${descendants.length} contained object(s)` : ''}`);
+      actions.push(`remove ${resolution.node.label || resolution.node.id}`);
+    }
+  }
+
+  const moveMatch = /\bmove\s+((?:the\s+)?[^,.!?]+?)\s+(above|below)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (moveMatch) {
+    const targetResolution = resolveUiTarget(artifact, moveMatch[1]);
+    const anchorResolution = resolveUiTarget(artifact, moveMatch[3]);
+    if (targetResolution.ambiguous || anchorResolution.ambiguous) {
+      uncertainty.push('move request is ambiguous; nothing moved');
+    } else if (!targetResolution.node || !anchorResolution.node) {
+      uncertainty.push(`move request targets a missing object: “${moveMatch[1].trim()}” or “${moveMatch[3].trim()}”`);
+    } else {
+      const moving = targetResolution.node;
+      const anchor = anchorResolution.node;
+      const y = moveMatch[2].toLowerCase() === 'above'
+        ? anchor.bounds.y - moving.bounds.height - 16
+        : anchor.bounds.y + anchor.bounds.height + 16;
+      ops.push({ op: 'move', id: moving.id, x: anchor.bounds.x, y });
+      targets.add(moving.id);
+      changes.push(`moved ${moving.label || moving.id} ${moveMatch[2].toLowerCase()} ${anchor.label || anchor.id}`);
+      actions.push(`move ${moving.label || moving.id} ${moveMatch[2].toLowerCase()} ${anchor.label || anchor.id}`);
+    }
+  }
+
+  const resizeMatch = /\bmake\s+((?:the\s+)?[^,.!?]+?)\s+(taller|shorter|wider|narrower)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (resizeMatch) {
+    const resolution = resolveUiTarget(artifact, resizeMatch[1]);
+    if (resolution.ambiguous) {
+      uncertainty.push('resize target is ambiguous; nothing resized');
+    } else if (!resolution.node) {
+      uncertainty.push(`resize target “${resizeMatch[1].trim()}” not found in the scene`);
+    } else {
+      const direction = resizeMatch[2].toLowerCase();
+      const width = resolution.node.bounds.width + (direction === 'wider' ? 96 : direction === 'narrower' ? -96 : 0);
+      const height = resolution.node.bounds.height + (direction === 'taller' ? 48 : direction === 'shorter' ? -48 : 0);
+      if (width < 24 || height < 24) {
+        uncertainty.push(`resizing ${resolution.node.label || resolution.node.id} ${direction} would make it too small`);
+      } else {
+        ops.push({ op: 'resize', id: resolution.node.id, width, height });
+        targets.add(resolution.node.id);
+        changes.push(`made ${resolution.node.label || resolution.node.id} ${direction}`);
+        actions.push(`make ${resolution.node.label || resolution.node.id} ${direction}`);
+      }
+    }
+  }
+
+  const addControlMatch = /\badd\s+(?:a|an)\s+(button|input|field|dropdown|card)\s+(?:labeled|labelled|called|named)\s+["“]?([^"”,.!?]+?)["”]?\s+(?:to|into|in)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (addControlMatch) {
+    const resolution = resolveUiTarget(artifact, addControlMatch[3]);
+    if (resolution.ambiguous) {
+      uncertainty.push('add target container is ambiguous; nothing added');
+    } else if (!resolution.node) {
+      uncertainty.push(`add target container “${addControlMatch[3].trim()}” not found in the scene`);
+    } else {
+      const role = addControlMatch[1].toLowerCase() === 'field' ? 'input' : addControlMatch[1].toLowerCase();
+      const label = addControlMatch[2].trim();
+      const container = resolution.node;
+      const width = Math.min(220, container.bounds.width - 24);
+      const node = makeNode(allocateNodeId(), 'box', {
+        x: container.bounds.x + 12,
+        y: container.bounds.y + container.bounds.height - 60,
+        width,
+        height: role === 'button' ? 44 : 40
+      }, {
+        role,
+        label,
+        parentId: container.id,
+        source: 'agent',
+        confidence: 0.8,
+        zIndex: container.zIndex + 1
+      });
+      addedNodes.push(node);
+      ops.push({ op: 'addNode', node });
+      targets.add(node.id);
+      targets.add(container.id);
+      changes.push(`added ${role} “${label}” to ${container.label || container.id}`);
+      actions.push(`add ${role} “${label}” to ${container.label || container.id}`);
+    }
+  }
+}

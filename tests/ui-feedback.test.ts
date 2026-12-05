@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { applyPatch } from '../src/agent';
+import { buildFeedbackRefinement } from '../src/feedback';
+import { generateProjectArtifact } from '../src/project';
+
+const artifact = () => generateProjectArtifact('customer support console for ticket triage');
+
+describe('UI feedback refinement', () => {
+  it('removes a uniquely referenced object and cascades descendants', () => {
+    const scene = artifact();
+    const panel = scene.nodes.find((node) => node.role === 'section')!;
+    const preview = buildFeedbackRefinement(scene, 'remove the customer context panel');
+
+    expect(preview.patch.ops.length).toBeGreaterThan(0);
+    expect(preview.affectedTargets).toContain(panel.id);
+    const applied = applyPatch(scene, preview.patch);
+    expect(applied.nodes.some((node) => node.id === panel.id)).toBe(false);
+    expect(applied.nodes.some((node) => node.parentId === panel.id)).toBe(false);
+    expect(applied.edges.every((edge) => edge.fromId !== panel.id && edge.toId !== panel.id)).toBe(true);
+    expect(preview.inferredActions.join(' ')).toContain('remove');
+  });
+
+  it('stages nothing when a removal reference is missing', () => {
+    const preview = buildFeedbackRefinement(artifact(), 'remove the settings panel');
+    expect(preview.patch.ops).toHaveLength(0);
+    expect(preview.uncertainty.join(' ')).toContain('settings');
+  });
+
+  it('moves a target above or below an anchor', () => {
+    const scene = artifact();
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'move the search below the review queue');
+
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
+    const applied = applyPatch(scene, preview.patch);
+    const moved = applied.nodes.find((node) => node.id === search.id)!;
+    const anchor = applied.nodes.find((node) => node.id === list.id)!;
+    expect(moved.bounds.y).toBeGreaterThanOrEqual(anchor.bounds.y + anchor.bounds.height);
+  });
+
+  it('resizes targets relatively', () => {
+    const scene = artifact();
+    const card = scene.nodes.find((node) => node.role === 'card' && node.label.includes('TCK'))!;
+    const before = card.bounds.height;
+    const preview = buildFeedbackRefinement(scene, 'make the invoice discrepancy card taller');
+
+    const op = preview.patch.ops.find((entry) => entry.op === 'resize' && entry.id === card.id);
+    expect(op && op.op === 'resize' ? op.height : 0).toBeGreaterThan(before);
+  });
+
+  it('adds a labeled control inside a referenced container', () => {
+    const scene = artifact();
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const preview = buildFeedbackRefinement(scene, 'add a button labeled Mark spam to the ticket detail');
+
+    const addOp = preview.patch.ops.find((op) => op.op === 'addNode');
+    expect(addOp && addOp.op === 'addNode' ? addOp.node.role : '').toBe('button');
+    expect(addOp && addOp.op === 'addNode' ? addOp.node.label : '').toBe('Mark spam');
+    expect(addOp && addOp.op === 'addNode' ? addOp.node.parentId : '').toBe(detail.id);
+    const applied = applyPatch(scene, preview.patch);
+    expect(applied.nodes.some((node) => node.label === 'Mark spam')).toBe(true);
+  });
+
+  it('stays silent with explicit uncertainty for ambiguous references', () => {
+    const scene = artifact();
+    const preview = buildFeedbackRefinement(scene, 'remove the dropdown');
+    expect(preview.patch.ops).toHaveLength(0);
+    expect(preview.uncertainty.join(' ')).toContain('ambiguous');
+  });
+
+  it('does not interfere with AI R&D refinement', () => {
+    const aiScene = generateProjectArtifact('train a small model with evaluation feedback');
+    const preview = buildFeedbackRefinement(aiScene, 'add a metric');
+    expect(preview.patch.ops.some((op) => op.op === 'addNode')).toBe(true);
+  });
+});
