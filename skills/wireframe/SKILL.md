@@ -64,7 +64,7 @@ Patch operations currently supported by the canvas runtime are:
 
 - `move`: `{ op: "move", id, x, y }`
 - `resize`: `{ op: "resize", id, width, height }`
-- `set`: `{ op: "set", id, field: "role" | "label" | "status" | "intent", value }`
+- `set`: `{ op: "set", id, field: "role" | "label" | "status" | "intent" | "parentId", value }` — `parentId` reparents a node; the parent must exist and must not be the node itself or its descendant (cycles are rejected)
 - `connect`: `{ op: "connect", edge, from?, to? }`; `from` and `to` may be node IDs or edge IDs. Edge-to-edge endpoint references must stay acyclic.
 - `addNode`, `addEdge`, `remove`, and `replaceArtifact`
 

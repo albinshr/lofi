@@ -341,4 +341,33 @@ describe('UI feedback refinement', () => {
     for (const card of cards) expect(removed).toContain(card.id);
   });
 
+
+  it('moves an object into a referenced container', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'move the close button into the review queue');
+
+    expect(preview.patch.ops.some((op) => op.op === 'set' && op.id === closeBtn.id && op.field === 'parentId')).toBe(true);
+    const applied = applyPatch(scene, preview.patch);
+    const moved = applied.nodes.find((node) => node.id === closeBtn.id)!;
+    expect(moved.parentId).toBe(list.id);
+  });
+
+  it('rejects moving a container into itself or its descendant', () => {
+    const scene = artifact();
+    const preview = buildFeedbackRefinement(scene, 'move the review queue into the review queue');
+    expect(preview.patch.ops).toHaveLength(0);
+  });
+
+  it('reparenting patch rejects cycles at apply time', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const card = scene.nodes.find((node) => node.parentId === list.id)!;
+    expect(() => applyPatch(scene, {
+      baseRev: scene.rev,
+      ops: [{ op: 'set', id: list.id, field: 'parentId', value: card.id }]
+    })).toThrow();
+  });
+
 });

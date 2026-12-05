@@ -421,6 +421,33 @@ function parseUiCorrections(
     }
   }
 
+  const reparentMatch = /\bmove\s+((?:the\s+)?[^,.!?]+?)\s+(?:into|inside|in to)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (reparentMatch) {
+    const targetResolution = resolveUiTarget(artifact, reparentMatch[1]);
+    const containerResolution = resolveUiTarget(artifact, reparentMatch[2]);
+    if (targetResolution.ambiguous || containerResolution.ambiguous) {
+      uncertainty.push('move-into request is ambiguous; nothing moved');
+    } else if (!targetResolution.node || !containerResolution.node) {
+      uncertainty.push(`move-into request targets a missing object: “${reparentMatch[1].trim()}” or “${reparentMatch[2].trim()}”`);
+    } else if (targetResolution.node.id === containerResolution.node.id) {
+      uncertainty.push('cannot move an object into itself; nothing moved');
+    } else {
+      const moving = targetResolution.node;
+      const container = containerResolution.node;
+      ops.push({ op: 'set', id: moving.id, field: 'parentId', value: container.id });
+      ops.push({
+        op: 'move',
+        id: moving.id,
+        x: container.bounds.x + 16,
+        y: container.bounds.y + container.bounds.height - moving.bounds.height - 16
+      });
+      targets.add(moving.id);
+      targets.add(container.id);
+      changes.push(`moved ${moving.label || moving.id} into ${container.label || container.id}`);
+      actions.push(`move ${moving.label || moving.id} into ${container.label || container.id}`);
+    }
+  }
+
   const absMoveMatch = /\bmove\s+((?:the\s+)?[^,.!?]+?)\s+to\s+the\s+(right|left|top|bottom)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (absMoveMatch) {
     const resolution = resolveUiTarget(artifact, absMoveMatch[1]);

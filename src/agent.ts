@@ -14,7 +14,7 @@ interface PatchOpProvenance {
 export type PatchOp =
   | (PatchOpProvenance & { op: 'move'; id: string; x: number; y: number })
   | (PatchOpProvenance & { op: 'resize'; id: string; width: number; height: number })
-  | (PatchOpProvenance & { op: 'set'; id: string; field: 'role' | 'label' | 'status' | 'intent'; value: string })
+  | (PatchOpProvenance & { op: 'set'; id: string; field: 'role' | 'label' | 'status' | 'intent' | 'parentId'; value: string })
   | (PatchOpProvenance & { op: 'connect'; edge: string; from?: string | null; to?: string | null })
   | (PatchOpProvenance & { op: 'addNode'; node: SceneNode })
   | (PatchOpProvenance & { op: 'addEdge'; edge: SceneEdge })
@@ -427,7 +427,7 @@ function validatePatchShape(patch: ScenePatch): void {
     }
     if (op.op === 'set') {
       requireNonemptyString(op.id, `${label} set id`);
-      if (!['role', 'label', 'status', 'intent'].includes(String(op.field))) throw new Error(`${label} set field is invalid`);
+      if (!['role', 'label', 'status', 'intent', 'parentId'].includes(String(op.field))) throw new Error(`${label} set field is invalid`);
       if (typeof op.value !== 'string') throw new Error(`${label} set value must be a string`);
       if (op.field === 'status') requireEnum(op.value, NODE_STATUSES, `${label} status value`);
       if (op.field === 'intent') requireEnum(op.value, INTENTS, `${label} intent value`);
@@ -649,6 +649,20 @@ export function applyPatchWithResult(
         if (op.field === 'label') target.label = op.value;
         if (op.field === 'status') target.status = op.value as SceneNode['status'];
         if (op.field === 'intent') target.intent = op.value as SceneNode['intent'];
+        if (op.field === 'parentId') {
+          if (!node) throw new Error(`patch cannot reparent edge ${op.id}`);
+          if (op.value === node.id) throw new Error(`patch cannot parent node ${op.id} to itself`);
+          const parent = next.nodes.find((entry) => entry.id === op.value);
+          if (!parent) throw new Error(`patch reparents node ${op.id} to missing parent ${op.value}`);
+          let cursor: string | null | undefined = parent.parentId;
+          let depth = 0;
+          while (cursor && depth < 64) {
+            if (cursor === node.id) throw new Error(`patch reparenting node ${op.id} would create a cycle`);
+            cursor = next.nodes.find((entry) => entry.id === cursor)?.parentId;
+            depth += 1;
+          }
+          node.parentId = op.value;
+        }
         markRefined(target);
       }
     }
