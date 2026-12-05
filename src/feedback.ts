@@ -615,11 +615,51 @@ function parseUiCorrections(
     } else {
       const direction = resizeMatch[2].toLowerCase();
       for (const resizeNode of resizeTargets) {
-        const width = resizeNode.bounds.width + (direction === 'wider' ? 96 : direction === 'narrower' ? -96 : direction === 'bigger' ? Math.round(resizeNode.bounds.width * 0.2) : direction === 'smaller' ? -Math.round(resizeNode.bounds.width * 0.2) : 0);
-        const height = resizeNode.bounds.height + (direction === 'taller' ? 48 : direction === 'shorter' ? -48 : direction === 'bigger' ? Math.round(resizeNode.bounds.height * 0.2) : direction === 'smaller' ? -Math.round(resizeNode.bounds.height * 0.2) : 0);
+        let width = resizeNode.bounds.width + (direction === 'wider' ? 96 : direction === 'narrower' ? -96 : direction === 'bigger' ? Math.round(resizeNode.bounds.width * 0.2) : direction === 'smaller' ? -Math.round(resizeNode.bounds.width * 0.2) : 0);
+        let height = resizeNode.bounds.height + (direction === 'taller' ? 48 : direction === 'shorter' ? -48 : direction === 'bigger' ? Math.round(resizeNode.bounds.height * 0.2) : direction === 'smaller' ? -Math.round(resizeNode.bounds.height * 0.2) : 0);
+        const parent = artifact.nodes.find((candidate) => candidate.id === resizeNode.parentId);
+        let shiftX = 0;
+        let shiftY = 0;
+        if (parent) {
+          const parentRight = parent.bounds.x + parent.bounds.width;
+          const parentBottom = parent.bounds.y + parent.bounds.height;
+          if (width > resizeNode.bounds.width && resizeNode.bounds.x + width > parentRight) {
+            const deficit = resizeNode.bounds.x + width - parentRight;
+            let leftBoundary = parent.bounds.x;
+            for (const sibling of artifact.nodes) {
+              if (sibling.id === resizeNode.id || sibling.parentId !== resizeNode.parentId) continue;
+              if (sibling.bounds.y + sibling.bounds.height <= resizeNode.bounds.y || sibling.bounds.y >= resizeNode.bounds.y + resizeNode.bounds.height) continue;
+              const siblingRight = sibling.bounds.x + sibling.bounds.width;
+              if (siblingRight <= resizeNode.bounds.x && siblingRight > leftBoundary) leftBoundary = siblingRight;
+            }
+            shiftX = Math.min(deficit, Math.max(0, resizeNode.bounds.x - leftBoundary));
+            width = Math.min(width, parentRight - resizeNode.bounds.x + shiftX);
+          }
+          if (height > resizeNode.bounds.height && resizeNode.bounds.y + height > parentBottom) {
+            const deficit = resizeNode.bounds.y + height - parentBottom;
+            let topBoundary = parent.bounds.y;
+            for (const sibling of artifact.nodes) {
+              if (sibling.id === resizeNode.id || sibling.parentId !== resizeNode.parentId) continue;
+              if (sibling.bounds.x + sibling.bounds.width <= resizeNode.bounds.x || sibling.bounds.x >= resizeNode.bounds.x + resizeNode.bounds.width) continue;
+              const siblingBottom = sibling.bounds.y + sibling.bounds.height;
+              if (siblingBottom <= resizeNode.bounds.y && siblingBottom > topBoundary) topBoundary = siblingBottom;
+            }
+            shiftY = Math.min(deficit, Math.max(0, resizeNode.bounds.y - topBoundary));
+            height = Math.min(height, parentBottom - resizeNode.bounds.y + shiftY);
+          }
+        }
         if (width < 24 || height < 24) {
           uncertainty.push(`resizing ${resizeNode.label || resizeNode.id} ${direction} would make it too small`);
+        } else if (width === resizeNode.bounds.width && height === resizeNode.bounds.height) {
+          uncertainty.push(`${resizeNode.label || resizeNode.id} is already at the edge of its container; nothing resized`);
         } else {
+          if (shiftX > 0 || shiftY > 0) {
+            ops.push({ op: 'move', id: resizeNode.id, x: resizeNode.bounds.x - shiftX, y: resizeNode.bounds.y - shiftY });
+            for (const descendantId of collectDescendants(artifact, resizeNode.id)) {
+              const descendant = artifact.nodes.find((node) => node.id === descendantId)!;
+              ops.push({ op: 'move', id: descendant.id, x: descendant.bounds.x - shiftX, y: descendant.bounds.y - shiftY });
+            }
+          }
           ops.push({ op: 'resize', id: resizeNode.id, width, height });
           targets.add(resizeNode.id);
           changes.push(`made ${resizeNode.label || resizeNode.id} ${direction}`);

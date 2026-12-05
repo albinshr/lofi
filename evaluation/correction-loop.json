@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T10:30:44.198Z",
+  "generatedAt": "2026-12-05T10:34:01.210Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -136,7 +136,7 @@
         },
         {
           "probe": "the cards look cramped",
-          "ops": 5,
+          "ops": 10,
           "accurate": true
         },
         {
@@ -201,7 +201,7 @@
         },
         {
           "probe": "the panel on the right is too narrow",
-          "ops": 1,
+          "ops": 6,
           "accurate": true
         },
         {

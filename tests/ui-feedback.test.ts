@@ -681,4 +681,34 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
   });
 
+
+  it('clamps repeated widening at the parent layout edge', () => {
+    let scene = artifact();
+    const section = scene.nodes.find((node) => node.role === 'section')!;
+    const main = scene.nodes.find((node) => node.role === 'content.main')!;
+    const mainRight = main.bounds.x + main.bounds.width;
+    for (let i = 0; i < 5; i += 1) {
+      const preview = buildFeedbackRefinement(scene, 'widen the customer context panel');
+      if (preview.patch.ops.length === 0) break;
+      scene = applyPatch(scene, preview.patch);
+    }
+    const widened = scene.nodes.find((node) => node.id === section.id)!;
+    expect(widened.bounds.x + widened.bounds.width).toBeLessThanOrEqual(mainRight);
+  });
+
+
+  it('never widens into a left sibling when absorbing space', () => {
+    let scene = artifact();
+    const section = scene.nodes.find((node) => node.role === 'section')!;
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const detailRight = detail.bounds.x + detail.bounds.width;
+    for (let i = 0; i < 5; i += 1) {
+      const preview = buildFeedbackRefinement(scene, 'widen the customer context panel');
+      if (preview.patch.ops.length === 0) break;
+      scene = applyPatch(scene, preview.patch);
+    }
+    const widened = scene.nodes.find((node) => node.id === section.id)!;
+    expect(widened.bounds.x).toBeGreaterThanOrEqual(detailRight);
+  });
+
 });
