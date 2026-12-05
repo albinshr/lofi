@@ -220,4 +220,13 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
     expect(signup.nodes.filter((node) => node.role === 'input').length).toBeGreaterThanOrEqual(3);
   });
 
+
+  it('routes reference-product prompts to the matching archetype', () => {
+    expect(generateProjectArtifact('something like linear for our team').nodes.some((node) => node.label === 'Board')).toBe(true);
+    expect(generateProjectArtifact('a simpler zendesk for support tickets').nodes.some((node) => node.label === 'Review queue')).toBe(true);
+    expect(generateProjectArtifact('like salesforce but lightweight').nodes.some((node) => node.label === 'Pipeline')).toBe(true);
+    expect(generateProjectArtifact('expensify clone for receipt approvals').nodes.some((node) => node.label === 'Approval queue')).toBe(true);
+    expect(generateProjectArtifact('mobile app for tracking habits').nodes.some((node) => node.label === 'Primary content')).toBe(true);
+  });
+
 });
