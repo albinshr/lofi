@@ -56,7 +56,7 @@ it('installs and fast-forward updates an agent-space checkout without discarding
     commit(source, 'update');
     const second = runInstaller(source, target);
     expect(second.status, second.stderr + second.stdout).toBe(0);
-    expect(readFileSync(join(target, 'marker.txt'), 'utf8')).toBe('updated\n');
+    expect(readFileSync(join(target, 'marker.txt'), 'utf8').replace(/\r\n/g, '\n')).toBe('updated\n');
 
     writeFileSync(join(target, 'local-change.txt'), 'do not discard\n');
     const dirty = runInstaller(source, target);
