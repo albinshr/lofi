@@ -220,3 +220,9 @@ This is the only semantic editing surface needed for the MVP.
 - Keyboard users can navigate semantic objects without a pointer. The focused object receives a visible high-contrast halo and a meaningful accessible name; selection state is announced politely.
 - Toolbar and canvas chrome remain usable in narrow viewports down to 320px without overlapping critical actions.
 - Reduced-motion disables settle and fade animation.
+
+## Visual regression contract
+
+`tests/browser/visual-states.playwright.mjs` pins structural visual behavior at the fixed 1440 × 900 browser viewport: centered empty state, token contrast, fixture geometry and clipping, connector endpoints and label halos, preview ghost opacity and affected-target halos, compare dimming and locked chrome, and dark-mode token values. `tests/browser/arrow-connections.js` separately pins edge-to-edge endpoint geometry through real pointer input.
+
+The suite uses DOM geometry, computed styles, and exact design tokens instead of screenshot baselines. This keeps CI independent of platform font rasterization while still catching geometry, contrast, ghosting, and connector-endpoint regressions. When an intentional visual change alters one of these values, update the fixture expectation in the same change and call out the visual reason in the pull request. Do not lower the 4.5:1 text contrast requirement or remove a state without replacing its coverage.
