@@ -286,7 +286,7 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
   };
 
   const titleY = mobile ? 12 : tablet ? 18 : 52;
-  add('doc.title', artifact.title, margin, titleY, mobile ? 220 : tablet ? 260 : 480, mobile ? 24 : 28, 'text', headerParent);
+  add('doc.title', artifact.title, margin, titleY, mobile ? width - margin * 2 : tablet ? 280 : 480, mobile ? 24 : 28, 'text', headerParent);
   if (!mobile) {
     add('input', spec.searchHint, tablet ? 320 : 460, titleY - 4, tablet ? 300 : 420, 40, 'box', headerParent);
     add('card', spec.badge, width - margin - 150, titleY - 4, 150, 40, 'box', headerParent);
@@ -326,7 +326,8 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
 
   const top = tablet ? 88 : 120;
   const sideW = tablet ? 160 : 192;
-  const sidebar = add('navigation.sidebar', '', margin, top, sideW, 560);
+  const sidebarHeight = 20 + spec.navItems.length * 48 + 16;
+  const sidebar = add('navigation.sidebar', '', margin, top, sideW, sidebarHeight);
   spec.navItems.forEach((item, index) => {
     add('navigation.item', item, margin + 12, top + 20 + index * 48, sideW - 24, 40, 'box', sidebar.id);
   });
@@ -343,6 +344,13 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
   }
 
   const columnarBoard = spec.stages.length >= 3 && spec.items.length > spec.stages.length;
+  if (spec.stages.length > 0 && !columnarBoard) {
+    const stepW = Math.floor((mainW - (spec.stages.length - 1) * 10) / spec.stages.length);
+    spec.stages.forEach((stage, index) => {
+      add('card', stage, mainX + index * (stepW + 10), panelY, stepW, 36);
+    });
+    panelY += 48;
+  }
   const hasSide = !tablet && !columnarBoard;
   const listW = tablet ? Math.floor(mainW * 0.42) : columnarBoard ? 620 : 340;
   const sideWPanel = hasSide ? 240 : 0;
@@ -352,13 +360,6 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
   const listPanel = add('list', spec.listTitle, mainX, panelY, listW, panelH);
   add('doc.title', spec.listTitle, mainX + 12, panelY + 10, listW - 24, 20, 'text', listPanel.id);
   let itemY = panelY + 40;
-  if (spec.stages.length > 0 && !columnarBoard) {
-    const stageW = Math.floor((listW - 24 - (spec.stages.length - 1) * 8) / spec.stages.length);
-    spec.stages.forEach((stage, index) => {
-      add('card', stage, mainX + 12 + index * (stageW + 8), itemY, stageW, 32, 'box', listPanel.id);
-    });
-    itemY += 44;
-  }
   const columnar = spec.stages.length >= 3 && spec.items.length > spec.stages.length;
   const itemNodes: Array<ReturnType<typeof add>> = [];
   if (columnar) {
@@ -385,9 +386,27 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
     add('dropdown', field, detailX + 16, panelY + 138 + index * 50, Math.min(260, detailW - 32), 40, 'box', detailPanel.id);
   });
   const actionY = panelY + panelH - 64;
-  const actionNodes = spec.actions.map((action, index) =>
-    add('button', action, detailX + 16 + index * (Math.floor((detailW - 32) / 3) + 6), actionY, Math.floor((detailW - 44) / 3), 44, 'box', detailPanel.id)
-  );
+  const actionNodes: Array<ReturnType<typeof add>> = [];
+  const actionLane = detailW - 32;
+  const widths = spec.actions.map((action) => Math.min(actionLane, Math.max(88, action.length * 7 + 32)));
+  const rows: number[][] = [[]];
+  let rowWidth = 0;
+  widths.forEach((actionWidth, index) => {
+    if (rowWidth + actionWidth > actionLane && rows[rows.length - 1].length > 0) {
+      rows.push([]);
+      rowWidth = 0;
+    }
+    rows[rows.length - 1].push(index);
+    rowWidth += actionWidth + 8;
+  });
+  const firstRowY = actionY - (rows.length - 1) * 52;
+  rows.forEach((row, rowIndex) => {
+    let actionX = detailX + 16;
+    for (const index of row) {
+      actionNodes.push(add('button', spec.actions[index], actionX, firstRowY + rowIndex * 52, widths[index], 44, 'box', detailPanel.id));
+      actionX += widths[index] + 8;
+    }
+  });
 
   let sidePanel: ReturnType<typeof add> | null = null;
   if (hasSide) {

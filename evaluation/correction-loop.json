@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T09:00:18.299Z",
+  "generatedAt": "2026-12-05T09:06:39.863Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -19,21 +19,21 @@
       "highSeverityFindings": 0
     },
     "payloadBytes": {
-      "fullSceneCompactJson": 5843,
-      "fullSceneWf": 2850,
-      "summaryMarkdown": 1983,
-      "correctionDiff": 299
+      "fullSceneCompactJson": 5841,
+      "fullSceneWf": 2848,
+      "summaryMarkdown": 1981,
+      "correctionDiff": 298
     },
     "payloadTokenEstimates": {
       "fullSceneCompactJson": 1461,
-      "fullSceneWf": 713,
+      "fullSceneWf": 712,
       "summaryMarkdown": 496,
       "correctionDiff": 75
     },
     "correctionRound": {
       "diffUpsertObjects": 1,
       "unchangedObjectsResent": 0,
-      "diffSavingsRatio": 0.9488,
+      "diffSavingsRatio": 0.949,
       "intentNoteTargetsPreserved": true,
       "previewProvenanceComplete": true
     },

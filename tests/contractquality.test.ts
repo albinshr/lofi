@@ -82,6 +82,25 @@ describe('contract quality evaluation', () => {
     }
   });
 
+  it('reports zero high-severity findings across every archetype and template', () => {
+    const bases = [
+      'support console for ticket triage',
+      'CRM pipeline for sales deals',
+      'operations dashboard for agent monitoring',
+      'admin CRUD inventory review queue',
+      'kanban board for sprint tasks',
+      'approval flow for expense requests'
+    ];
+    for (const base of bases) {
+      for (const prefix of ['', 'mobile ', 'tablet ']) {
+        const prompt = `${prefix}${base}`;
+        const findings = evaluateContractQuality(generateProjectArtifact(prompt));
+        const high = findings.filter((finding) => finding.severity === 'high');
+        expect(high, `${prompt}: ${high.map((finding) => `${finding.rule}(${finding.targetIds.join(',')})`).join('; ')}`).toHaveLength(0);
+      }
+    }
+  });
+
   it('produces stable ordering by severity, rule, and target', () => {
     const artifact = uiArtifact();
     artifact.nodes.push(makeNode('n1', 'box', { x: 0, y: 0, width: 100, height: 44 }, { role: 'button', label: '' }));
