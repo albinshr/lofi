@@ -208,4 +208,16 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
     expect(generateProjectArtifact('mobile app for tracking habits').nodes.some((node) => node.label === 'Primary content')).toBe(true);
   });
 
+
+  it('generates intake forms with input fields and submit actions', () => {
+    const form = generateProjectArtifact('intake form for vendor onboarding');
+    const labels = form.nodes.map((node) => node.label).join('\n');
+    expect(labels).toContain('Submit');
+    expect(form.nodes.filter((node) => node.role === 'input').length).toBeGreaterThanOrEqual(3);
+    expect(form.nodes.some((node) => node.role === 'button')).toBe(true);
+    expect(form.edges.length).toBeGreaterThanOrEqual(2);
+    const signup = generateProjectArtifact('signup form for beta testers');
+    expect(signup.nodes.filter((node) => node.role === 'input').length).toBeGreaterThanOrEqual(3);
+  });
+
 });

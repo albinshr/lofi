@@ -19,7 +19,7 @@ function promptTitle(prompt: string, fallback: string): string {
   return `${truncated.slice(0, lastSpace > 28 ? lastSpace : 53).trimEnd()}...`;
 }
 
-type InternalToolArchetype = 'support' | 'pipeline' | 'dashboard' | 'crud' | 'kanban' | 'approval' | 'generic';
+type InternalToolArchetype = 'support' | 'pipeline' | 'dashboard' | 'crud' | 'kanban' | 'approval' | 'form' | 'generic';
 
 export function internalToolArchetype(prompt: string): InternalToolArchetype {
   const p = prompt.toLowerCase();
@@ -29,6 +29,7 @@ export function internalToolArchetype(prompt: string): InternalToolArchetype {
   if (/\b(crud|admin|inventory|records?|back office|catalog)\b/.test(p)) return 'crud';
   if (/\b(kanban|sprint|backlog)\b/.test(p)) return 'kanban';
   if (/\b(approvals?|sign-?offs?|expense|expenses|review flow)\b/.test(p)) return 'approval';
+  if (/\bforms?\b|\bintake\b|\bsign-?ups?\b|\bregistration\b|\bsurvey\b|\bonboarding form\b/.test(p)) return 'form';
   return 'generic';
 }
 
@@ -47,6 +48,7 @@ interface ToolSpec {
   sideItems: string[];
   metrics: string[];
   stages: string[];
+  fieldRole?: string;
 }
 
 const TOOL_SPECS: Record<Exclude<InternalToolArchetype, 'generic'>, ToolSpec> = {
@@ -130,6 +132,23 @@ const TOOL_SPECS: Record<Exclude<InternalToolArchetype, 'generic'>, ToolSpec> = 
     metrics: [],
     stages: ['Submitted', 'Manager review', 'Finance review', 'Approved']
   },
+  form: {
+    searchHint: 'Search submissions',
+    badge: '3 drafts',
+    navItems: ['Drafts', 'Submitted', 'Archived'],
+    listTitle: 'Submissions',
+    items: ['SUB-301 · Acme vendor intake', 'SUB-302 · Globex onboarding', 'SUB-303 · Initech renewal'],
+    detailTitle: 'Intake form',
+    detailHeading: 'Vendor onboarding',
+    detailBody: 'Complete all required fields. Sections save as drafts automatically.',
+    fields: ['Company name', 'Contact email', 'Tax ID', 'Region'],
+    actions: ['Submit', 'Save draft', 'Discard'],
+    sideTitle: 'Form guidance',
+    sideItems: ['Required fields marked', 'Reviewed within 2 days', 'Drafts auto-save'],
+    metrics: [],
+    stages: ['Details', 'Documents', 'Review'],
+    fieldRole: 'input'
+  },
   crud: {
     searchHint: 'Search records, SKUs',
     badge: '128 records',
@@ -186,7 +205,8 @@ const DEFAULT_DOMAIN_TERMS: Record<Exclude<InternalToolArchetype, 'generic'>, st
   dashboard: ['agent', 'agents', 'run', 'runs', 'service', 'services'],
   crud: ['inventory', 'record', 'records', 'sku', 'skus', 'stock'],
   kanban: ['task', 'tasks', 'sprint', 'proj'],
-  approval: ['request', 'requests', 'expense', 'expenses', 'approval']
+  approval: ['request', 'requests', 'expense', 'expenses', 'approval'],
+  form: ['submission', 'submissions', 'vendor', 'vendors', 'intake']
 };
 
 const ITEM_SUFFIXES: Record<Exclude<InternalToolArchetype, 'generic'>, string[]> = {
@@ -195,7 +215,8 @@ const ITEM_SUFFIXES: Record<Exclude<InternalToolArchetype, 'generic'>, string[]>
   dashboard: ['active run', 'queued sweep', 'sync in progress'],
   crud: ['record updated', 'low stock', 'archived entry'],
   kanban: ['in progress', 'ready for review', 'blocked'],
-  approval: ['pending review', 'awaiting finance', 'changes requested']
+  approval: ['pending review', 'awaiting finance', 'changes requested'],
+  form: ['draft in progress', 'submitted for review', 'returned for edits']
 };
 
 function adaptSpecToSubject(spec: ToolSpec, archetype: Exclude<InternalToolArchetype, 'generic'>, subject: string): ToolSpec {
@@ -206,7 +227,7 @@ function adaptSpecToSubject(spec: ToolSpec, archetype: Exclude<InternalToolArche
   return {
     ...spec,
     searchHint: `Search ${subject}`,
-    listTitle: archetype === 'pipeline' ? `${titleCase(subject)} pipeline` : archetype === 'dashboard' || archetype === 'kanban' ? spec.listTitle : `${titleCase(subject)} queue`,
+    listTitle: archetype === 'pipeline' ? `${titleCase(subject)} pipeline` : archetype === 'dashboard' || archetype === 'kanban' || archetype === 'form' ? spec.listTitle : `${titleCase(subject)} queue`,
     items,
     detailTitle: `${titleCase(singular)} detail`,
     detailHeading: `${titleCase(singular)} ${suffixes[0]}`,
@@ -286,7 +307,8 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
   };
 
   const titleY = mobile ? 12 : tablet ? 18 : 52;
-  add('doc.title', artifact.title, margin, titleY, mobile ? width - margin * 2 : tablet ? 280 : 480, mobile ? 24 : 28, 'text', headerParent);
+  const titleWidth = mobile ? width - margin * 2 : tablet ? 280 : Math.min(560, Math.max(320, artifact.title.length * 9 + 24));
+  add('doc.title', artifact.title, margin, titleY, titleWidth, mobile ? 24 : 28, 'text', headerParent);
   if (!mobile) {
     add('input', spec.searchHint, tablet ? 320 : 460, titleY - 4, tablet ? 300 : 420, 40, 'box', headerParent);
     add('card', spec.badge, width - margin - 150, titleY - 4, 150, 40, 'box', headerParent);
@@ -311,7 +333,7 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
     add('doc.title', spec.detailHeading, margin + 12, y + 12, width - margin * 2 - 24, 24, 'text', detailPanel.id);
     add('text.block', spec.detailBody, margin + 12, y + 44, width - margin * 2 - 24, 64, 'text', detailPanel.id);
     spec.fields.forEach((field, index) => {
-      add('dropdown', field, margin + 12, y + 118 + index * 48, width - margin * 2 - 24, 40, 'box', detailPanel.id);
+      add(spec.fieldRole ?? 'dropdown', field, margin + 12, y + 118 + index * 48, width - margin * 2 - 24, 40, 'box', detailPanel.id);
     });
     const actionY = y + 126 + spec.fields.length * 48;
     spec.actions.slice(0, 2).forEach((action, index) => {
@@ -383,7 +405,7 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
   add('doc.title', spec.detailHeading, detailX + 16, panelY + 14, detailW - 32, 26, 'text', detailPanel.id);
   add('text.block', spec.detailBody, detailX + 16, panelY + 52, detailW - 32, 72, 'text', detailPanel.id);
   spec.fields.forEach((field, index) => {
-    add('dropdown', field, detailX + 16, panelY + 138 + index * 50, Math.min(260, detailW - 32), 40, 'box', detailPanel.id);
+    add(spec.fieldRole ?? 'dropdown', field, detailX + 16, panelY + 138 + index * 50, Math.min(260, detailW - 32), 40, 'box', detailPanel.id);
   });
   const actionY = panelY + panelH - 64;
   const actionNodes: Array<ReturnType<typeof add>> = [];

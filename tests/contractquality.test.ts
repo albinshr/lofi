@@ -89,7 +89,8 @@ describe('contract quality evaluation', () => {
       'operations dashboard for agent monitoring',
       'admin CRUD inventory review queue',
       'kanban board for sprint tasks',
-      'approval flow for expense requests'
+      'approval flow for expense requests',
+      'intake form for vendor onboarding'
     ];
     for (const base of bases) {
       for (const prefix of ['', 'mobile ', 'tablet ']) {
