@@ -328,6 +328,29 @@ function parseUiCorrections(
     }
   }
 
+  const absMoveMatch = /\bmove\s+((?:the\s+)?[^,.!?]+?)\s+to\s+the\s+(right|left|top|bottom)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (absMoveMatch) {
+    const resolution = resolveUiTarget(artifact, absMoveMatch[1]);
+    if (resolution.ambiguous) {
+      uncertainty.push('move request is ambiguous; nothing moved');
+    } else if (!resolution.node) {
+      uncertainty.push(`move target “${absMoveMatch[1].trim()}” not found in the scene`);
+    } else {
+      const moving = resolution.node;
+      const minX = Math.min(...artifact.nodes.map((node) => node.bounds.x));
+      const minY = Math.min(...artifact.nodes.map((node) => node.bounds.y));
+      const maxRight = Math.max(...artifact.nodes.map((node) => node.bounds.x + node.bounds.width));
+      const maxBottom = Math.max(...artifact.nodes.map((node) => node.bounds.y + node.bounds.height));
+      const direction = absMoveMatch[2].toLowerCase();
+      const x = direction === 'right' ? maxRight - moving.bounds.width : direction === 'left' ? minX : moving.bounds.x;
+      const y = direction === 'bottom' ? maxBottom - moving.bounds.height : direction === 'top' ? minY : moving.bounds.y;
+      ops.push({ op: 'move', id: moving.id, x, y });
+      targets.add(moving.id);
+      changes.push(`moved ${moving.label || moving.id} to the ${direction}`);
+      actions.push(`move ${moving.label || moving.id} to the ${direction}`);
+    }
+  }
+
   const resizeMatch = /\bmake\s+((?:the\s+)?[^,.!?]+?)\s+(taller|shorter|wider|narrower)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (resizeMatch) {
     const resolution = resolveUiTarget(artifact, resizeMatch[1]);

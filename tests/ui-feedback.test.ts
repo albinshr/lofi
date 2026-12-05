@@ -138,4 +138,25 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.filter((op) => op.op === 'move')).toHaveLength(2);
   });
 
+
+  it('moves objects toward absolute canvas directions', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const maxRight = Math.max(...scene.nodes.map((node) => node.bounds.x + node.bounds.width));
+    const preview = buildFeedbackRefinement(scene, 'move the review queue to the right');
+
+    const moveOp = preview.patch.ops.find((op) => op.op === 'move' && op.id === list.id);
+    expect(moveOp && moveOp.op === 'move' ? moveOp.x : 0).toBeGreaterThan(list.bounds.x);
+    const applied = applyPatch(scene, preview.patch);
+    const moved = applied.nodes.find((node) => node.id === list.id)!;
+    expect(moved.bounds.x + moved.bounds.width).toBeLessThanOrEqual(maxRight + 1);
+  });
+
+  it('resolves type-only references like the list', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'make the list taller');
+    expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === list.id)).toBe(true);
+  });
+
 });
