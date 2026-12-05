@@ -42,6 +42,11 @@ jobs:
       - name: Run browser regressions
         run: npm run test:browser
 
+      - name: Verify one-command installer
+        env:
+          WIREFRAME_INSTALL_REF: ${{ github.ref_name }}
+        run: node scripts/install-agent-space.cjs --install-only --dir "$RUNNER_TEMP/wireframe-agent-space-install"
+
       - name: Build release artifacts
         run: npm run extension
 

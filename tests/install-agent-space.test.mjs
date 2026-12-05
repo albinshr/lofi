@@ -73,3 +73,11 @@ it('rejects unknown arguments before doing install work', () => {
   expect(result.status).toBe(1);
   expect(result.stderr).toContain('unknown argument --unknown');
 });
+
+it('prints usage without installing when help is requested', () => {
+  const result = spawnSync(process.execPath, [installer, '--help'], { cwd: root, encoding: 'utf8' });
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain('--devin');
+  expect(result.stdout).toContain('WIREFRAME_INSTALL_DIR');
+  expect(result.stderr).toBe('');
+});

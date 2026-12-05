@@ -34,7 +34,7 @@ For a generic MCP host instead of the automated Devin setup, omit `--devin`:
 curl -fsSL https://raw.githubusercontent.com/albinshr/wireframe/main/scripts/install-agent-space.cjs | node -
 ```
 
-The installer clones or fast-forward updates a shallow checkout at `~/.local/share/wireframe/agent-space` (`%LOCALAPPDATA%\wireframe\agent-space` on Windows), runs `npm ci`, and starts the selected local canvas command. Re-run the same command to update. It writes only user-owned installation and wireframe configuration files, does not use sudo, and never discards uncommitted changes in an existing checkout. `--devin` may add or reuse the user-scope Devin MCP registration and open an external browser.
+Run the bootstrap with `--help` instead of `--devin` to print installer options without installing. The installer clones or fast-forward updates a shallow checkout at `~/.local/share/wireframe/agent-space` (`%LOCALAPPDATA%\wireframe\agent-space` on Windows), runs `npm ci`, and starts the selected local canvas command. Re-run the same command to update. It writes only user-owned installation and wireframe configuration files, does not use sudo, and never discards uncommitted changes in an existing checkout. `--devin` may add or reuse the user-scope Devin MCP registration and open an external browser.
 
 This is not an npm registry package install. It executes installer and project code fetched over HTTPS from GitHub and npm; inspect `scripts/install-agent-space.cjs` first if your security policy requires review. The stable MCP token stays in user-private generated configuration. The installer does not print it, place tokenized MCP URLs in shell arguments, or expose them in public pages.
 

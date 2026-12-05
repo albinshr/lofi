@@ -14,11 +14,29 @@ function fail(message) {
   process.exit(1);
 }
 
+function usage() {
+  console.log(`Usage: node scripts/install-agent-space.cjs [--devin|--agent-space] [--install-only] [--dir <path>]
+
+Bootstrap from a shell:
+  curl -fsSL https://raw.githubusercontent.com/albinshr/wireframe/main/scripts/install-agent-space.cjs | node - --devin
+
+Options:
+  --devin         install, configure Devin MCP, and open the live canvas
+  --agent-space   install and start the generic MCP agent space (default)
+  --install-only  install or update, run npm ci, and exit without starting
+  --dir <path>    override the user-owned install location
+  --help          show this help
+
+Environment:
+  WIREFRAME_INSTALL_DIR  default install directory when --dir is not used`);
+}
+
 function parseArgs(argv) {
-  const options = { devin: false, installOnly: false, dir: null };
+  const options = { devin: false, installOnly: false, dir: null, help: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--devin') options.devin = true;
+    if (arg === '--help' || arg === '-h') options.help = true;
+    else if (arg === '--devin') options.devin = true;
     else if (arg === '--agent-space') options.devin = false;
     else if (arg === '--install-only') options.installOnly = true;
     else if (arg === '--dir') {
@@ -26,7 +44,7 @@ function parseArgs(argv) {
       if (!argv[index]) fail('--dir requires a path');
       options.dir = argv[index];
     } else {
-      fail(`unknown argument ${arg}; use --devin, --agent-space, --install-only, or --dir <path>`);
+      fail(`unknown argument ${arg}; use --devin, --agent-space, --install-only, --dir <path>, or --help`);
     }
   }
   return options;
@@ -101,6 +119,10 @@ function installOrUpdate({ dir, repo, ref }) {
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
+  if (options.help) {
+    usage();
+    return;
+  }
   ensurePrerequisites();
   const dir = options.dir || process.env.WIREFRAME_INSTALL_DIR || defaultInstallDir();
   const repo = process.env.WIREFRAME_INSTALL_REPO_URL || DEFAULT_REPO;
