@@ -70,6 +70,24 @@
   const unchanged = cardHeights.filter(entry => scene().nodes.find(node => node.id === entry.id)?.bounds.height === entry.height);
   check(unchanged.length === 0, `plural resize left ${unchanged.length} cards unchanged`);
 
+  const edgesBefore = scene().edges.length;
+  const connectStage = await host.refine('connect the escalations to the review queue');
+  check(connectStage.ok, `connect refinement did not stage: ${connectStage.message}`);
+  await settle();
+  buttonByText('Apply preview')?.click();
+  await settle();
+  check(scene().edges.length === edgesBefore + 1, `connect apply did not add an edge: ${scene().edges.length} vs ${edgesBefore}`);
+
+  const buttonNode = scene().nodes.find(node => node.role === 'button');
+  const listNode = scene().nodes.find(node => node.role === 'list');
+  const reparent = await host.refine(`move the ${buttonNode?.label ?? 'assign'} button into the review queue`);
+  check(reparent.ok, `reparent refinement did not stage: ${reparent.message}`);
+  await settle();
+  buttonByText('Apply preview')?.click();
+  await settle();
+  const reparented = scene().nodes.find(node => node.id === buttonNode?.id);
+  check(reparented?.parentId === listNode?.id, `reparented button parent ${reparented?.parentId}, expected ${listNode?.id}`);
+
   if (failures.length) throw new Error(failures.join('; '));
   return 'ui-feedback-correction regression checks passed';
 })()
