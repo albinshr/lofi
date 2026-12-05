@@ -317,7 +317,7 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
   add('doc.title', artifact.title, margin, titleY, titleWidth, mobile ? 24 : 28, 'text', headerParent);
   if (!mobile) {
     add('input', spec.searchHint, tablet ? 320 : 460, titleY - 4, tablet ? 300 : 420, 40, 'box', headerParent);
-    add('card', spec.badge, width - margin - 150, titleY - 4, 150, 40, 'box', headerParent);
+    add('badge', spec.badge, width - margin - 150, titleY - 4, 150, 40, 'box', headerParent);
   }
 
   if (mobile) {

@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T09:55:57.665Z",
+  "generatedAt": "2026-12-05T09:59:32.581Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -19,14 +19,14 @@
       "highSeverityFindings": 0
     },
     "payloadBytes": {
-      "fullSceneCompactJson": 5841,
-      "fullSceneWf": 2848,
-      "summaryMarkdown": 1981,
+      "fullSceneCompactJson": 5842,
+      "fullSceneWf": 2849,
+      "summaryMarkdown": 1982,
       "correctionDiff": 298
     },
     "payloadTokenEstimates": {
       "fullSceneCompactJson": 1461,
-      "fullSceneWf": 712,
+      "fullSceneWf": 713,
       "summaryMarkdown": 496,
       "correctionDiff": 75
     },
@@ -106,7 +106,7 @@
         },
         {
           "probe": "make the cards taller",
-          "ops": 6,
+          "ops": 5,
           "accurate": true
         },
         {

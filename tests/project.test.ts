@@ -229,4 +229,13 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
     expect(generateProjectArtifact('mobile app for tracking habits').nodes.some((node) => node.label === 'Primary content')).toBe(true);
   });
 
+
+  it('assigns the header badge a badge role rather than card', () => {
+    const scene = generateProjectArtifact('support console for ticket triage');
+    const badge = scene.nodes.find((node) => node.label === '18 open');
+    expect(badge).toBeTruthy();
+    expect(badge!.role).not.toBe('card');
+    expect(badge!.role).toBe('badge');
+  });
+
 });

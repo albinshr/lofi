@@ -20,9 +20,9 @@ These are serialization-size estimates (UTF-8 bytes / 4), not vendor tokenizer c
 
 | Payload | Bytes | Token estimate |
 |---|---|---|
-| Full scene, compact JSON | 5841 | ~1461 |
-| Full scene, .wf text | 2848 | ~712 |
-| Summary markdown | 1981 | ~496 |
+| Full scene, compact JSON | 5842 | ~1461 |
+| Full scene, .wf text | 2849 | ~713 |
+| Summary markdown | 1982 | ~496 |
 | Correction diff (one label edit) | 298 | ~75 |
 
 ## Correction-round quality
