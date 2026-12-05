@@ -44,19 +44,23 @@ function npmCommand() {
   return platform() === 'win32' ? 'npm.cmd' : 'npm';
 }
 
+function needsShell(command) {
+  return platform() === 'win32' && /\.(cmd|bat)$/i.test(command);
+}
+
 function commandExists(command, args = ['--version']) {
-  const result = spawnSync(command, args, { stdio: 'ignore' });
+  const result = spawnSync(command, args, { stdio: 'ignore', shell: needsShell(command) });
   return !result.error && result.status === 0;
 }
 
 function run(command, args, options = {}) {
-  const result = spawnSync(command, args, { stdio: 'inherit', ...options });
+  const result = spawnSync(command, args, { stdio: 'inherit', ...options, shell: needsShell(command) });
   if (result.error) throw new Error(`${command} failed to start: ${result.error.message}`);
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} exited with ${result.status}`);
 }
 
 function output(command, args, options = {}) {
-  const result = spawnSync(command, args, { encoding: 'utf8', ...options });
+  const result = spawnSync(command, args, { encoding: 'utf8', ...options, shell: needsShell(command) });
   if (result.error) throw new Error(`${command} failed to start: ${result.error.message}`);
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} exited with ${result.status}`);
   return String(result.stdout).trim();
