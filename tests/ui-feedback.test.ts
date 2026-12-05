@@ -430,4 +430,28 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === list.id)).toBe(true);
   });
 
+
+  it('interprets resize verb synonyms', () => {
+    const scene = artifact();
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const shrunk = buildFeedbackRefinement(scene, 'shrink the detail panel');
+    const shrinkOp = shrunk.patch.ops.find((op) => op.op === 'resize' && op.id === detail.id);
+    expect(shrinkOp && shrinkOp.op === 'resize' ? shrinkOp.width : detail.bounds.width).toBeLessThan(detail.bounds.width);
+
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const widened = buildFeedbackRefinement(scene, 'widen the review queue');
+    const widenOp = widened.patch.ops.find((op) => op.op === 'resize' && op.id === list.id);
+    expect(widenOp && widenOp.op === 'resize' ? widenOp.width : 0).toBeGreaterThan(list.bounds.width);
+  });
+
+  it('removes multiple objects joined by and', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const preview = buildFeedbackRefinement(scene, 'remove the close button and the search');
+
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id)).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === search.id)).toBe(true);
+  });
+
 });

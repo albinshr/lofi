@@ -400,9 +400,26 @@ function parseUiCorrections(
     }
   }
 
+  const synonymResized = text
+    .replace(/\bshrink\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 smaller')
+    .replace(/\bgrow\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 bigger')
+    .replace(/\bwiden\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 wider')
+    .replace(/\bshorten\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 shorter');
+  if (synonymResized !== text) {
+    text = synonymResized;
+  }
+
   const removeMatch = edgeRemoveMatch ? null : /\b(?:remove|delete)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (removeMatch) {
-    const resolution = resolveUiTarget(artifact, removeMatch[1]);
+    const removePhrase = removeMatch[1];
+    const conjunctionParts = /\s+and\s+/i.test(removePhrase) ? removePhrase.split(/\s+and\s+/i).map((part) => part.trim()).filter(Boolean) : [];
+    let resolution = resolveUiTarget(artifact, removePhrase);
+    if (!resolution.node && !resolution.nodes && conjunctionParts.length > 1) {
+      const partResolutions = conjunctionParts.map((part) => resolveUiTarget(artifact, part));
+      if (partResolutions.every((part) => part.node)) {
+        resolution = { nodes: partResolutions.map((part) => part.node!) };
+      }
+    }
     const removeTargets = resolution.nodes ?? (resolution.node ? [resolution.node] : []);
     if (resolution.ambiguous) {
       uncertainty.push(`removal target “${removeMatch[1].trim()}” is ambiguous; no objects removed`);
