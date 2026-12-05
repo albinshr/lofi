@@ -47,7 +47,7 @@ function waitForServer(process) {
     const timeout = setTimeout(() => reject(new Error(`agent space server did not start\n${output}`)), 10000);
     process.stdout.on('data', (chunk) => {
       output += chunk;
-      if (output.includes('MCP endpoint:')) {
+      if (output.includes('Keep one canvas tab open.')) {
         clearTimeout(timeout);
         resolve(output);
       }
