@@ -51,6 +51,7 @@ import { buildGeneratedReplacementPreview, generateProjectArtifact } from './pro
 import { generateWebsiteWireframeArtifact, normalizeWebsiteUrl, standaloneWebsiteUrl } from './website';
 import { normalizeImportedScene } from './sceneimport';
 import { createAgentPacket, diffArtifacts, hydrateCompactArtifact, toCompactArtifact, type CompactArtifact, type ProjectionMode, type ProjectionOptions, type SceneDiff } from './serialization';
+import type { ContractFinding } from './contractquality';
 import { parseWf, serializeWf } from './wf';
 import supportConsoleExampleWf from '../examples/support-console/approved-support-console.wf?raw';
 import { connectAgentBridge, type AgentBridgeEventSender, type AgentBridgeStatus } from './agentBridge';
@@ -2228,7 +2229,7 @@ export default function App() {
     return agentResult(true, `Approved ${active.id} for implementation.`);
   }
 
-  function implementationHandoff(): WireframeHostResult & { markdown?: string } {
+  function implementationHandoff(): WireframeHostResult & { markdown?: string; findings?: ContractFinding[] } {
     const history = versionHistoryRef.current;
     if (!history) return agentResult(false, 'No version history is available.');
     const blockingWorkingNotes = unresolvedInstructionNotes(artifactRef.current);
@@ -2244,7 +2245,8 @@ export default function App() {
       const brief = handoff.agentBriefMarkdown;
       return {
         ...agentResult(true, `Implementation brief ready for approved ${handoff.approvedVersion.id} (~${estimateTokens(brief)} tokens).`),
-        markdown: brief
+        markdown: brief,
+        findings: handoff.findings
       };
     } catch (error) {
       return agentResult(false, error instanceof Error ? error.message : 'Implementation handoff requires approval.');

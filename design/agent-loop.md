@@ -184,6 +184,8 @@ The handoff scene is the full compact scene from the approved immutable version,
 
 Open, queued, interpreting, preview-ready, or stale instruction notes are unapproved intent. They block implementation handoff unless the user applies or dismisses them, or explicitly carries their substance into `unresolvedQuestions` as accepted risk.
 
+The handoff also carries deterministic `findings`: machine-checkable contract-quality problems (floating arrows, unlabeled controls, unknown roles, duplicate labels, overlapping controls, missing primary action, open questions) with severity, target IDs, and suggested corrections. Findings are advisory. They inform implementation but never block it and do not replace canvas approval.
+
 ### Review behavior
 
 - A refinement response may contain both preview and patch, so confirmation does not require a second agent call.

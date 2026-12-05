@@ -122,7 +122,7 @@ export interface WireframeHostApi {
   nextVersion: () => Promise<WireframeHostResult>;
   compare: () => Promise<WireframeHostResult>;
   revert: () => Promise<WireframeHostResult>;
-  implementationHandoff: () => Promise<WireframeHostResult & { markdown?: string }>;
+  implementationHandoff: () => Promise<WireframeHostResult & { markdown?: string; findings?: import('./contractquality').ContractFinding[] }>;
 }
 
 export type LofiHostResult = WireframeHostResult;

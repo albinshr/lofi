@@ -1,3 +1,4 @@
+import { evaluateContractQuality, type ContractFinding } from './contractquality';
 import { cloneArtifact } from './scene';
 import { diffArtifacts, parseArtifact, summaryMarkdown, toCompactArtifact, type CompactArtifact } from './serialization';
 import { serializeWf } from './wf';
@@ -43,6 +44,7 @@ export interface ImplementationHandoff {
   scene: CompactArtifact;
   summaryMarkdown: string;
   unresolvedQuestions: Array<{ id: string; question: string }>;
+  findings: ContractFinding[];
   agentBriefMarkdown: string;
 }
 
@@ -245,6 +247,7 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
   }
   const scene = toCompactArtifact(artifact);
   const summary = summaryMarkdown(artifact);
+  const findings = evaluateContractQuality(artifact);
   const unresolvedQuestions = artifact.nodes
     .filter((node) => node.role === 'doc.question' && node.label.trim())
     .map((node) => ({ id: node.id, question: node.label.trim() }));
@@ -261,6 +264,13 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
     '',
     '## Unresolved questions',
     ...(unresolvedQuestions.length ? unresolvedQuestions.map((entry) => `- ${entry.id}: ${entry.question}`) : ['- None recorded.']),
+    '',
+    '## Contract findings (advisory)',
+    ...(findings.length
+      ? findings.map((finding) => `- [${finding.severity}] ${finding.rule}${finding.targetIds.length ? ` (${finding.targetIds.join(', ')})` : ''}: ${finding.message} Suggested correction: ${finding.suggestion}`)
+      : ['- None.']),
+    '',
+    'Contract findings are advisory. They inform implementation but do not replace canvas approval.',
     '',
     '## Wireframe scene (.wf)',
     '```wf',
@@ -285,6 +295,7 @@ export function createImplementationHandoff(history: VersionHistory): Implementa
     scene,
     summaryMarkdown: summary,
     unresolvedQuestions,
+    findings,
     agentBriefMarkdown: brief
   };
 }
