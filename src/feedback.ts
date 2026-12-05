@@ -562,8 +562,15 @@ function parseUiCorrections(
     } else {
       const moving = targetResolution.node;
       const container = containerResolution.node;
+      const interiorWidth = Math.max(24, container.bounds.width - 32);
+      const interiorHeight = Math.max(24, container.bounds.height - 32);
+      if (moving.bounds.width > interiorWidth || moving.bounds.height > interiorHeight) {
+        ops.push({ op: 'resize', id: moving.id, width: Math.min(moving.bounds.width, interiorWidth), height: Math.min(moving.bounds.height, interiorHeight) });
+      }
+      const fittedWidth = Math.min(moving.bounds.width, interiorWidth);
+      const fittedHeight = Math.min(moving.bounds.height, interiorHeight);
       const nx = container.bounds.x + 16;
-      const ny = container.bounds.y + container.bounds.height - moving.bounds.height - 16;
+      const ny = container.bounds.y + container.bounds.height - fittedHeight - 16;
       const dx = nx - moving.bounds.x;
       const dy = ny - moving.bounds.y;
       ops.push({ op: 'set', id: moving.id, field: 'parentId', value: container.id });

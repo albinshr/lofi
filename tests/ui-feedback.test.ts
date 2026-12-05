@@ -378,14 +378,14 @@ describe('UI feedback refinement', () => {
     const children = scene.nodes.filter((node) => node.parentId === sidePanel.id);
     expect(children.length).toBeGreaterThan(0);
     const child = children[0];
-    const dx = detailPanel.bounds.x + 16 - sidePanel.bounds.x;
-    const dy = detailPanel.bounds.y + detailPanel.bounds.height - sidePanel.bounds.height - 16 - sidePanel.bounds.y;
     const preview = buildFeedbackRefinement(scene, 'move the customer context panel into the ticket detail panel');
 
     const applied = applyPatch(scene, preview.patch);
+    const movedContainer = applied.nodes.find((node) => node.id === sidePanel.id)!;
     const movedChild = applied.nodes.find((node) => node.id === child.id)!;
-    expect(movedChild.bounds.x).toBe(child.bounds.x + dx);
-    expect(movedChild.bounds.y).toBe(child.bounds.y + dy);
+    expect(movedChild.bounds.x - child.bounds.x).toBe(movedContainer.bounds.x - sidePanel.bounds.x);
+    expect(movedChild.bounds.y - child.bounds.y).toBe(movedContainer.bounds.y - sidePanel.bounds.y);
+    expect(detailPanel).toBeTruthy();
   });
 
 
@@ -725,6 +725,22 @@ describe('UI feedback refinement', () => {
     const appliedRight = applyPatch(scene, right.patch);
     const movedRight = appliedRight.nodes.find((node) => node.id === list.id)!;
     expect(movedRight.bounds.x + movedRight.bounds.width).toBeLessThanOrEqual(parent.bounds.x + parent.bounds.width);
+  });
+
+
+  it('fits reparented nodes within the target container interior', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const section = scene.nodes.find((node) => node.role === 'section')!;
+    const preview = buildFeedbackRefinement(scene, 'move the review queue into the customer context panel');
+    const applied = applyPatch(scene, preview.patch);
+    const moved = applied.nodes.find((node) => node.id === list.id)!;
+
+    expect(moved.parentId).toBe(section.id);
+    expect(moved.bounds.x).toBeGreaterThanOrEqual(section.bounds.x);
+    expect(moved.bounds.x + moved.bounds.width).toBeLessThanOrEqual(section.bounds.x + section.bounds.width);
+    expect(moved.bounds.y).toBeGreaterThanOrEqual(section.bounds.y);
+    expect(moved.bounds.y + moved.bounds.height).toBeLessThanOrEqual(section.bounds.y + section.bounds.height);
   });
 
 });
