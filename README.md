@@ -18,7 +18,7 @@ Its first use is pre-implementation correction of internal tools built with codi
 | --- | --- |
 | Runs entirely in the browser; no Node, clone, or install. | Runs from this repository with Node.js and a local loopback server. |
 | Draw and edit wireframes, use templates, navigate versions, and import/export `.wf` files. | Includes the static canvas plus MCP tools for generation, imports, refinement previews, version review, and implementation handoff. |
-| Does not provide the supported MCP control channel or live agent-space connection. | Requires `npm run agent-space`, the printed keyed URL, and MCP host configuration. |
+| Does not provide the supported MCP control channel or live agent-space connection. | Requires Node.js, a loopback agent-space server, a live external-browser or IDE-webview canvas, and MCP host registration. |
 
 **Static canvas:** open [https://albinshr.github.io/wireframe/](https://albinshr.github.io/wireframe/). The GitHub Pages deployment is live.
 
@@ -28,16 +28,12 @@ Its first use is pre-implementation correction of internal tools built with codi
 git clone https://github.com/albinshr/wireframe.git
 cd wireframe
 npm ci
-npm run agent-space
+npm run devin-space
 ```
 
-Open the printed keyed canvas URL (`/?k=...`). For Devin CLI, connect the MCP adapter once with your absolute repository path:
+For Devin, `npm run devin-space` builds and starts the local agent space, registers or discovers the user-scope MCP stdio adapter, opens the live canvas in an external browser through a user-private launcher, and reports canvas authentication readiness. The keyed canvas URL is not placed in opener command-line arguments. If wireframe tools do not appear in an already-running Devin session, restart that session after first-time registration.
 
-```bash
-devin mcp add -s user wireframe -- node "/absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs"
-```
-
-Other MCP hosts can use the generated configuration described in the detailed workflow below. There is no published npm package or one-command server installer yet; that distribution path is future work, and cloning this repository is the supported full-canvas setup path.
+Use an external browser for the automated Devin flow. A validated IDE webview is also a supported live surface when the extension is installed. Devin browser preview is not supported for live MCP control. Other MCP hosts can run `npm run agent-space` and use the generated configuration described in the detailed workflow below. There is no published npm package or one-command server installer yet; that distribution path is future work, and cloning this repository is the supported full-canvas setup path.
 
 ## Who it is for
 
@@ -128,8 +124,8 @@ npm run build-storybook            # produce the static workbench
 
 Detailed agent workflow:
 
-1. Run `npm run agent-space`. The command builds the self-contained canvas and starts a loopback agent-space server. Open the printed keyed canvas URL, usually `http://127.0.0.1:4174/?k=<canvas-key>`, in a browser or IDE preview surface. An unkeyed or wrong-key URL receives only the static canvas, without the bridge bootstrap needed for MCP control.
-2. Configure each agent space that should use the canvas. For Devin CLI, prefer the stdio adapter without a tokenized argument: `devin mcp add -s user wireframe -- node "/absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs"`. User scope makes the server available across spaces; use `-s project` for one repository. The adapter reads `~/.config/wireframe/mcp-config.generated.json`, written user-only by the running agent space. Generic MCP hosts that support Streamable HTTP can copy the `mcpServers.wireframe` entry from that generated file into their own private configuration.
+1. For Devin, run `npm run devin-space`. The command builds the self-contained canvas, starts a loopback agent-space server, registers or discovers the user-scope MCP stdio adapter, opens the live canvas in an external browser through a user-private launcher, and reports readiness. The automated opener never receives the keyed URL as an argv token. If registration was added while Devin was already running and the wireframe tools do not appear, restart the Devin session.
+2. Use the external browser tab opened by `npm run devin-space` as the default Devin live canvas surface. A validated IDE webview is also supported when the extension is installed; Devin browser preview is not supported for live MCP control. For non-Devin or manual MCP hosts, run `npm run agent-space` instead and open the printed keyed canvas URL, usually `http://127.0.0.1:4174/?k=<canvas-key>`, in an external browser or validated IDE webview. An unkeyed or wrong-key URL receives only the static canvas, without the bridge bootstrap needed for MCP control. Manual Devin registration remains `devin mcp add -s user wireframe -- node "/absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs"`; the runtime output prints the real absolute path. The adapter reads `~/.config/wireframe/mcp-config.generated.json`, written user-only by the running agent space. Generic MCP hosts that support Streamable HTTP can copy the `mcpServers.wireframe` entry from that generated file into their own private configuration.
 3. In the host agent conversation, describe the app or AI research system, send only a website URL, or provide a reference image. The agent uses `generate`, `import_website`, or `import_scene`; the first wireframe appears on the open canvas immediately.
 4. Move blocks, edit text, draw shapes, or connect arrows. Arrow endpoints snap to cardinal shape anchors or to the nearest point on an existing edge; drag an endpoint to reconnect or detach it. Agents read the current revision with `get_artifact_summary`, `get_viewport`, `get_scene_diff`, `get_scene`, or `get_scene_wf`.
 5. Give feedback in the same agent conversation. The agent uses `refine` or `stage_scene_patch`. The preview appears live on the canvas; review it, then choose **Apply preview** only if the interpretation is correct. MCP intentionally has no apply tool, so an agent cannot silently apply its own staged patch.
@@ -168,7 +164,7 @@ Tagged releases attach the portable `wireframe.html`, the packaged `wireframe-ca
 
 ## Cross-agent MCP bridge
 
-`npm run agent-space` is the portable agent transport. It serves the self-contained canvas and a Streamable HTTP MCP endpoint from the same loopback process. The browser canvas remains the scene authority; the MCP server forwards validated tool calls to that open canvas over the mutually authenticated `/canvas` WebSocket control channel. The channel config is injected only into keyed canvas HTML or a validated IDE webview session, and both sides prove possession of the per-process canvas key before invocation. This keeps patch validation, revision checks, preview rendering, version history, and user confirmation in one implementation instead of cloning scene logic into the server.
+`npm run devin-space` is the supported Devin quickstart. It wraps the portable agent transport with MCP registration/discovery, external-browser launch, and readiness reporting. `npm run agent-space` remains the manual portable agent transport. It serves the self-contained canvas and a Streamable HTTP MCP endpoint from the same loopback process. The browser canvas remains the scene authority; the MCP server forwards validated tool calls to that open canvas over the mutually authenticated `/canvas` WebSocket control channel. The channel config is injected only into keyed canvas HTML or a validated IDE webview session, and both sides prove possession of the per-process canvas key before invocation. This keeps patch validation, revision checks, preview rendering, version history, and user confirmation in one implementation instead of cloning scene logic into the server.
 
 Because every MCP-capable agent space connects to the same endpoint, separate conversations can inspect or refine the same visible artifact. Reads and writes use the existing revision rules: agents pass `baseRev` when staging writes, stale writes are rejected, and `get_scene_diff` avoids resending unchanged visual objects while carrying authoritative `replaceIntentNotes`/`nextNote` state so note-only edits survive same-revision sync. The canvas updates as soon as the agent call executes—there is no refresh or separate sync step.
 
@@ -182,7 +178,7 @@ Creation and review tools:
 - `generate`, `import_website`, `import_scene`, `import_wf`, `replace_wf`, `refine`, `stage_scene_patch`
 - `discard_staged_patch`, `previous_version`, `next_version`, `compare`, `revert`, `implementation_handoff`
 
-`stage_scene_patch` and replacement imports only stage a visible preview. The MCP server deliberately exposes neither preview application nor artifact approval; those require the canvas **Apply preview** and **Approve** controls. If the canvas is closed, MCP tools return a clear “No authenticated wireframe canvas is connected” error rather than mutating hidden state.
+`stage_scene_patch` and replacement imports only stage a visible preview. The MCP server deliberately exposes neither preview application nor artifact approval; those require the canvas **Apply preview** and **Approve** controls. If the canvas is closed or has not completed authentication, MCP tools return a clear “No authenticated wireframe canvas is connected” error rather than mutating hidden state. The error includes the last canvas surface seen when one reached the server, states that Devin browser preview is unsupported for live MCP control, and points to the supported external-browser or IDE-webview surfaces.
 
 For MCP hosts that only support stdio commands, use the bundled adapter without putting the tokenized URL in argv. With no URL argument it reads the generated user-private config:
 
@@ -259,7 +255,7 @@ For Devin Desktop's in-IDE preview tab, run:
 npm run preview
 ```
 
-Then open `http://127.0.0.1:4173/wireframe.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline.
+Then open `http://127.0.0.1:4173/wireframe.html` in the IDE Browser/Preview surface. The local server is only a loopback file server required by the host webview; the app itself remains self-contained and offline. This preview path is static-only and is not supported for live MCP control.
 
 Board state persists in browser `localStorage`. Tabs in the same browser profile at the exact same origin live-sync pages and version history. Separate browsers, incognito windows, and different host or port origins have isolated storage; the static local-only build does not synchronize across those boundaries.
 

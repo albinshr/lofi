@@ -50,6 +50,8 @@ Implemented note lifecycle:
 
 ### Cross-agent MCP bridge
 
+`npm run devin-space` is the supported Devin quickstart. It builds and starts the agent space, registers or discovers the user-scope Devin MCP stdio adapter without exposing the stable token, writes a user-private launcher HTML file, opens that launcher in an external browser, and polls loopback health until the canvas has completed mutual authentication. The launcher file contains the per-process canvas key with user-only permissions where supported; the opener process receives only the launcher file path in argv, never the keyed URL. If authentication does not arrive, the command names the attempted external-browser surface and tells the user to open that launcher in an external browser. Devin browser preview is not a supported live-control surface. A validated IDE webview remains supported, but the zero-extension automated Devin path uses the external browser.
+
 `npm run agent-space` builds the standalone canvas, serves it from `127.0.0.1` (default port `4174`), and exposes a tokenized Streamable HTTP MCP endpoint from the same process. The browser canvas remains the scene authority. MCP calls are forwarded to the open canvas over a per-process WebSocket control channel and execute through the normal `window.wireframeHost` implementation, so recognition, patch validation, revision checks, previews, versions, and persistence are not duplicated in the server.
 
 Local credential boundary:
@@ -67,7 +69,7 @@ Bridge behavior:
 - Keep one canvas connected per agent-space port. When a replacement tab or webview connects, it becomes the control authority and the stale canvas is displaced, so two independent local copies cannot diverge silently.
 - MCP reads and staged writes update the visible canvas immediately; no refresh or background full-scene synchronization is needed.
 - MCP exposes reads, generation/import, refinement staging, version navigation, implementation handoff, and intent-note reads. It does not expose staged-patch application or artifact approval because the protocol cannot prove that the user confirmed; the canvas **Apply preview** and **Approve** controls remain the membrane.
-- If no canvas is connected, MCP calls fail with an explicit connection error instead of mutating hidden state.
+- If no canvas is connected, MCP calls fail with an explicit connection error instead of mutating hidden state. When a websocket attempt reached the server, the error names that surface class and gives the next supported action; Devin browser preview is documented as unsupported for live MCP control.
 - The canvas displays bridge connectivity and current agent activity in a small status pill.
 - Streamable HTTP is the primary transport. `scripts/wireframe-mcp-stdio.mjs` adapts the same tools for hosts that only spawn stdio MCP servers; it is a forwarding client of the running agent-space daemon, not a second scene authority. It rejects tokenized URLs in argv because process listings can leak them. Resolution order is `WIREFRAME_MCP_URL`, then the trusted user-private `~/.config/wireframe/mcp-config.generated.json`; the file must be a regular user-owned file with no group or world permissions where POSIX applies. Prefer the generated file. Environment variables can be visible to same-user inspection or crash tooling.
 

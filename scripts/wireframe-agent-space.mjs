@@ -291,6 +291,8 @@ const REMOTE_METHODS = new Set([
 ]);
 
 let canvasSocket = null;
+let lastCanvasAttemptSurface = null;
+let authenticatedCanvasSurface = null;
 const canvasEventSubscribers = new Set();
 const connectingCanvasSockets = new Set();
 const pending = new Map();
@@ -314,11 +316,27 @@ function publishCanvasEvent(event, payload) {
   }
 }
 
-function noCanvasError() {
-  if (connectingCanvasSockets.size > 0) {
-    return new Error('A wireframe canvas socket is connected but has not completed mutual wireframe-canvas-bridge/v2 authentication; invocation refused');
+function canvasSurfaceName(req) {
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && origin) {
+    try {
+      if (new URL(origin).protocol === 'vscode-webview:') return 'IDE webview';
+    } catch {
+      return 'unsupported browser origin';
+    }
+    if (isAllowedBrowserOrigin(origin)) return 'browser canvas';
+    return 'unsupported browser origin';
   }
-  return new Error('No authenticated wireframe canvas is connected. Open the canvas URL printed in the agent-space startup output or the user-private bridge session, keep it visible, then retry.');
+  return 'non-browser websocket client';
+}
+
+function noCanvasError() {
+  const surface = lastCanvasAttemptSurface ? ` Surface tried: ${lastCanvasAttemptSurface}.` : ' No canvas surface has connected yet.';
+  const guidance = ' Supported live surfaces: an external browser or a validated IDE webview. For Devin, use npm run devin-space; Devin browser preview is not supported for live MCP control. Keep the canvas visible, then retry.';
+  if (connectingCanvasSockets.size > 0) {
+    return new Error(`A wireframe canvas socket is connected but has not completed mutual wireframe-canvas-bridge/v2 authentication; invocation refused.${surface}${guidance}`);
+  }
+  return new Error(`No authenticated wireframe canvas is connected.${surface}${guidance}`);
 }
 
 function invokeCanvas(method, args = [], timeoutMs = 45000) {
@@ -422,7 +440,7 @@ function closeAndTerminateUnready(ws, code, reason) {
   terminateTimer.unref?.();
 }
 
-function connectCanvas(ws) {
+function connectCanvas(ws, surface) {
   ws.on('error', () => {});
   if (connectingCanvasSockets.size >= maxUnreadyCanvasSockets) {
     closeAndTerminateUnready(ws, 4013, 'too many unauthenticated wireframe canvas sockets');
@@ -483,6 +501,7 @@ function connectCanvas(ws) {
     }
 
     authorized = true;
+    authenticatedCanvasSurface = surface;
     clearTimeout(readyTimer);
     connectingCanvasSockets.delete(ws);
     activateCanvas(ws);
@@ -592,7 +611,12 @@ const server = createServer((req, res) => {
     }
 
     if (url.pathname === '/healthz') {
-      writeJson(res, 200, { ok: true, canvasConnected: Boolean(canvasSocket && canvasSocket.readyState === 1) });
+      writeJson(res, 200, {
+        ok: true,
+        canvasConnected: Boolean(canvasSocket && canvasSocket.readyState === 1),
+        canvasSurface: canvasSocket && canvasSocket.readyState === 1 ? authenticatedCanvasSurface : null,
+        lastCanvasSurface: lastCanvasAttemptSurface
+      });
       return;
     }
 
@@ -668,7 +692,9 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
   wss.handleUpgrade(req, socket, head, (ws) => {
-    connectCanvas(ws);
+    const surface = canvasSurfaceName(req);
+    lastCanvasAttemptSurface = surface;
+    connectCanvas(ws, surface);
   });
 });
 

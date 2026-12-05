@@ -508,6 +508,8 @@ it('reaps websocket connections that never complete mutual authentication', asyn
       noCanvasMessage = JSON.parse(invoke.body).error || '';
       return noCanvasMessage.includes('No authenticated wireframe canvas');
     });
+    expect(noCanvasMessage).toContain('Surface tried: non-browser websocket client.');
+    expect(noCanvasMessage).toContain('Devin browser preview is not supported');
     expect(noCanvasMessage).not.toContain(wsConfig.key);
     expect(noCanvasMessage).not.toContain('http://');
     expect(noCanvasMessage).not.toContain('ws://');

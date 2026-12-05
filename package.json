@@ -23,6 +23,7 @@
     "bench:tokens": "node scripts/benchmark-wf-tokens.mjs",
     "preview": "npm run build && node scripts/serve-dist.mjs",
     "agent-space": "npm run build && node scripts/wireframe-agent-space.mjs",
+    "devin-space": "npm run build && node scripts/wireframe-devin-space.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "extension": "npm run build && node scripts/build-extension.mjs"
