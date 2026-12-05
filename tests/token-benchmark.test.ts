@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import ts from 'typescript';
 import { toCompactArtifact } from '../src/serialization';
 import { parseWf } from '../src/wf';
 
@@ -13,6 +14,11 @@ const fixtures = [
   'examples/amazon-send-to-kindle.wf',
   'examples/ai-rd-feedback-loop.wf'
 ];
+
+it('keeps the TypeScript compiler API available to benchmark scripts', () => {
+  expect(typeof ts.transpileModule).toBe('function');
+  expect(ts.ModuleKind.CommonJS).toBeDefined();
+});
 
 it.each(fixtures)('keeps %s materially smaller than equivalent minified compact JSON', (fixture) => {
   const wf = readFileSync(new URL(`../${fixture}`, import.meta.url), 'utf8');
