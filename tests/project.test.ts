@@ -174,4 +174,18 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
     expect(artifact.nodes.some((node) => node.label === 'Review queue')).toBe(false);
   });
 
+
+  it('adapts generated content to prompt entities', () => {
+    const onboarding = generateProjectArtifact('IT helpdesk for employee onboarding');
+    const labels = onboarding.nodes.map((node) => node.label).join('\n');
+    expect(labels.toLowerCase()).toContain('employee onboarding');
+    expect(labels).not.toContain('Invoice discrepancy');
+
+    const support = generateProjectArtifact('customer support console for ticket triage');
+    expect(support.nodes.map((node) => node.label).join('\n')).toContain('Invoice discrepancy');
+
+    const vague = generateProjectArtifact('CRM pipeline for sales deals');
+    expect(vague.nodes.map((node) => node.label).join('\n')).toContain('Acme expansion');
+  });
+
 });

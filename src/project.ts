@@ -114,6 +114,69 @@ const TOOL_SPECS: Record<Exclude<InternalToolArchetype, 'generic'>, ToolSpec> = 
   }
 };
 
+const STRUCTURE_WORDS = new Set([
+  'app', 'application', 'interface', 'ui', 'ux', 'wireframe', 'screen', 'dashboard', 'website', 'web', 'mobile',
+  'desktop', 'tablet', 'console', 'tool', 'internal', 'crud', 'admin', 'support', 'crm', 'pipeline', 'sales',
+  'helpdesk', 'monitoring', 'monitor', 'metrics', 'review', 'queue', 'system', 'page', 'customer', 'operations'
+]);
+
+export function extractPromptSubject(prompt: string): string | null {
+  const words = prompt.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const stop = new Set(['for', 'the', 'a', 'an', 'of', 'to', 'and', 'with', 'that', 'where', 'team', 'teams', 'it']);
+  const forIndex = words.lastIndexOf('for');
+  const candidates = (forIndex >= 0 ? words.slice(forIndex + 1) : words)
+    .filter((word) => !stop.has(word) && !STRUCTURE_WORDS.has(word) && !/^\d+$/.test(word));
+  if (candidates.length === 0 || !candidates.some((word) => word.length >= 4)) return null;
+  return candidates.slice(0, 3).join(' ');
+}
+
+function titleCase(text: string): string {
+  return text.replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function singularize(phrase: string): string {
+  const words = phrase.split(' ');
+  const last = words[words.length - 1];
+  if (last.endsWith('ies')) words[words.length - 1] = `${last.slice(0, -3)}y`;
+  else if (last.endsWith('s') && !last.endsWith('ss') && last.length > 3) words[words.length - 1] = last.slice(0, -1);
+  return words.join(' ');
+}
+
+function idPrefix(subject: string): string {
+  return subject.split(' ').map((word) => word[0]).join('').toUpperCase().slice(0, 3) || 'ITM';
+}
+
+const DEFAULT_DOMAIN_TERMS: Record<Exclude<InternalToolArchetype, 'generic'>, string[]> = {
+  support: ['ticket', 'tickets', 'triage'],
+  pipeline: ['deal', 'deals', 'lead', 'leads', 'account', 'accounts'],
+  dashboard: ['agent', 'agents', 'run', 'runs', 'service', 'services'],
+  crud: ['inventory', 'record', 'records', 'sku', 'skus', 'stock']
+};
+
+const ITEM_SUFFIXES: Record<Exclude<InternalToolArchetype, 'generic'>, string[]> = {
+  support: ['escalation', 'follow-up needed', 'missing context'],
+  pipeline: ['expansion', 'renewal', 'onboarding'],
+  dashboard: ['active run', 'queued sweep', 'sync in progress'],
+  crud: ['record updated', 'low stock', 'archived entry']
+};
+
+function adaptSpecToSubject(spec: ToolSpec, archetype: Exclude<InternalToolArchetype, 'generic'>, subject: string): ToolSpec {
+  const singular = singularize(subject);
+  const prefix = idPrefix(subject);
+  const suffixes = ITEM_SUFFIXES[archetype];
+  const items = suffixes.map((suffix, index) => `${prefix}-104${index + 2} · ${singular} ${suffix}`);
+  return {
+    ...spec,
+    searchHint: `Search ${subject}`,
+    listTitle: archetype === 'pipeline' ? `${titleCase(subject)} pipeline` : archetype === 'dashboard' ? spec.listTitle : `${titleCase(subject)} queue`,
+    items,
+    detailTitle: `${titleCase(singular)} detail`,
+    detailHeading: `${titleCase(singular)} ${suffixes[0]}`,
+    detailBody: `Review the ${singular} record, confirm ownership, and choose the next action.`,
+    sideItems: [`${titleCase(singular)} requester`, 'Plan details unavailable', 'No SLA recorded']
+  };
+}
+
 export function generateUiWireframeArtifact(prompt: string): Artifact {
   const tablet = /\b(tablet|ipad)\b/i.test(prompt);
   const mobile = !tablet && /\b(mobile|ios|android|phone)\b/i.test(prompt);
@@ -125,7 +188,11 @@ export function generateUiWireframeArtifact(prompt: string): Artifact {
 
   const archetype = internalToolArchetype(prompt);
   if (archetype !== 'generic') {
-    renderInternalTool(artifact, TOOL_SPECS[archetype]);
+    const subject = extractPromptSubject(prompt);
+    const defaultTerms = DEFAULT_DOMAIN_TERMS[archetype];
+    const overlapsDefault = subject !== null && subject.split(' ').some((word) => defaultTerms.includes(word) || defaultTerms.includes(singularize(word)));
+    const spec = subject && !overlapsDefault ? adaptSpecToSubject(TOOL_SPECS[archetype], archetype, subject) : TOOL_SPECS[archetype];
+    renderInternalTool(artifact, spec);
     return artifact;
   }
 
