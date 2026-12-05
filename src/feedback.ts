@@ -100,6 +100,19 @@ export function buildFeedbackRefinement(artifact: Artifact, feedback: string): R
     for (const clause of splitFeedbackClauses(text)) {
       parseUiCorrections(clause, artifact, ops, changes, targets, uncertainty, actions, allocateNodeId, usedNodeIds, addedNodes);
     }
+    const removedIds = new Set(ops.filter((op) => op.op === 'remove').map((op) => op.id));
+    if (removedIds.size > 0) {
+      for (let index = ops.length - 1; index >= 0; index -= 1) {
+        const op = ops[index];
+        if (op.op === 'addNode' && op.node.parentId && removedIds.has(op.node.parentId)) {
+          ops.splice(index, 1);
+          const orphanIndex = addedNodes.findIndex((node) => node.id === op.node.id);
+          if (orphanIndex >= 0) addedNodes.splice(orphanIndex, 1);
+          usedNodeIds.delete(op.node.id);
+          uncertainty.push(`skipped adding ${op.node.label || op.node.id}: its container is removed by the same feedback`);
+        }
+      }
+    }
   }
 
   const negatedAdd = /\b(do not|don't|dont)\s+(add|include)\b/i.test(text);

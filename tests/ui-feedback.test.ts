@@ -202,4 +202,20 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === detail.id)).toBe(true);
   });
 
+
+  it('does not orphan controls added to a container removed in the same feedback', () => {
+    const scene = artifact();
+    const before = scene.nodes.length;
+    const preview = buildFeedbackRefinement(scene, 'remove the customer context panel and add a button labeled Archive to the customer context panel');
+
+    if (preview.patch.ops.length > 0) {
+      const applied = applyPatch(scene, preview.patch);
+      const archive = applied.nodes.find((node) => node.label === 'Archive');
+      if (archive) {
+        expect(applied.nodes.some((node) => node.id === archive.parentId)).toBe(true);
+      }
+      expect(applied.nodes.length).toBeLessThanOrEqual(before + 1);
+    }
+  });
+
 });
