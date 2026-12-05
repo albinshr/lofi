@@ -118,7 +118,9 @@ try {
     'make the invoice discrepancy card taller',
     'rename "Close" to "Close ticket"',
     'swap the review queue and the ticket detail',
-    'duplicate the invoice discrepancy card'
+    'duplicate the invoice discrepancy card',
+    'move the review queue to the right',
+    'remove the close button and move the search below the review queue'
   ];
   const probeResults = correctionProbes.map((probe) => ({ probe, ops: buildFeedbackRefinement(support, probe).patch.ops.length }));
   const interpreted = probeResults.filter((entry) => entry.ops > 0).length;
