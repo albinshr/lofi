@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T09:41:11.503Z",
+  "generatedAt": "2026-12-05T09:46:30.038Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -83,10 +83,26 @@
         {
           "probe": "remove the close button and move the search below the review queue",
           "ops": 2
+        },
+        {
+          "probe": "connect the close button to the review queue",
+          "ops": 1
+        },
+        {
+          "probe": "remove the second card",
+          "ops": 1
+        },
+        {
+          "probe": "make the cards taller",
+          "ops": 6
+        },
+        {
+          "probe": "rename Close to Close ticket",
+          "ops": 1
         }
       ],
-      "interpreted": 10,
-      "total": 10
+      "interpreted": 14,
+      "total": 14
     }
   },
   "fixtures": [

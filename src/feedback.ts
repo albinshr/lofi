@@ -98,7 +98,7 @@ export function buildFeedbackRefinement(artifact: Artifact, feedback: string): R
 
   if (artifact.kind !== 'ai-rd-system') {
     for (const clause of splitFeedbackClauses(text)) {
-      parseUiCorrections(clause, artifact, ops, changes, targets, uncertainty, actions, allocateNodeId, usedNodeIds, addedNodes);
+      parseUiCorrections(clause, artifact, ops, changes, targets, uncertainty, actions, allocateNodeId, usedNodeIds, addedNodes, connect);
     }
     const removedIds = new Set(ops.filter((op) => op.op === 'remove').map((op) => op.id));
     if (removedIds.size > 0) {
@@ -167,9 +167,10 @@ function parseRename(
   targets: Set<string>,
   uncertainty: string[]
 ): void {
-  const match = /\brename\s+["“]([^"”]+)["”]\s+to\s+["“]([^"”]+)["”]/i.exec(text);
+  const match = /\brename\s+["“]([^"”]+)["”]\s+to\s+["“]([^"”]+)["”]/i.exec(text)
+    ?? /\brename\s+([^"’\s][^"”]*?)\s+to\s+([^"’\s][^"”]*?)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (!match) return;
-  const [, fromLabel, toLabel] = match;
+  const [, fromLabel, toLabel] = match.map((part) => (part ?? '').trim().replace(/[.!?]+$/, ''));
   const matches = artifact.nodes.filter((node) => node.label.toLowerCase() === fromLabel.toLowerCase());
   if (matches.length === 0) {
     uncertainty.push(`rename source “${fromLabel}” not found; no label changed`);
@@ -248,6 +249,7 @@ function depluralize(text: string): string {
 
 interface UiResolution {
   node?: SceneNode;
+  nodes?: SceneNode[];
   ambiguous?: boolean;
 }
 
@@ -260,7 +262,9 @@ function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
   const phrase = normalizeUiWords(rawPhrase).replace(/\bsearch bar\b/g, 'search');
   if (!phrase) return {};
   const words = phrase.split(' ');
-  const typeHint = UI_CONTROL_TYPES.has(words[words.length - 1]) ? words[words.length - 1] : null;
+  const lastWord = words[words.length - 1];
+  const pluralType = !UI_CONTROL_TYPES.has(lastWord) && UI_CONTROL_TYPES.has(depluralize(lastWord));
+  const typeHint = UI_CONTROL_TYPES.has(lastWord) ? lastWord : pluralType ? depluralize(lastWord) : null;
   let core = typeHint && words.length > 1 ? words.slice(0, -1).join(' ') : typeHint ? '' : phrase;
   let ordinal: number | null = null;
   const coreWords = core.split(' ');
@@ -305,6 +309,11 @@ function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
     return { node: ordered[index] };
   }
   if (winners.length === 1) return { node: winners[0].node };
+  if (pluralType && !core && winners.length > 1) {
+    return { nodes: winners.map((entry) => entry.node).sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x) };
+  }
+  const titleWinner = winners.filter((entry) => entry.node.label === artifact.title);
+  if (titleWinner.length === 1) return { node: titleWinner[0].node };
   return { ambiguous: true };
 }
 
@@ -342,23 +351,50 @@ function parseUiCorrections(
   actions: string[],
   allocateNodeId: () => string,
   usedNodeIds: Set<string>,
-  addedNodes: SceneNode[]
+  addedNodes: SceneNode[],
+  connectUi: (from: SceneNode, to: SceneNode, role: string, label: string) => void
 ): void {
-  const removeMatch = /\b(?:remove|delete)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  const edgeRemoveMatch = /\b(?:remove|delete|disconnect)\s+(?:the\s+)?(?:arrow|edge|connection|line)\s+from\s+((?:the\s+)?[^,.!?]+?)\s+to\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (edgeRemoveMatch) {
+    const fromResolution = resolveUiTarget(artifact, edgeRemoveMatch[1]);
+    const toResolution = resolveUiTarget(artifact, edgeRemoveMatch[2]);
+    if (!fromResolution.node || !toResolution.node) {
+      uncertainty.push('edge removal endpoints not found; nothing removed');
+    } else {
+      const edge = artifact.edges.find((entry) => entry.fromId === fromResolution.node!.id && entry.toId === toResolution.node!.id);
+      if (!edge) {
+        uncertainty.push(`no edge connects ${fromResolution.node.label || fromResolution.node.id} to ${toResolution.node.label || toResolution.node.id}`);
+      } else {
+        ops.push({ op: 'remove', id: edge.id });
+        targets.add(edge.id);
+        targets.add(fromResolution.node.id);
+        targets.add(toResolution.node.id);
+        changes.push(`removed the edge from ${fromResolution.node.label || fromResolution.node.id} to ${toResolution.node.label || toResolution.node.id}`);
+        actions.push(`disconnect ${fromResolution.node.label || fromResolution.node.id} from ${toResolution.node.label || toResolution.node.id}`);
+      }
+    }
+  }
+
+  const removeMatch = edgeRemoveMatch ? null : /\b(?:remove|delete)\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (removeMatch) {
     const resolution = resolveUiTarget(artifact, removeMatch[1]);
+    const removeTargets = resolution.nodes ?? (resolution.node ? [resolution.node] : []);
     if (resolution.ambiguous) {
       uncertainty.push(`removal target “${removeMatch[1].trim()}” is ambiguous; no objects removed`);
-    } else if (!resolution.node) {
+    } else if (removeTargets.length === 0) {
       uncertainty.push(`removal target “${removeMatch[1].trim()}” not found in the scene`);
     } else {
-      const descendants = collectDescendants(artifact, resolution.node.id);
-      for (const id of [resolution.node.id, ...descendants]) {
-        ops.push({ op: 'remove', id });
-        targets.add(id);
+      for (const removeNode of removeTargets) {
+        const descendants = collectDescendants(artifact, removeNode.id);
+        for (const id of [removeNode.id, ...descendants]) {
+          if (!ops.some((op) => op.op === 'remove' && op.id === id)) {
+            ops.push({ op: 'remove', id });
+            targets.add(id);
+          }
+        }
+        changes.push(`removed ${removeNode.label || removeNode.id}${descendants.length ? ` and ${descendants.length} contained object(s)` : ''}`);
+        actions.push(`remove ${removeNode.label || removeNode.id}`);
       }
-      changes.push(`removed ${resolution.node.label || resolution.node.id}${descendants.length ? ` and ${descendants.length} contained object(s)` : ''}`);
-      actions.push(`remove ${resolution.node.label || resolution.node.id}`);
     }
   }
 
@@ -412,22 +448,41 @@ function parseUiCorrections(
     ?? /^((?:the\s+)?[^,.!?]+?)\s+(?:should|needs to|has to|must)\s+be\s+(taller|shorter|wider|narrower|bigger|smaller)(?:\s*[.!?]?\s*$)/i.exec(text);
   if (resizeMatch) {
     const resolution = resolveUiTarget(artifact, resizeMatch[1]);
+    const resizeTargets = resolution.nodes ?? (resolution.node ? [resolution.node] : []);
     if (resolution.ambiguous) {
       uncertainty.push('resize target is ambiguous; nothing resized');
-    } else if (!resolution.node) {
+    } else if (resizeTargets.length === 0) {
       uncertainty.push(`resize target “${resizeMatch[1].trim()}” not found in the scene`);
     } else {
       const direction = resizeMatch[2].toLowerCase();
-      const width = resolution.node.bounds.width + (direction === 'wider' ? 96 : direction === 'narrower' ? -96 : direction === 'bigger' ? Math.round(resolution.node.bounds.width * 0.2) : direction === 'smaller' ? -Math.round(resolution.node.bounds.width * 0.2) : 0);
-      const height = resolution.node.bounds.height + (direction === 'taller' ? 48 : direction === 'shorter' ? -48 : direction === 'bigger' ? Math.round(resolution.node.bounds.height * 0.2) : direction === 'smaller' ? -Math.round(resolution.node.bounds.height * 0.2) : 0);
-      if (width < 24 || height < 24) {
-        uncertainty.push(`resizing ${resolution.node.label || resolution.node.id} ${direction} would make it too small`);
-      } else {
-        ops.push({ op: 'resize', id: resolution.node.id, width, height });
-        targets.add(resolution.node.id);
-        changes.push(`made ${resolution.node.label || resolution.node.id} ${direction}`);
-        actions.push(`make ${resolution.node.label || resolution.node.id} ${direction}`);
+      for (const resizeNode of resizeTargets) {
+        const width = resizeNode.bounds.width + (direction === 'wider' ? 96 : direction === 'narrower' ? -96 : direction === 'bigger' ? Math.round(resizeNode.bounds.width * 0.2) : direction === 'smaller' ? -Math.round(resizeNode.bounds.width * 0.2) : 0);
+        const height = resizeNode.bounds.height + (direction === 'taller' ? 48 : direction === 'shorter' ? -48 : direction === 'bigger' ? Math.round(resizeNode.bounds.height * 0.2) : direction === 'smaller' ? -Math.round(resizeNode.bounds.height * 0.2) : 0);
+        if (width < 24 || height < 24) {
+          uncertainty.push(`resizing ${resizeNode.label || resizeNode.id} ${direction} would make it too small`);
+        } else {
+          ops.push({ op: 'resize', id: resizeNode.id, width, height });
+          targets.add(resizeNode.id);
+          changes.push(`made ${resizeNode.label || resizeNode.id} ${direction}`);
+          actions.push(`make ${resizeNode.label || resizeNode.id} ${direction}`);
+        }
       }
+    }
+  }
+
+  const connectMatch = /\bconnect\s+((?:the\s+)?[^,.!?]+?)\s+to\s+((?:the\s+)?[^,.!?]+?)(?:\s*[.!?]?\s*$)/i.exec(text);
+  if (connectMatch) {
+    const fromResolution = resolveUiTarget(artifact, connectMatch[1]);
+    const toResolution = resolveUiTarget(artifact, connectMatch[2]);
+    if (fromResolution.ambiguous || toResolution.ambiguous) {
+      uncertainty.push('connect request is ambiguous; nothing connected');
+    } else if (!fromResolution.node || !toResolution.node) {
+      uncertainty.push(`connect request targets a missing object: “${connectMatch[1].trim()}” or “${connectMatch[2].trim()}”`);
+    } else if (fromResolution.node.id === toResolution.node.id) {
+      uncertainty.push('connect request names the same object twice; nothing connected');
+    } else {
+      connectUi(fromResolution.node, toResolution.node, 'flow', '');
+      actions.push(`connect ${fromResolution.node.label || fromResolution.node.id} to ${toResolution.node.label || toResolution.node.id}`);
     }
   }
 

@@ -260,4 +260,85 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === cards[cards.length - 1].id)).toBe(true);
   });
 
+
+  it('connects two referenced objects with a flow edge', () => {
+    const scene = artifact();
+    const before = scene.edges.length;
+    const preview = buildFeedbackRefinement(scene, 'connect the close button to the review queue');
+
+    const edgeOp = preview.patch.ops.find((op) => op.op === 'addEdge');
+    expect(edgeOp).toBeTruthy();
+    const applied = applyPatch(scene, preview.patch);
+    expect(applied.edges.length).toBe(before + 1);
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    expect(applied.edges.some((edge) => edge.fromId === closeBtn.id && edge.toId === list.id)).toBe(true);
+  });
+
+  it('does not duplicate an existing connection', () => {
+    const scene = artifact();
+    const preview = buildFeedbackRefinement(scene, 'connect the close button to the review queue');
+    const applied = applyPatch(scene, preview.patch);
+    const second = buildFeedbackRefinement(applied, 'connect the close button to the review queue');
+    expect(second.patch.ops.filter((op) => op.op === 'addEdge')).toHaveLength(0);
+  });
+
+
+  it('removes a flow edge referenced by its endpoints', () => {
+    const scene = artifact();
+    const connected = applyPatch(scene, buildFeedbackRefinement(scene, 'connect the close button to the review queue').patch);
+    expect(connected.edges.length).toBe(scene.edges.length + 1);
+    const preview = buildFeedbackRefinement(connected, 'remove the arrow from the close button to the review queue');
+
+    expect(preview.patch.ops.some((op) => op.op === 'remove')).toBe(true);
+    const applied = applyPatch(connected, preview.patch);
+    expect(applied.edges.length).toBe(scene.edges.length);
+  });
+
+  it('stays silent when no such edge exists', () => {
+    const preview = buildFeedbackRefinement(artifact(), 'remove the arrow from the search to the title');
+    expect(preview.patch.ops).toHaveLength(0);
+  });
+
+
+  it('resolves the title as the document title among panel titles', () => {
+    const scene = artifact();
+    const docTitle = scene.nodes.find((node) => node.role === 'doc.title' && node.label === scene.title)!;
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const preview = buildFeedbackRefinement(scene, 'move the search below the title');
+
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
+    expect(docTitle).toBeTruthy();
+  });
+
+  it('applies plural type references to every matching object', () => {
+    const scene = artifact();
+    const cards = scene.nodes.filter((node) => node.role === 'card');
+    expect(cards.length).toBeGreaterThanOrEqual(2);
+    const preview = buildFeedbackRefinement(scene, 'make the cards taller');
+
+    const resized = preview.patch.ops.filter((op) => op.op === 'resize').map((op) => op.id);
+    for (const card of cards) expect(resized).toContain(card.id);
+  });
+
+  it('renames without quotes when the to separator is present', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const preview = buildFeedbackRefinement(scene, 'rename Close to Close ticket');
+
+    expect(preview.patch.ops.some((op) => op.op === 'set' && op.id === closeBtn.id)).toBe(true);
+    const applied = applyPatch(scene, preview.patch);
+    expect(applied.nodes.find((node) => node.id === closeBtn.id)!.label).toBe('Close ticket');
+  });
+
+
+  it('removes every matching object for plural type references', () => {
+    const scene = artifact();
+    const cards = scene.nodes.filter((node) => node.role === 'card');
+    const preview = buildFeedbackRefinement(scene, 'delete the cards');
+
+    const removed = preview.patch.ops.filter((op) => op.op === 'remove').map((op) => op.id);
+    for (const card of cards) expect(removed).toContain(card.id);
+  });
+
 });
