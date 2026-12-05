@@ -220,6 +220,22 @@ describe('edge shape connections', () => {
     expect(edgeEndpoints(moved, branch).to).toEqual({ x: 230, y: 130 });
   });
 
+  it('keeps an arrow-to-arrow attachment when the branching arrow moves', () => {
+    const artifact = createArtifact('design');
+    artifact.edges.push(makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }));
+    artifact.edges.push(makeEdge('branch', 'arrow', { x: 180, y: 180 }, { x: 190, y: 105 }, {
+      toId: 'target',
+      toAnchor: { x: 0.45, y: 0 }
+    }));
+
+    const moved = moveSelection(artifact, ['branch'], 40, 30);
+    const branch = moved.edges.find((edge) => edge.id === 'branch')!;
+    expect(branch.toId).toBe('target');
+    expect(branch.toAnchor).toEqual({ x: 0.45, y: 0 });
+    expect(branch.from).toEqual({ x: 220, y: 210 });
+    expect(edgeEndpoints(moved, branch).to).toEqual({ x: 190, y: 100 });
+  });
+
   it('prevents cyclic arrow-to-arrow endpoint attachments', () => {
     const artifact = createArtifact('design');
     artifact.edges.push(makeEdge('target', 'arrow', { x: 100, y: 100 }, { x: 300, y: 100 }));
