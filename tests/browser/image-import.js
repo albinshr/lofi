@@ -11,7 +11,11 @@
   const host = window.wireframeHost;
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const clickControl = async (label) => {
-    const target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+    let target;
+    for (let attempt = 0; attempt < 20 && (!target || target.disabled); attempt += 1) {
+      target = [...document.querySelectorAll('button')].find((entry) => entry.textContent === label || entry.getAttribute('aria-label') === label);
+      if (!target || target.disabled) await settle();
+    }
     check(Boolean(target), `${label} control missing`);
     if (!target || target.disabled) return false;
     target.click();
