@@ -589,13 +589,15 @@ function parseUiCorrections(
       uncertainty.push(`move target “${absMoveMatch[1].trim()}” not found in the scene`);
     } else {
       const moving = resolution.node;
-      const minX = Math.min(...artifact.nodes.map((node) => node.bounds.x));
-      const minY = Math.min(...artifact.nodes.map((node) => node.bounds.y));
-      const maxRight = Math.max(...artifact.nodes.map((node) => node.bounds.x + node.bounds.width));
-      const maxBottom = Math.max(...artifact.nodes.map((node) => node.bounds.y + node.bounds.height));
+      const parent = artifact.nodes.find((candidate) => candidate.id === moving.parentId);
+      const inset = 16;
+      const minX = parent ? parent.bounds.x + inset : Math.min(...artifact.nodes.map((node) => node.bounds.x));
+      const minY = parent ? parent.bounds.y + inset : Math.min(...artifact.nodes.map((node) => node.bounds.y));
+      const maxRight = parent ? parent.bounds.x + parent.bounds.width - inset : Math.max(...artifact.nodes.map((node) => node.bounds.x + node.bounds.width));
+      const maxBottom = parent ? parent.bounds.y + parent.bounds.height - inset : Math.max(...artifact.nodes.map((node) => node.bounds.y + node.bounds.height));
       const direction = absMoveMatch[2].toLowerCase();
-      const x = direction === 'right' ? maxRight - moving.bounds.width : direction === 'left' ? minX : moving.bounds.x;
-      const y = direction === 'bottom' ? maxBottom - moving.bounds.height : direction === 'top' ? minY : moving.bounds.y;
+      const x = direction === 'right' ? Math.max(minX, maxRight - moving.bounds.width) : direction === 'left' ? minX : moving.bounds.x;
+      const y = direction === 'bottom' ? Math.max(minY, maxBottom - moving.bounds.height) : direction === 'top' ? minY : moving.bounds.y;
       ops.push({ op: 'move', id: moving.id, x, y });
       targets.add(moving.id);
       changes.push(`moved ${moving.label || moving.id} to the ${direction}`);

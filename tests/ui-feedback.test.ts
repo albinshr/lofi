@@ -711,4 +711,20 @@ describe('UI feedback refinement', () => {
     expect(widened.bounds.x).toBeGreaterThanOrEqual(detailRight);
   });
 
+
+  it('keeps absolute moves inside the parent container', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const parent = scene.nodes.find((node) => node.id === list.parentId)!;
+    const bottom = buildFeedbackRefinement(scene, 'move the review queue to the bottom');
+    const appliedBottom = applyPatch(scene, bottom.patch);
+    const movedBottom = appliedBottom.nodes.find((node) => node.id === list.id)!;
+    expect(movedBottom.bounds.y + movedBottom.bounds.height).toBeLessThanOrEqual(parent.bounds.y + parent.bounds.height);
+
+    const right = buildFeedbackRefinement(scene, 'move the review queue to the right');
+    const appliedRight = applyPatch(scene, right.patch);
+    const movedRight = appliedRight.nodes.find((node) => node.id === list.id)!;
+    expect(movedRight.bounds.x + movedRight.bounds.width).toBeLessThanOrEqual(parent.bounds.x + parent.bounds.width);
+  });
+
 });
