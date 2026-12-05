@@ -131,4 +131,47 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
     expect(branch.toId).toBe(target.id);
   });
 
+
+  it('generates a semantically rich support console instead of a generic skeleton', () => {
+    const artifact = generateProjectArtifact('customer support console for ticket triage');
+    const roles = artifact.nodes.map((node) => node.role);
+    const labels = artifact.nodes.map((node) => node.label).join('\n');
+
+    expect(artifact.template).toBe('desktop');
+    expect(roles).toEqual(expect.arrayContaining(['navigation.sidebar', 'navigation.item', 'list', 'card', 'content.panel', 'dropdown', 'button']));
+    expect(labels).toContain('Review queue');
+    expect(labels).toContain('Ticket detail');
+    expect(labels).toContain('Customer context');
+    expect(labels).toContain('Escalate');
+    expect(artifact.edges.length).toBeGreaterThanOrEqual(3);
+    for (const edge of artifact.edges) {
+      expect(artifact.nodes.some((node) => node.id === edge.fromId)).toBe(true);
+      expect(artifact.nodes.some((node) => node.id === edge.toId)).toBe(true);
+    }
+  });
+
+  it('generates distinct CRM, dashboard, and CRUD internal-tool structures', () => {
+    const crm = generateProjectArtifact('CRM pipeline for sales deals');
+    expect(crm.nodes.map((node) => node.label).join('\n')).toContain('Pipeline');
+    expect(crm.nodes.map((node) => node.label).join('\n')).toContain('Qualified');
+    expect(crm.nodes.some((node) => node.role === 'list')).toBe(true);
+
+    const dashboard = generateProjectArtifact('operations dashboard for agent monitoring');
+    expect(dashboard.nodes.map((node) => node.label).join('\n')).toContain('Success rate');
+    expect(dashboard.nodes.map((node) => node.label).join('\n')).toContain('Alerts');
+    expect(dashboard.nodes.filter((node) => node.role === 'card').length).toBeGreaterThanOrEqual(4);
+
+    const crud = generateProjectArtifact('admin CRUD inventory review queue');
+    expect(crud.nodes.map((node) => node.label).join('\n')).toContain('Records');
+    expect(crud.nodes.map((node) => node.label).join('\n')).toContain('Save changes');
+    expect(crud.nodes.some((node) => node.role === 'input')).toBe(true);
+  });
+
+  it('keeps ambiguous UI prompts on the conservative generic fallback', () => {
+    const artifact = generateProjectArtifact('mobile app for tracking habits');
+    expect(artifact.template).toBe('mobile');
+    expect(artifact.nodes.some((node) => node.label === 'Primary content')).toBe(true);
+    expect(artifact.nodes.some((node) => node.label === 'Review queue')).toBe(false);
+  });
+
 });

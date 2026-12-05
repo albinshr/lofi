@@ -1,6 +1,6 @@
 import type { RefinementPreview } from './agent';
 import { generateAiRdArtifact } from './ai';
-import { allocateNodeId, createArtifact, makeNode } from './scene';
+import { allocateEdgeId, allocateNodeId, createArtifact, makeEdge, makeNode } from './scene';
 import type { Artifact } from './types';
 
 export function isAiResearchPrompt(prompt: string): boolean {
@@ -19,6 +19,101 @@ function promptTitle(prompt: string, fallback: string): string {
   return `${truncated.slice(0, lastSpace > 28 ? lastSpace : 53).trimEnd()}...`;
 }
 
+type InternalToolArchetype = 'support' | 'pipeline' | 'dashboard' | 'crud' | 'generic';
+
+export function internalToolArchetype(prompt: string): InternalToolArchetype {
+  const p = prompt.toLowerCase();
+  if (/\b(support|tickets?|helpdesk|help desk|service desk|customer service|triage)\b/.test(p)) return 'support';
+  if (/\b(crm|sales|pipeline|deals?|leads?|prospects?)\b/.test(p)) return 'pipeline';
+  if (/\b(dashboard|monitoring|monitor|metrics|observability|analytics)\b/.test(p)) return 'dashboard';
+  if (/\b(crud|admin|inventory|records?|back office|catalog)\b/.test(p)) return 'crud';
+  return 'generic';
+}
+
+interface ToolSpec {
+  searchHint: string;
+  badge: string;
+  navItems: string[];
+  listTitle: string;
+  items: string[];
+  detailTitle: string;
+  detailHeading: string;
+  detailBody: string;
+  fields: string[];
+  actions: string[];
+  sideTitle: string;
+  sideItems: string[];
+  metrics: string[];
+  stages: string[];
+}
+
+const TOOL_SPECS: Record<Exclude<InternalToolArchetype, 'generic'>, ToolSpec> = {
+  support: {
+    searchHint: 'Search tickets, customers, IDs',
+    badge: '18 open',
+    navItems: ['All open', 'Review queue', 'Escalations'],
+    listTitle: 'Review queue',
+    items: ['TCK-1042 · Invoice discrepancy', 'TCK-1043 · SSO login loop', 'TCK-1044 · Export missing rows'],
+    detailTitle: 'Ticket detail',
+    detailHeading: 'Invoice discrepancy',
+    detailBody: 'Customer reports a duplicated invoice line after the annual plan renewal.',
+    fields: ['Owner: Unassigned', 'Priority: High'],
+    actions: ['Assign', 'Escalate to Tier 2', 'Close'],
+    sideTitle: 'Customer context',
+    sideItems: ['Acme Manufacturing', 'Enterprise plan · 14 seats', 'SLA 02:14 remaining'],
+    metrics: [],
+    stages: []
+  },
+  pipeline: {
+    searchHint: 'Search deals, accounts',
+    badge: '$240k open',
+    navItems: ['Pipeline', 'Accounts', 'Activities'],
+    listTitle: 'Pipeline',
+    items: ['Acme expansion · $48k', 'Globex renewal · $32k', 'Initech onboarding · $19k'],
+    detailTitle: 'Deal detail',
+    detailHeading: 'Acme expansion',
+    detailBody: 'Expansion opportunity in procurement. Champion engaged, legal review pending.',
+    fields: ['Owner: Priya', 'Stage: Qualified'],
+    actions: ['Advance stage', 'Log activity', 'Close deal'],
+    sideTitle: 'Account context',
+    sideItems: ['Acme Manufacturing', 'Enterprise · 14 seats', 'Last touch 2 days ago'],
+    metrics: [],
+    stages: ['New', 'Qualified', 'Proposal', 'Won']
+  },
+  dashboard: {
+    searchHint: 'Filter services, agents',
+    badge: 'Live',
+    navItems: ['Overview', 'Agents', 'Runs'],
+    listTitle: 'Active runs',
+    items: ['agent-runner-7 · 12m', 'eval-sweep-3 · 4m', 'sync-jobs · 38m'],
+    detailTitle: 'Run detail',
+    detailHeading: 'agent-runner-7',
+    detailBody: 'Processing batch 14 of 20. Latency within budget, one retry in the last hour.',
+    fields: ['Window: 24h'],
+    actions: ['Pause run', 'Acknowledge alert', 'Escalate'],
+    sideTitle: 'Alerts',
+    sideItems: ['Retry spike in eval-sweep', 'Queue depth rising', 'No critical incidents'],
+    metrics: ['Success rate 94%', 'Error rate 2.1%', 'Queue depth 37'],
+    stages: []
+  },
+  crud: {
+    searchHint: 'Search records, SKUs',
+    badge: '128 records',
+    navItems: ['All records', 'Low stock', 'Archived'],
+    listTitle: 'Records',
+    items: ['INV-2041 · Sensor housing', 'INV-2042 · Mounting bracket', 'INV-2043 · Cable harness'],
+    detailTitle: 'Edit record',
+    detailHeading: 'Sensor housing',
+    detailBody: 'Edit fields and save. Changes are validated before they reach the system of record.',
+    fields: ['Name: Sensor housing', 'SKU: INV-2041', 'Stock: 142'],
+    actions: ['Save changes', 'Duplicate', 'Archive'],
+    sideTitle: 'Activity',
+    sideItems: ['Restocked 2 days ago', 'Price updated last week'],
+    metrics: [],
+    stages: []
+  }
+};
+
 export function generateUiWireframeArtifact(prompt: string): Artifact {
   const tablet = /\b(tablet|ipad)\b/i.test(prompt);
   const mobile = !tablet && /\b(mobile|ios|android|phone)\b/i.test(prompt);
@@ -27,6 +122,12 @@ export function generateUiWireframeArtifact(prompt: string): Artifact {
   artifact.metadata.createdBy = 'agent';
   artifact.metadata.updatedBy = 'agent';
   artifact.metadata.prompt = prompt.trim();
+
+  const archetype = internalToolArchetype(prompt);
+  if (archetype !== 'generic') {
+    renderInternalTool(artifact, TOOL_SPECS[archetype]);
+    return artifact;
+  }
 
   const width = template === 'tablet' ? 834 : template === 'mobile' ? 390 : 1440;
   const margin = template === 'tablet' ? 24 : template === 'mobile' ? 16 : 64;
@@ -47,6 +148,141 @@ export function generateUiWireframeArtifact(prompt: string): Artifact {
   add('card', 'Primary content', margin, top + 124, contentWidth, template === 'tablet' ? 300 : template === 'mobile' ? 180 : 260);
   add('button', 'Primary action', margin, top + (template === 'tablet' ? 448 : template === 'mobile' ? 328 : 408), template === 'mobile' ? 160 : 192, 44);
   return artifact;
+}
+
+function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
+  const template = artifact.template;
+  const mobile = template === 'mobile';
+  const tablet = template === 'tablet';
+  const width = mobile ? 390 : tablet ? 834 : 1440;
+  const margin = mobile ? 16 : tablet ? 24 : 64;
+  const headerRegion = artifact.nodes.find((node) => node.source === 'template' && node.role === 'navigation.header');
+  const contentRegion = artifact.nodes.find((node) => node.source === 'template' && node.role.startsWith('content'));
+  const headerParent = headerRegion?.id ?? null;
+  const contentParent = contentRegion?.id ?? null;
+
+  const add = (role: string, label: string, x: number, y: number, w: number, h: number, primitive: 'box' | 'text' = 'box', parentId: string | null = contentParent) => {
+    const node = makeNode(allocateNodeId(artifact), primitive, { x, y, width: w, height: h }, {
+      role,
+      label,
+      parentId,
+      source: 'agent',
+      confidence: 0.82
+    });
+    artifact.nodes.push(node);
+    return node;
+  };
+  const connect = (from: { id: string; bounds: { x: number; y: number; width: number; height: number } }, to: { id: string; bounds: { x: number; y: number; width: number; height: number } }, role: string, label: string) => {
+    artifact.edges.push(makeEdge(allocateEdgeId(artifact), 'arrow',
+      { x: from.bounds.x + from.bounds.width, y: from.bounds.y + from.bounds.height / 2 },
+      { x: to.bounds.x, y: to.bounds.y + to.bounds.height / 2 },
+      { role, label, fromId: from.id, toId: to.id, source: 'agent', confidence: 0.8 }
+    ));
+  };
+
+  const titleY = mobile ? 12 : tablet ? 18 : 52;
+  add('doc.title', artifact.title, margin, titleY, mobile ? 220 : tablet ? 260 : 480, mobile ? 24 : 28, 'text', headerParent);
+  if (!mobile) {
+    add('input', spec.searchHint, tablet ? 320 : 460, titleY - 4, tablet ? 300 : 420, 40, 'box', headerParent);
+    add('card', spec.badge, width - margin - 150, titleY - 4, 150, 40, 'box', headerParent);
+  }
+
+  if (mobile) {
+    let y = 64;
+    add('input', spec.searchHint, margin, y, width - margin * 2, 40);
+    y += 52;
+    const chipW = Math.floor((width - margin * 2 - 16) / 3);
+    spec.navItems.forEach((item, index) => {
+      add('navigation.item', item, margin + index * (chipW + 8), y, chipW, 36);
+    });
+    y += 48;
+    const listPanel = add('list', spec.listTitle, margin, y, width - margin * 2, 40 + spec.items.length * 64);
+    add('doc.title', spec.listTitle, margin + 12, y + 10, width - margin * 2 - 24, 20, 'text', listPanel.id);
+    spec.items.forEach((item, index) => {
+      add('card', item, margin + 12, y + 40 + index * 64, width - margin * 2 - 24, 56, 'box', listPanel.id);
+    });
+    y += 52 + spec.items.length * 64;
+    const detailPanel = add('content.panel', spec.detailTitle, margin, y, width - margin * 2, 300);
+    add('doc.title', spec.detailHeading, margin + 12, y + 12, width - margin * 2 - 24, 24, 'text', detailPanel.id);
+    add('text.block', spec.detailBody, margin + 12, y + 44, width - margin * 2 - 24, 64, 'text', detailPanel.id);
+    spec.fields.forEach((field, index) => {
+      add('dropdown', field, margin + 12, y + 118 + index * 48, width - margin * 2 - 24, 40, 'box', detailPanel.id);
+    });
+    const actionY = y + 126 + spec.fields.length * 48;
+    spec.actions.slice(0, 2).forEach((action, index) => {
+      add('button', action, margin + 12 + index * (Math.floor((width - margin * 2 - 36) / 2) + 12), actionY, Math.floor((width - margin * 2 - 36) / 2), 40, 'box', detailPanel.id);
+    });
+    const firstItem = artifact.nodes.find((node) => node.role === 'card' && node.parentId === listPanel.id);
+    const firstAction = artifact.nodes.find((node) => node.role === 'button');
+    if (firstItem) connect(firstItem, detailPanel, 'ui.selects', '');
+    if (firstAction) connect(firstAction, detailPanel, 'ui.updates', '');
+    return;
+  }
+
+  const top = tablet ? 88 : 120;
+  const sideW = tablet ? 160 : 192;
+  const sidebar = add('navigation.sidebar', '', margin, top, sideW, 560);
+  spec.navItems.forEach((item, index) => {
+    add('navigation.item', item, margin + 12, top + 20 + index * 48, sideW - 24, 40, 'box', sidebar.id);
+  });
+
+  const mainX = margin + sideW + 24;
+  const mainW = width - margin - mainX;
+  let panelY = top;
+  if (spec.metrics.length > 0) {
+    const metricW = Math.floor((mainW - 32) / 3);
+    spec.metrics.forEach((metric, index) => {
+      add('card', metric, mainX + index * (metricW + 16), panelY, metricW, 72);
+    });
+    panelY += 88;
+  }
+
+  const hasSide = !tablet;
+  const listW = tablet ? Math.floor(mainW * 0.42) : 340;
+  const sideWPanel = hasSide ? 240 : 0;
+  const detailW = mainW - listW - sideWPanel - (hasSide ? 48 : 24);
+  const panelH = 500;
+
+  const listPanel = add('list', spec.listTitle, mainX, panelY, listW, panelH);
+  add('doc.title', spec.listTitle, mainX + 12, panelY + 10, listW - 24, 20, 'text', listPanel.id);
+  let itemY = panelY + 40;
+  if (spec.stages.length > 0) {
+    const stageW = Math.floor((listW - 24 - (spec.stages.length - 1) * 8) / spec.stages.length);
+    spec.stages.forEach((stage, index) => {
+      add('card', stage, mainX + 12 + index * (stageW + 8), itemY, stageW, 32, 'box', listPanel.id);
+    });
+    itemY += 44;
+  }
+  const itemNodes = spec.items.map((item, index) =>
+    add('card', item, mainX + 12, itemY + index * 76, listW - 24, 68, 'box', listPanel.id)
+  );
+
+  const detailX = mainX + listW + 24;
+  const detailPanel = add('content.panel', spec.detailTitle, detailX, panelY, detailW, panelH);
+  add('doc.title', spec.detailHeading, detailX + 16, panelY + 14, detailW - 32, 26, 'text', detailPanel.id);
+  add('text.block', spec.detailBody, detailX + 16, panelY + 52, detailW - 32, 72, 'text', detailPanel.id);
+  spec.fields.forEach((field, index) => {
+    add('dropdown', field, detailX + 16, panelY + 138 + index * 50, Math.min(260, detailW - 32), 40, 'box', detailPanel.id);
+  });
+  const actionY = panelY + panelH - 64;
+  const actionNodes = spec.actions.map((action, index) =>
+    add('button', action, detailX + 16 + index * (Math.floor((detailW - 32) / 3) + 6), actionY, Math.floor((detailW - 44) / 3), 44, 'box', detailPanel.id)
+  );
+
+  let sidePanel: ReturnType<typeof add> | null = null;
+  if (hasSide) {
+    const sideX = detailX + detailW + 24;
+    const panel = add('section', spec.sideTitle, sideX, panelY, sideWPanel, panelH);
+    sidePanel = panel;
+    add('doc.title', spec.sideTitle, sideX + 12, panelY + 12, sideWPanel - 24, 22, 'text', panel.id);
+    spec.sideItems.forEach((item, index) => {
+      add(index === 0 ? 'text.block' : 'card', item, sideX + 12, panelY + 48 + index * 72, sideWPanel - 24, 60, index === 0 ? 'text' : 'box', panel.id);
+    });
+  }
+
+  if (itemNodes[0]) connect(itemNodes[0], detailPanel, 'ui.selects', '');
+  if (sidePanel) connect(detailPanel, sidePanel, 'ui.displays', '');
+  if (actionNodes[0]) connect(actionNodes[0], detailPanel, 'ui.updates', '');
 }
 
 export function generateProjectArtifact(prompt: string): Artifact {
