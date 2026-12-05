@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T08:55:44.158Z",
+  "generatedAt": "2026-12-05T09:00:18.299Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {

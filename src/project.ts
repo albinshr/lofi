@@ -19,7 +19,7 @@ function promptTitle(prompt: string, fallback: string): string {
   return `${truncated.slice(0, lastSpace > 28 ? lastSpace : 53).trimEnd()}...`;
 }
 
-type InternalToolArchetype = 'support' | 'pipeline' | 'dashboard' | 'crud' | 'generic';
+type InternalToolArchetype = 'support' | 'pipeline' | 'dashboard' | 'crud' | 'kanban' | 'approval' | 'generic';
 
 export function internalToolArchetype(prompt: string): InternalToolArchetype {
   const p = prompt.toLowerCase();
@@ -27,6 +27,8 @@ export function internalToolArchetype(prompt: string): InternalToolArchetype {
   if (/\b(crm|sales|pipeline|deals?|leads?|prospects?)\b/.test(p)) return 'pipeline';
   if (/\b(dashboard|monitoring|monitor|metrics|observability|analytics)\b/.test(p)) return 'dashboard';
   if (/\b(crud|admin|inventory|records?|back office|catalog)\b/.test(p)) return 'crud';
+  if (/\b(kanban|sprint|backlog)\b/.test(p)) return 'kanban';
+  if (/\b(approvals?|sign-?offs?|expense|expenses|review flow)\b/.test(p)) return 'approval';
   return 'generic';
 }
 
@@ -96,6 +98,38 @@ const TOOL_SPECS: Record<Exclude<InternalToolArchetype, 'generic'>, ToolSpec> = 
     metrics: ['Success rate 94%', 'Error rate 2.1%', 'Queue depth 37'],
     stages: []
   },
+  kanban: {
+    searchHint: 'Search tasks, owners',
+    badge: '6 active',
+    navItems: ['Board', 'Backlog', 'Releases'],
+    listTitle: 'Board',
+    items: ['PROJ-101 · Wireframe onboarding', 'PROJ-102 · Fix sync retry', 'PROJ-103 · Draft release notes', 'PROJ-104 · Review permissions', 'PROJ-105 · Migrate settings', 'PROJ-106 · Close feedback loop'],
+    detailTitle: 'Task detail',
+    detailHeading: 'Wireframe onboarding',
+    detailBody: 'Task is in progress. Confirm scope, owner, and the next reviewer before moving columns.',
+    fields: ['Owner: Priya', 'Points: 3'],
+    actions: ['Move forward', 'Assign', 'Block'],
+    sideTitle: 'Sprint context',
+    sideItems: ['Sprint 14 · 6 days left', '2 items blocked', 'Velocity steady'],
+    metrics: [],
+    stages: ['To do', 'In progress', 'Review', 'Done']
+  },
+  approval: {
+    searchHint: 'Search requests, approvers',
+    badge: '4 pending',
+    navItems: ['Pending', 'Approved', 'Rejected'],
+    listTitle: 'Approval queue',
+    items: ['REQ-201 · Laptop refresh', 'REQ-202 · Conference travel', 'REQ-203 · Vendor renewal'],
+    detailTitle: 'Request detail',
+    detailHeading: 'Laptop refresh',
+    detailBody: 'Request is in manager review. Budget is confirmed; final approver pending.',
+    fields: ['Approver: Manager', 'Amount: $2,400'],
+    actions: ['Approve', 'Reject', 'Request changes'],
+    sideTitle: 'Requester context',
+    sideItems: ['Priya Nair', 'Engineering · 3 open requests', 'Policy check passed'],
+    metrics: [],
+    stages: ['Submitted', 'Manager review', 'Finance review', 'Approved']
+  },
   crud: {
     searchHint: 'Search records, SKUs',
     badge: '128 records',
@@ -150,14 +184,18 @@ const DEFAULT_DOMAIN_TERMS: Record<Exclude<InternalToolArchetype, 'generic'>, st
   support: ['ticket', 'tickets', 'triage'],
   pipeline: ['deal', 'deals', 'lead', 'leads', 'account', 'accounts'],
   dashboard: ['agent', 'agents', 'run', 'runs', 'service', 'services'],
-  crud: ['inventory', 'record', 'records', 'sku', 'skus', 'stock']
+  crud: ['inventory', 'record', 'records', 'sku', 'skus', 'stock'],
+  kanban: ['task', 'tasks', 'sprint', 'proj'],
+  approval: ['request', 'requests', 'expense', 'expenses', 'approval']
 };
 
 const ITEM_SUFFIXES: Record<Exclude<InternalToolArchetype, 'generic'>, string[]> = {
   support: ['escalation', 'follow-up needed', 'missing context'],
   pipeline: ['expansion', 'renewal', 'onboarding'],
   dashboard: ['active run', 'queued sweep', 'sync in progress'],
-  crud: ['record updated', 'low stock', 'archived entry']
+  crud: ['record updated', 'low stock', 'archived entry'],
+  kanban: ['in progress', 'ready for review', 'blocked'],
+  approval: ['pending review', 'awaiting finance', 'changes requested']
 };
 
 function adaptSpecToSubject(spec: ToolSpec, archetype: Exclude<InternalToolArchetype, 'generic'>, subject: string): ToolSpec {
@@ -168,7 +206,7 @@ function adaptSpecToSubject(spec: ToolSpec, archetype: Exclude<InternalToolArche
   return {
     ...spec,
     searchHint: `Search ${subject}`,
-    listTitle: archetype === 'pipeline' ? `${titleCase(subject)} pipeline` : archetype === 'dashboard' ? spec.listTitle : `${titleCase(subject)} queue`,
+    listTitle: archetype === 'pipeline' ? `${titleCase(subject)} pipeline` : archetype === 'dashboard' || archetype === 'kanban' ? spec.listTitle : `${titleCase(subject)} queue`,
     items,
     detailTitle: `${titleCase(singular)} detail`,
     detailHeading: `${titleCase(singular)} ${suffixes[0]}`,
@@ -304,8 +342,9 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
     panelY += 88;
   }
 
-  const hasSide = !tablet;
-  const listW = tablet ? Math.floor(mainW * 0.42) : 340;
+  const columnarBoard = spec.stages.length >= 3 && spec.items.length > spec.stages.length;
+  const hasSide = !tablet && !columnarBoard;
+  const listW = tablet ? Math.floor(mainW * 0.42) : columnarBoard ? 620 : 340;
   const sideWPanel = hasSide ? 240 : 0;
   const detailW = mainW - listW - sideWPanel - (hasSide ? 48 : 24);
   const panelH = 500;
@@ -313,16 +352,30 @@ function renderInternalTool(artifact: Artifact, spec: ToolSpec): void {
   const listPanel = add('list', spec.listTitle, mainX, panelY, listW, panelH);
   add('doc.title', spec.listTitle, mainX + 12, panelY + 10, listW - 24, 20, 'text', listPanel.id);
   let itemY = panelY + 40;
-  if (spec.stages.length > 0) {
+  if (spec.stages.length > 0 && !columnarBoard) {
     const stageW = Math.floor((listW - 24 - (spec.stages.length - 1) * 8) / spec.stages.length);
     spec.stages.forEach((stage, index) => {
       add('card', stage, mainX + 12 + index * (stageW + 8), itemY, stageW, 32, 'box', listPanel.id);
     });
     itemY += 44;
   }
-  const itemNodes = spec.items.map((item, index) =>
-    add('card', item, mainX + 12, itemY + index * 76, listW - 24, 68, 'box', listPanel.id)
-  );
+  const columnar = spec.stages.length >= 3 && spec.items.length > spec.stages.length;
+  const itemNodes: Array<ReturnType<typeof add>> = [];
+  if (columnar) {
+    const colW = Math.floor((listW - 24 - (spec.stages.length - 1) * 10) / spec.stages.length);
+    spec.stages.forEach((stage, colIndex) => {
+      const colX = mainX + 12 + colIndex * (colW + 10);
+      const column = add('section', '', colX, itemY, colW, panelH - 52, 'box', listPanel.id);
+      add('doc.title', stage, colX + 8, itemY + 8, colW - 16, 20, 'text', column.id);
+      spec.items.filter((_, itemIndex) => itemIndex % spec.stages.length === colIndex).forEach((item, rowIndex) => {
+        itemNodes.push(add('card', item, colX + 6, itemY + 44 + rowIndex * 78, colW - 12, 70, 'box', listPanel.id));
+      });
+    });
+  } else {
+    for (const [index, item] of spec.items.entries()) {
+      itemNodes.push(add('card', item, mainX + 12, itemY + index * 76, listW - 24, 68, 'box', listPanel.id));
+    }
+  }
 
   const detailX = mainX + listW + 24;
   const detailPanel = add('content.panel', spec.detailTitle, detailX, panelY, detailW, panelH);

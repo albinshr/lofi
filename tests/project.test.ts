@@ -188,4 +188,24 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
     expect(vague.nodes.map((node) => node.label).join('\n')).toContain('Acme expansion');
   });
 
+
+  it('generates kanban boards and approval flows for their prompts', () => {
+    const board = generateProjectArtifact('kanban board for sprint tasks');
+    const boardLabels = board.nodes.map((node) => node.label).join('\n');
+    expect(boardLabels).toContain('In progress');
+    expect(boardLabels).toContain('Review');
+    expect(board.nodes.filter((node) => node.role === 'card').length).toBeGreaterThanOrEqual(6);
+    expect(board.nodes.some((node) => node.role === 'section')).toBe(true);
+
+    const approval = generateProjectArtifact('approval flow for expense requests');
+    const approvalLabels = approval.nodes.map((node) => node.label).join('\n');
+    expect(approvalLabels).toContain('Approval queue');
+    expect(approvalLabels).toContain('Approve');
+    expect(approvalLabels).toContain('Reject');
+    expect(approvalLabels).toContain('Manager review');
+    expect(approval.edges.length).toBeGreaterThanOrEqual(3);
+
+    expect(generateProjectArtifact('mobile app for tracking habits').nodes.some((node) => node.label === 'Primary content')).toBe(true);
+  });
+
 });
