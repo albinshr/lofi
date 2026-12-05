@@ -50,6 +50,26 @@
   const beforeCount = scene().nodes.length;
   check(beforeCount > 0, 'scene corrupted after ambiguous no-op preview');
 
+  const closeBefore = scene().nodes.find(node => node.role === 'button' && node.label === 'Close');
+  const listBefore = scene().nodes.find(node => node.role === 'list');
+  const compound = await host.refine('remove the close button and make the review queue taller');
+  check(compound.ok, `compound refinement did not stage: ${compound.message}`);
+  await settle();
+  buttonByText('Apply preview')?.click();
+  await settle();
+  check(!scene().nodes.some(node => node.id === closeBefore?.id), 'compound removal missing after apply');
+  const listAfter = scene().nodes.find(node => node.id === listBefore?.id);
+  check(listAfter && listBefore && listAfter.bounds.height > listBefore.bounds.height, 'compound resize missing after apply');
+
+  const cardHeights = scene().nodes.filter(node => node.role === 'card').map(node => ({ id: node.id, height: node.bounds.height }));
+  const plural = await host.refine('make the cards taller');
+  check(plural.ok, `plural refinement did not stage: ${plural.message}`);
+  await settle();
+  buttonByText('Apply preview')?.click();
+  await settle();
+  const unchanged = cardHeights.filter(entry => scene().nodes.find(node => node.id === entry.id)?.bounds.height === entry.height);
+  check(unchanged.length === 0, `plural resize left ${unchanged.length} cards unchanged`);
+
   if (failures.length) throw new Error(failures.join('; '));
   return 'ui-feedback-correction regression checks passed';
 })()
