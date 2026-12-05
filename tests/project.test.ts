@@ -227,6 +227,13 @@ c|c1|open|1|n1,e1,cta|200,200|Check hierarchy
   });
 
 
+  it('routes explicit visualization nouns past domain words', () => {
+    expect(internalToolArchetype('kanban board for hiring pipeline')).toBe('kanban');
+    expect(internalToolArchetype('sales dashboard with revenue metrics')).toBe('dashboard');
+    expect(internalToolArchetype('crm for tracking sales pipeline')).toBe('pipeline');
+    expect(internalToolArchetype('sales crm')).toBe('pipeline');
+  });
+
   it('routes reference-product prompts to the matching archetype', () => {
     expect(generateProjectArtifact('something like linear for our team').nodes.some((node) => node.label === 'Board')).toBe(true);
     expect(generateProjectArtifact('a simpler zendesk for support tickets').nodes.some((node) => node.label === 'Review queue')).toBe(true);

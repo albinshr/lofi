@@ -24,10 +24,10 @@ type InternalToolArchetype = 'support' | 'pipeline' | 'dashboard' | 'crud' | 'ka
 export function internalToolArchetype(prompt: string): InternalToolArchetype {
   const p = prompt.toLowerCase();
   if (/\b(support|tickets?|helpdesk|help desk|service desk|customer service|triage)\b/.test(p)) return 'support';
-  if (/\b(crm|sales|pipeline|deals?|leads?|prospects?)\b/.test(p)) return 'pipeline';
-  if (/\b(dashboard|monitoring|monitor|metrics|observability|analytics)\b/.test(p)) return 'dashboard';
-  if (/\b(crud|admin|inventory|records?|back office|catalog)\b/.test(p)) return 'crud';
   if (/\b(kanban|sprint|backlog)\b/.test(p)) return 'kanban';
+  if (/\b(dashboard|monitoring|monitor|metrics|observability|analytics)\b/.test(p)) return 'dashboard';
+  if (/\b(crm|sales|pipeline|deals?|leads?|prospects?)\b/.test(p)) return 'pipeline';
+  if (/\b(crud|admin|inventory|records?|back office|catalog)\b/.test(p)) return 'crud';
   if (/\bforms?\b|\bintake\b|\bsign-?ups?\b|\bregistration\b|\bsurvey\b|\bonboarding form\b/.test(p)) return 'form';
   if (/\b(approvals?|sign-?offs?|expense|expenses|review flow)\b/.test(p)) return 'approval';
   if (/\b(zendesk|intercom|freshdesk|helpscout)\b/.test(p)) return 'support';

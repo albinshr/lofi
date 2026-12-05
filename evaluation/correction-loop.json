@@ -1,11 +1,14 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T10:37:59.024Z",
+  "generatedAt": "2026-12-05T10:44:08.199Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
       "support": "support",
-      "structureOk": true
+      "structureOk": true,
+      "routingCorrect": 10,
+      "routingTotal": 10,
+      "routingMisses": []
     },
     "generatedStructure": {
       "nodes": 29,

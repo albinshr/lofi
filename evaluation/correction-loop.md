@@ -35,6 +35,7 @@ These are serialization-size estimates (UTF-8 bytes / 4), not vendor tokenizer c
 | Intent-note targets preserved | yes |
 | Preview provenance complete | yes |
 | High-severity findings on generated scene | 0 |
+| Archetype routing accuracy | 10/10 prompts route to the expected archetype |
 | Correction interpretation coverage | 35/35 probes stage operations |
 | Target-selection accuracy | 35/35 probes hit the intended target (positioning target: 90%) |
 | AI R&D fixture | 8 nodes, 8 edges |

@@ -51,6 +51,22 @@ try {
   const support = generateProjectArtifact('customer support console for ticket triage');
   const supportRoles = new Set(support.nodes.map((node) => node.role));
   const requiredRoles = ['navigation.sidebar', 'list', 'content.panel', 'button'];
+  const routingExpectations = [
+    ['customer support console for ticket triage', 'support'],
+    ['crm for tracking sales pipeline', 'pipeline'],
+    ['sales dashboard with revenue metrics', 'dashboard'],
+    ['kanban board for hiring pipeline', 'kanban'],
+    ['approval flow for expense requests', 'approval'],
+    ['expense report submission form', 'form'],
+    ['intake form for vendor onboarding', 'form'],
+    ['inventory admin back office', 'crud'],
+    ['like linear but simpler', 'kanban'],
+    ['like zendesk for a small team', 'support']
+  ];
+  const routingResults = routingExpectations.map(([prompt, expected]) => ({ prompt, expected, actual: internalToolArchetype(prompt) }));
+  const routingCorrect = routingResults.filter((entry) => entry.actual === entry.expected).length;
+  check(routingCorrect === routingExpectations.length, `archetype routing ${routingCorrect}/${routingExpectations.length}: ${routingResults.filter((entry) => entry.actual !== entry.expected).map((entry) => `${entry.prompt} -> ${entry.actual}`).join('; ')}`);
+
   const structureOk = internalToolArchetype('customer support console for ticket triage') === 'support'
     && requiredRoles.every((role) => supportRoles.has(role))
     && !support.nodes.some((node) => node.label === 'Primary content');
@@ -175,7 +191,7 @@ try {
     generatedAt: new Date().toISOString(),
     method: 'utf8-byte-div4-estimate',
     metrics: {
-      archetypeRecognition: { support: internalToolArchetype('customer support console for ticket triage'), structureOk },
+      archetypeRecognition: { support: internalToolArchetype('customer support console for ticket triage'), structureOk, routingCorrect, routingTotal: routingExpectations.length, routingMisses: routingResults.filter((entry) => entry.actual !== entry.expected) },
       generatedStructure: {
         nodes: support.nodes.length,
         edges: support.edges.length,
@@ -248,6 +264,7 @@ ${row('Correction diff (one label edit)', payloadBytes.correctionDiff, payloadTo
 | Intent-note targets preserved | ${preserved.includes(target.id) ? 'yes' : 'no'} |
 | Preview provenance complete | ${provenanceOk ? 'yes' : 'no'} |
 | High-severity findings on generated scene | ${highCount} |
+| Archetype routing accuracy | ${routingCorrect}/${routingExpectations.length} prompts route to the expected archetype |
 | Correction interpretation coverage | ${interpreted}/${correctionProbes.length} probes stage operations |
 | Target-selection accuracy | ${accurateTargets}/${correctionProbes.length} probes hit the intended target (positioning target: 90%) |
 | AI R&D fixture | ${aiRd.nodes.length} nodes, ${aiRd.edges.length} edges |
