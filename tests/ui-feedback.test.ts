@@ -412,4 +412,22 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id)).toBe(true);
   });
 
+
+  it('splits comma-separated instructions at verb boundaries', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const preview = buildFeedbackRefinement(scene, 'remove the close button, move the search below the review queue');
+
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id)).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
+  });
+
+  it('ignores trailing courtesy words', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'could you make the review queue taller please');
+    expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === list.id)).toBe(true);
+  });
+
 });

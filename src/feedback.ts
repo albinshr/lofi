@@ -345,10 +345,21 @@ function collectDescendants(artifact: Artifact, rootId: string): string[] {
 function splitFeedbackClauses(text: string): string[] {
   const sentences = text.split(/[;.!?]+/).map((clause) => clause.trim()).filter(Boolean);
   const clauses: string[] = [];
+  const boundaryPattern = /(?:\s+and\s+|,\s+)(?=(?:also\s+|then\s+)?(?:remove|delete|move|make|add|swap|duplicate|rename|connect)\b)/i;
   for (const sentence of sentences) {
-    const parts = sentence.split(/\s+and\s+(?=(?:also\s+|then\s+)?(?:remove|delete|move|make|add|swap|duplicate|rename|connect)\b)/i);
+    const parts = [];
+    let rest = sentence;
+    while (rest) {
+      const boundary = boundaryPattern.exec(rest);
+      if (!boundary || boundary.index === 0) {
+        parts.push(rest);
+        break;
+      }
+      parts.push(rest.slice(0, boundary.index));
+      rest = rest.slice(boundary.index + boundary[0].length);
+    }
     for (const part of parts) {
-      const trimmed = part.trim().replace(/^and\s+/i, '');
+      const trimmed = part.trim().replace(/^(?:please\s+)?(?:(?:could|can|would)\s+you\s+)?/i, '').replace(/\s+please\s*$/i, '').replace(/^and\s+/i, '');
       if (trimmed) clauses.push(trimmed);
     }
   }
