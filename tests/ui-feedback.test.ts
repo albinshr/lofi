@@ -454,4 +454,38 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === search.id)).toBe(true);
   });
 
+
+  it('interprets observational too-adjective feedback as resize intent', () => {
+    const scene = artifact();
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const narrow = buildFeedbackRefinement(scene, 'the detail panel is too narrow');
+    expect(narrow.patch.ops.some((op) => op.op === 'resize' && op.id === detail.id && op.width > detail.bounds.width)).toBe(true);
+
+    const cards = scene.nodes.filter((node) => node.role === 'card');
+    const small = buildFeedbackRefinement(scene, 'the cards are too small');
+    expect(small.patch.ops.filter((op) => op.op === 'resize').length).toBeGreaterThanOrEqual(cards.length - 1);
+  });
+
+  it('maps too-big and too-tall observations to shrinking', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const preview = buildFeedbackRefinement(scene, 'the review queue looks too tall');
+    expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === list.id && op.height < list.bounds.height)).toBe(true);
+  });
+
+
+  it('never resolves pronouns or bare references', () => {
+    const scene = artifact();
+    for (const probe of ['remove it', 'delete this', 'remove that', 'delete them']) {
+      const preview = buildFeedbackRefinement(scene, probe);
+      expect(preview.patch.ops, probe).toHaveLength(0);
+    }
+  });
+
+  it('does not substring-match fragments inside longer words', () => {
+    const scene = artifact();
+    const preview = buildFeedbackRefinement(scene, 'remove the prior');
+    expect(preview.patch.ops).toHaveLength(0);
+  });
+
 });

@@ -272,9 +272,16 @@ const UI_ORDINALS: Record<string, number> = {
   '1st': 0, '2nd': 1, '3rd': 2, '4th': 3, '5th': 4, '6th': 5
 };
 
+function coreIncludesWordBoundary(haystack: string, needle: string): boolean {
+  if (!needle) return false;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b${escaped}\\b`, 'i').test(haystack);
+}
+
 function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
   const phrase = normalizeUiWords(rawPhrase).replace(/\bsearch bar\b/g, 'search');
   if (!phrase) return {};
+  if (/^(?:it|this|that|them|they|these|those|one)$/.test(phrase)) return {};
   const words = phrase.split(' ');
   const lastWord = words[words.length - 1];
   const pluralType = !UI_CONTROL_TYPES.has(lastWord) && UI_CONTROL_TYPES.has(depluralize(lastWord));
@@ -307,7 +314,7 @@ function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
     if (!core) score = 50;
     else if (label === core) score = 100;
     else if (depluralize(label) === depluralize(core)) score = 95;
-    else if (label.includes(core) || core.includes(label)) score = 70;
+    else if (coreIncludesWordBoundary(label, core) || coreIncludesWordBoundary(core, label)) score = 70;
     if (score === 0) continue;
     if (node.role.startsWith('navigation.')) score -= 5;
     if (node.primitive === 'text') score -= 10;
@@ -400,11 +407,24 @@ function parseUiCorrections(
     }
   }
 
-  const synonymResized = text
-    .replace(/\bshrink\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 smaller')
-    .replace(/\bgrow\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 bigger')
-    .replace(/\bwiden\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 wider')
-    .replace(/\bshorten\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 shorter');
+  const OBSERVATIONAL_DIRECTIONS: Record<string, string> = {
+    small: 'bigger',
+    cramped: 'bigger',
+    big: 'smaller',
+    large: 'smaller',
+    narrow: 'wider',
+    wide: 'narrower',
+    short: 'taller',
+    tall: 'shorter'
+  };
+  const observational = /^((?:the\s+)?[^,.!?]+?)\s+(?:is|are|looks|seems|feels)(?:\s+(?:really|way|far|much|a\s+bit|little|bit))?\s*too\s+(small|cramped|big|large|narrow|wide|short|tall)(?:\s*[.!?]?\s*$)/i.exec(text);
+  const synonymResized = observational
+    ? `make ${observational[1]} ${OBSERVATIONAL_DIRECTIONS[observational[2].toLowerCase()]}`
+    : text
+      .replace(/\bshrink\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 smaller')
+      .replace(/\bgrow\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 bigger')
+      .replace(/\bwiden\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 wider')
+      .replace(/\bshorten\s+((?:the\s+)?[^,.!?]+?)\s*$/i, 'make $1 shorter');
   if (synonymResized !== text) {
     text = synonymResized;
   }
