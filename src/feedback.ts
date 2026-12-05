@@ -140,7 +140,7 @@ export function buildFeedbackRefinement(artifact: Artifact, feedback: string): R
     actions.push('close the evaluation feedback loop');
   }
 
-  parseConnect(text, nodes(), connect, uncertainty, actions);
+  if (artifact.kind === 'ai-rd-system') parseConnect(text, nodes(), connect, uncertainty, actions);
 
   const uniqueActions = [...new Set(actions)];
   if (ops.length === 0) {
