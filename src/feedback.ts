@@ -97,7 +97,9 @@ export function buildFeedbackRefinement(artifact: Artifact, feedback: string): R
   parseRename(text, artifact, ops, changes, targets, uncertainty);
 
   if (artifact.kind !== 'ai-rd-system') {
-    parseUiCorrections(text, artifact, ops, changes, targets, uncertainty, actions, allocateNodeId, usedNodeIds, addedNodes);
+    for (const clause of splitFeedbackClauses(text)) {
+      parseUiCorrections(clause, artifact, ops, changes, targets, uncertainty, actions, allocateNodeId, usedNodeIds, addedNodes);
+    }
   }
 
   const negatedAdd = /\b(do not|don't|dont)\s+(add|include)\b/i.test(text);
@@ -260,6 +262,19 @@ function collectDescendants(artifact: Artifact, rootId: string): string[] {
     frontier = children;
   }
   return result;
+}
+
+function splitFeedbackClauses(text: string): string[] {
+  const sentences = text.split(/[;.!?]+/).map((clause) => clause.trim()).filter(Boolean);
+  const clauses: string[] = [];
+  for (const sentence of sentences) {
+    const parts = sentence.split(/\s+and\s+(?=(?:also\s+)?(?:remove|delete|move|make|add|swap|duplicate|rename)\b)/i);
+    for (const part of parts) {
+      const trimmed = part.trim().replace(/^and\s+/i, '');
+      if (trimmed) clauses.push(trimmed);
+    }
+  }
+  return clauses.length > 0 ? clauses : [text.trim()];
 }
 
 function parseUiCorrections(

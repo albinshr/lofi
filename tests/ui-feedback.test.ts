@@ -110,4 +110,32 @@ describe('UI feedback refinement', () => {
     expect(preview.uncertainty.length).toBeGreaterThan(0);
   });
 
+
+  it('interprets compound feedback as multiple instructions', () => {
+    const scene = artifact();
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const preview = buildFeedbackRefinement(scene, 'remove the close button and move the search below the review queue');
+
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id)).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
+    const applied = applyPatch(scene, preview.patch);
+    expect(applied.nodes.some((node) => node.id === closeBtn.id)).toBe(false);
+  });
+
+  it('interprets semicolon and period separated instructions', () => {
+    const scene = artifact();
+    const card = scene.nodes.find((node) => node.role === 'card' && node.label.includes('TCK-1042'))!;
+    const preview = buildFeedbackRefinement(scene, 'make the invoice discrepancy card taller; duplicate the invoice discrepancy card');
+
+    expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === card.id)).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'addNode')).toBe(true);
+  });
+
+  it('keeps swap objects joined across the and conjunction', () => {
+    const scene = artifact();
+    const preview = buildFeedbackRefinement(scene, 'swap the review queue and the ticket detail');
+    expect(preview.patch.ops.filter((op) => op.op === 'move')).toHaveLength(2);
+  });
+
 });
