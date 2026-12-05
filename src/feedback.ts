@@ -281,7 +281,7 @@ function coreIncludesWordBoundary(haystack: string, needle: string): boolean {
 }
 
 function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
-  let phrase = normalizeUiWords(rawPhrase).replace(/\bsearch bar\b/g, 'search');
+  let phrase = normalizeUiWords(rawPhrase).replace(/\bsearch (?:bar|box|field)\b/g, 'search');
   if (!phrase) return {};
   if (/^(?:it|this|that|them|they|these|those|one)$/.test(phrase)) return {};
   let position: 'right' | 'left' | 'top' | 'bottom' | null = null;
@@ -335,7 +335,8 @@ function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
     if (!core) score = 50;
     else if (label === core) score = 100;
     else if (depluralize(label) === depluralize(core)) score = 95;
-    else if (coreIncludesWordBoundary(label, core) || coreIncludesWordBoundary(core, label)) score = 70;
+    else if (coreIncludesWordBoundary(label, core)) score = 70;
+    else if (core.split(' ').length - label.split(' ').length <= 2 && coreIncludesWordBoundary(core, label)) score = 65;
     if (score === 0) continue;
     if (node.role.startsWith('navigation.')) score -= 5;
     if (node.primitive === 'text') score -= 10;
@@ -380,7 +381,7 @@ function collectDescendants(artifact: Artifact, rootId: string): string[] {
 function splitFeedbackClauses(text: string): string[] {
   const sentences = text.split(/[;.!?]+/).map((clause) => clause.trim()).filter(Boolean);
   const clauses: string[] = [];
-  const boundaryPattern = /(?:\s+and\s+|,\s+)(?=(?:also\s+|then\s+)?(?:remove|delete|move|make|add|swap|duplicate|rename|connect)\b)/i;
+  const boundaryPattern = /(?:\s+and\s+|,\s+)(?=(?:also\s+|then\s+)?(?:remove|delete|move|make|add|swap|duplicate|rename|connect|disconnect|put|shift|drop|lose|get|take|shrink|grow|widen|shorten)\b)|(?:\s+and\s+)(?=(?:the\s+)?[^,.!?]+?\s(?:is|are|looks?|seems?|feels?)\s)/i;
   for (const sentence of sentences) {
     const parts = [];
     let rest = sentence;
@@ -500,7 +501,7 @@ function parseUiCorrections(
     const conjunctionParts = /\s+and\s+/i.test(removePhrase) ? removePhrase.split(/\s+and\s+/i).map((part) => part.trim()).filter(Boolean) : [];
     let resolution = resolveUiTarget(artifact, removePhrase);
     if (!resolution.node && !resolution.nodes && conjunctionParts.length > 1) {
-      const partResolutions = conjunctionParts.map((part) => resolveUiTarget(artifact, part));
+      const partResolutions = conjunctionParts.map((part) => part.split(/\s+/).length <= 5 ? resolveUiTarget(artifact, part) : {});
       if (partResolutions.every((part) => part.node)) {
         resolution = { nodes: partResolutions.map((part) => part.node!) };
       }

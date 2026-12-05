@@ -641,4 +641,44 @@ describe('UI feedback refinement', () => {
     expect(wide.patch.ops.filter((op) => op.op === 'resize').length).toBe(columns.length);
   });
 
+
+  it('never deletes move targets mentioned after removal conjunctions', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const preview = buildFeedbackRefinement(scene, 'remove the close button and put the search below the review queue');
+    const applied = applyPatch(scene, preview.patch);
+
+    expect(applied.nodes.some((node) => node.id === list.id)).toBe(true);
+    expect(applied.nodes.some((node) => node.id === closeBtn.id)).toBe(false);
+    expect(applied.nodes.some((node) => node.id === search.id)).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
+  });
+
+  it('splits compound observational complaints', () => {
+    const scene = artifact();
+    const detail = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const preview = buildFeedbackRefinement(scene, 'the cards look cramped and the detail panel is too narrow');
+    expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === detail.id)).toBe(true);
+    expect(preview.patch.ops.filter((op) => op.op === 'resize').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('splits at synonym verb boundaries in compounds', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const closeBtn = scene.nodes.find((node) => node.role === 'button' && node.label === 'Close')!;
+    const preview = buildFeedbackRefinement(scene, 'shift the review queue to the right and drop the close button');
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === list.id)).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === closeBtn.id)).toBe(true);
+  });
+
+
+  it('resolves short noun-phrase synonyms like search box', () => {
+    const scene = artifact();
+    const search = scene.nodes.find((node) => node.role === 'input')!;
+    const preview = buildFeedbackRefinement(scene, 'move the search box below the review queue');
+    expect(preview.patch.ops.some((op) => op.op === 'move' && op.id === search.id)).toBe(true);
+  });
+
 });
