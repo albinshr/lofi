@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T09:54:13.187Z",
+  "generatedAt": "2026-12-05T09:55:57.665Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -46,62 +46,77 @@
       "probes": [
         {
           "probe": "remove the customer context panel",
-          "ops": 5
+          "ops": 5,
+          "accurate": true
         },
         {
           "probe": "move the search below the review queue",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "add a button labeled Mark spam to the ticket detail",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "delete the close button",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "make the invoice discrepancy card taller",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "rename \"Close\" to \"Close ticket\"",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "swap the review queue and the ticket detail",
-          "ops": 2
+          "ops": 2,
+          "accurate": true
         },
         {
           "probe": "duplicate the invoice discrepancy card",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "move the review queue to the right",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "remove the close button and move the search below the review queue",
-          "ops": 2
+          "ops": 2,
+          "accurate": true
         },
         {
           "probe": "connect the close button to the review queue",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "remove the second card",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         },
         {
           "probe": "make the cards taller",
-          "ops": 6
+          "ops": 6,
+          "accurate": true
         },
         {
           "probe": "rename Close to Close ticket",
-          "ops": 1
+          "ops": 1,
+          "accurate": true
         }
       ],
       "interpreted": 14,
+      "accurateTargets": 14,
       "total": 14
     }
   },

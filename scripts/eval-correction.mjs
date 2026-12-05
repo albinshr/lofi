@@ -111,24 +111,43 @@ try {
 
   // 7. Correction interpretation coverage: natural UI corrections must stage real operations.
   const correctionProbes = [
-    'remove the customer context panel',
-    'move the search below the review queue',
-    'add a button labeled Mark spam to the ticket detail',
-    'delete the close button',
-    'make the invoice discrepancy card taller',
-    'rename "Close" to "Close ticket"',
-    'swap the review queue and the ticket detail',
-    'duplicate the invoice discrepancy card',
-    'move the review queue to the right',
-    'remove the close button and move the search below the review queue',
-    'connect the close button to the review queue',
-    'remove the second card',
-    'make the cards taller',
-    'rename Close to Close ticket'
+    { text: 'remove the customer context panel', op: 'remove', role: 'section' },
+    { text: 'move the search below the review queue', op: 'move', role: 'input' },
+    { text: 'add a button labeled Mark spam to the ticket detail', op: 'addNode' },
+    { text: 'delete the close button', op: 'remove', role: 'button', label: 'Close' },
+    { text: 'make the invoice discrepancy card taller', op: 'resize', role: 'card' },
+    { text: 'rename "Close" to "Close ticket"', op: 'set', role: 'button', label: 'Close' },
+    { text: 'swap the review queue and the ticket detail', op: 'move', role: 'list' },
+    { text: 'duplicate the invoice discrepancy card', op: 'addNode' },
+    { text: 'move the review queue to the right', op: 'move', role: 'list' },
+    { text: 'remove the close button and move the search below the review queue', op: 'remove', role: 'button', label: 'Close' },
+    { text: 'connect the close button to the review queue', op: 'addEdge' },
+    { text: 'remove the second card', op: 'remove', role: 'card' },
+    { text: 'make the cards taller', op: 'resize', role: 'card' },
+    { text: 'rename Close to Close ticket', op: 'set', role: 'button', label: 'Close' }
   ];
-  const probeResults = correctionProbes.map((probe) => ({ probe, ops: buildFeedbackRefinement(support, probe).patch.ops.length }));
+  const probeResults = correctionProbes.map((probe) => {
+    const preview = buildFeedbackRefinement(support, probe.text);
+    const ops = preview.patch.ops;
+    let accurate = false;
+    if (ops.length > 0) {
+      if (probe.op === 'addNode' || probe.op === 'addEdge') {
+        accurate = ops.some((op) => op.op === probe.op);
+      } else {
+        accurate = ops.some((op) => {
+          if (op.op !== probe.op) return false;
+          const target = support.nodes.find((node) => node.id === op.id);
+          if (!target || target.role !== probe.role) return false;
+          return probe.label ? target.label === probe.label : true;
+        });
+      }
+    }
+    return { probe: probe.text, ops: ops.length, accurate };
+  });
   const interpreted = probeResults.filter((entry) => entry.ops > 0).length;
+  const accurateTargets = probeResults.filter((entry) => entry.accurate).length;
   check(interpreted === correctionProbes.length, `correction interpretation ${interpreted}/${correctionProbes.length}: ${probeResults.filter((entry) => entry.ops === 0).map((entry) => entry.probe).join('; ')}`);
+  check(accurateTargets / correctionProbes.length >= 0.9, `target-selection accuracy ${accurateTargets}/${correctionProbes.length} below the 90% positioning target`);
 
   const result = {
     format: 'wireframe-correction-eval/v1',
@@ -155,6 +174,7 @@ try {
       correctionInterpretation: {
         probes: probeResults,
         interpreted,
+        accurateTargets,
         total: correctionProbes.length
       }
     },
@@ -208,6 +228,7 @@ ${row('Correction diff (one label edit)', payloadBytes.correctionDiff, payloadTo
 | Preview provenance complete | ${provenanceOk ? 'yes' : 'no'} |
 | High-severity findings on generated scene | ${highCount} |
 | Correction interpretation coverage | ${interpreted}/${correctionProbes.length} probes stage operations |
+| Target-selection accuracy | ${accurateTargets}/${correctionProbes.length} probes hit the intended target (positioning target: 90%) |
 | AI R&D fixture | ${aiRd.nodes.length} nodes, ${aiRd.edges.length} edges |
 
 ## Status
