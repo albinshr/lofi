@@ -28,6 +28,12 @@ Its first use is pre-implementation correction of internal tools built with codi
 curl -fsSL https://raw.githubusercontent.com/albinshr/wireframe/main/scripts/install-agent-space.cjs | node - --devin
 ```
 
+On Windows PowerShell, run:
+
+```powershell
+Invoke-RestMethod -Uri https://raw.githubusercontent.com/albinshr/wireframe/main/scripts/install-agent-space.cjs | node - --devin
+```
+
 For a generic MCP host instead of the automated Devin setup, omit `--devin`:
 
 ```bash
