@@ -370,4 +370,22 @@ describe('UI feedback refinement', () => {
     })).toThrow();
   });
 
+
+  it('translates descendants when reparenting a container', () => {
+    const scene = artifact();
+    const sidePanel = scene.nodes.find((node) => node.label === 'Customer context')!;
+    const detailPanel = scene.nodes.find((node) => node.role === 'content.panel')!;
+    const children = scene.nodes.filter((node) => node.parentId === sidePanel.id);
+    expect(children.length).toBeGreaterThan(0);
+    const child = children[0];
+    const dx = detailPanel.bounds.x + 16 - sidePanel.bounds.x;
+    const dy = detailPanel.bounds.y + detailPanel.bounds.height - sidePanel.bounds.height - 16 - sidePanel.bounds.y;
+    const preview = buildFeedbackRefinement(scene, 'move the customer context panel into the ticket detail panel');
+
+    const applied = applyPatch(scene, preview.patch);
+    const movedChild = applied.nodes.find((node) => node.id === child.id)!;
+    expect(movedChild.bounds.x).toBe(child.bounds.x + dx);
+    expect(movedChild.bounds.y).toBe(child.bounds.y + dy);
+  });
+
 });

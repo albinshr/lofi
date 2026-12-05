@@ -434,13 +434,17 @@ function parseUiCorrections(
     } else {
       const moving = targetResolution.node;
       const container = containerResolution.node;
+      const nx = container.bounds.x + 16;
+      const ny = container.bounds.y + container.bounds.height - moving.bounds.height - 16;
+      const dx = nx - moving.bounds.x;
+      const dy = ny - moving.bounds.y;
       ops.push({ op: 'set', id: moving.id, field: 'parentId', value: container.id });
-      ops.push({
-        op: 'move',
-        id: moving.id,
-        x: container.bounds.x + 16,
-        y: container.bounds.y + container.bounds.height - moving.bounds.height - 16
-      });
+      ops.push({ op: 'move', id: moving.id, x: nx, y: ny });
+      for (const descendantId of collectDescendants(artifact, moving.id)) {
+        const descendant = artifact.nodes.find((node) => node.id === descendantId)!;
+        ops.push({ op: 'move', id: descendant.id, x: descendant.bounds.x + dx, y: descendant.bounds.y + dy });
+        targets.add(descendant.id);
+      }
       targets.add(moving.id);
       targets.add(container.id);
       changes.push(`moved ${moving.label || moving.id} into ${container.label || container.id}`);
