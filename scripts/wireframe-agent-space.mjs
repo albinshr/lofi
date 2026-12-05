@@ -175,6 +175,7 @@ const mcpUrl = `http://${host}:${port}${mcpPath}`;
 const allowedHostHeaders = new Set([`${host}:${port}`, `localhost:${port}`]);
 const allowedBrowserOrigins = new Set([`http://${host}:${port}`, `http://localhost:${port}`]);
 const standalonePath = fileURLToPath(new URL('../dist/wireframe.html', import.meta.url));
+const stdioAdapterPath = fileURLToPath(new URL('./wireframe-mcp-stdio.mjs', import.meta.url));
 
 function isAllowedHostHeader(value) {
   return typeof value === 'string' && allowedHostHeaders.has(value.toLowerCase());
@@ -693,7 +694,7 @@ server.listen(port, host, () => {
   console.log(`wireframe canvas: ${canvasUrl}`);
   console.log('MCP endpoint: ready (tokenized URL is in the user-private generated config, not printed here)');
   console.log('Canvas events: ready (derive /events/<token> from the private configured /mcp/<token> URL)');
-  console.log('Devin CLI: devin mcp add -s user wireframe -- node "/absolute/path/to/wireframe/scripts/wireframe-mcp-stdio.mjs"');
+  console.log(`Devin CLI: devin mcp add -s user wireframe -- node "${stdioAdapterPath}"`);
   console.log('Stdio adapter: node scripts/wireframe-mcp-stdio.mjs (reads the generated user-private MCP config or WIREFRAME_MCP_URL; tokenized argv URLs are rejected)');
   if (mcpConfigPath) console.log(`MCP config snippet: ${mcpConfigPath}`);
   if (sessionPath) console.log(`Canvas bridge session: ${sessionPath}`);

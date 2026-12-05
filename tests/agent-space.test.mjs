@@ -22,6 +22,7 @@ let browser;
 let page;
 let client;
 let canvasKey;
+let serverStartupOutput = '';
 const mainServerHome = mkdtempSync(join(tmpdir(), 'wireframe-agent-space-main-home-'));
 
 function getAvailablePort() {
@@ -240,6 +241,7 @@ beforeAll(async () => {
     stdio: ['ignore', 'pipe', 'pipe']
   });
   const output = await waitForServer(server);
+  serverStartupOutput = output;
   const keyedPath = keyedCanvasPath(output, port);
   canvasKey = new URL(`http://127.0.0.1:${port}${keyedPath}`).searchParams.get('k');
 
@@ -260,6 +262,14 @@ afterAll(async () => {
   await browser?.close().catch(() => {});
   if (server && !server.killed) server.kill('SIGTERM');
   rmSync(mainServerHome, { recursive: true, force: true });
+});
+
+it('prints an executable Devin CLI setup command with the real stdio adapter path', () => {
+  const adapterPath = join(root, 'scripts', 'wireframe-mcp-stdio.mjs');
+  expect(serverStartupOutput).toContain(`Devin CLI: devin mcp add -s user wireframe -- node "${adapterPath}"`);
+  expect(serverStartupOutput).not.toContain('/absolute/path/to/wireframe');
+  expect(serverStartupOutput).not.toContain(`/mcp/${token}`);
+  expect(serverStartupOutput).not.toContain(`/events/${token}`);
 });
 
 it('exposes MCP control with live canvas previews and a user-only apply boundary', async () => {
