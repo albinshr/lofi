@@ -143,7 +143,9 @@ try {
     { text: 'we do not need the close button', op: 'remove', role: 'button', label: 'Close' },
     { text: 'drop the close button', op: 'remove', role: 'button', label: 'Close' },
     { text: 'the panel on the right is too narrow', op: 'resize', role: 'section' },
-    { text: 'swap the positions of the review queue and the ticket detail', op: 'move', role: 'list' }
+    { text: 'swap the positions of the review queue and the ticket detail', op: 'move', role: 'list' },
+    { text: 'add a button labeled Export to the header', op: 'addNode' },
+    { text: 'add a dropdown labeled Filter to the sidebar', op: 'addNode' }
   ];
   const probeResults = correctionProbes.map((probe) => {
     const preview = buildFeedbackRefinement(support, probe.text);

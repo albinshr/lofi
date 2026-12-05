@@ -605,4 +605,27 @@ describe('UI feedback refinement', () => {
     expect(preview.patch.ops.filter((op) => op.op === 'move').length).toBeGreaterThanOrEqual(2);
   });
 
+
+  it('adds controls to structural containers like the header', () => {
+    const scene = artifact();
+    const header = scene.nodes.find((node) => node.role === 'navigation.header')!;
+    const preview = buildFeedbackRefinement(scene, 'add a button labeled Export to the header');
+    const addOp = preview.patch.ops.find((op) => op.op === 'addNode');
+    expect(addOp).toBeTruthy();
+    const applied = applyPatch(scene, preview.patch);
+    const added = applied.nodes.find((node) => node.label === 'Export');
+    expect(added).toBeTruthy();
+    expect(added!.parentId).toBe(header.id);
+  });
+
+  it('resolves the sidebar as a type reference', () => {
+    const scene = artifact();
+    const sidebar = scene.nodes.find((node) => node.role === 'navigation.sidebar')!;
+    const preview = buildFeedbackRefinement(scene, 'add a button labeled Filters to the sidebar');
+    const applied = applyPatch(scene, preview.patch);
+    const added = applied.nodes.find((node) => node.label === 'Filters');
+    expect(added).toBeTruthy();
+    expect(added!.parentId).toBe(sidebar.id);
+  });
+
 });

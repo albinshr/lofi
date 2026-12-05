@@ -243,13 +243,15 @@ function parseConnect(
 
 
 
-const UI_CONTROL_TYPES = new Set(['panel', 'button', 'field', 'dropdown', 'input', 'list', 'card', 'section', 'search', 'title']);
+const UI_CONTROL_TYPES = new Set(['panel', 'button', 'field', 'dropdown', 'input', 'list', 'card', 'section', 'search', 'title', 'header', 'sidebar']);
 
 function roleMatchesUiType(role: string, type: string): boolean {
   if (type === 'panel') return role === 'content.panel' || role === 'section';
   if (type === 'field') return role === 'input' || role === 'dropdown';
   if (type === 'search') return role === 'input';
   if (type === 'title') return role === 'doc.title';
+  if (type === 'header') return role === 'navigation.header';
+  if (type === 'sidebar') return role === 'navigation.sidebar';
   return role === type;
 }
 
@@ -311,6 +313,10 @@ function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
   if (typeHint) {
     const typed = pool.filter((node) => roleMatchesUiType(node.role, typeHint));
     if (typed.length > 0) pool = typed;
+    else {
+      const structural = artifact.nodes.filter((node) => roleMatchesUiType(node.role, typeHint));
+      if (structural.length > 0) pool = structural;
+    }
   }
 
   const scored: Array<{ node: SceneNode; score: number }> = [];

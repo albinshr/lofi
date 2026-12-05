@@ -1,6 +1,6 @@
 {
   "format": "wireframe-correction-eval/v1",
-  "generatedAt": "2026-12-05T10:19:44.509Z",
+  "generatedAt": "2026-12-05T10:21:51.060Z",
   "method": "utf8-byte-div4-estimate",
   "metrics": {
     "archetypeRecognition": {
@@ -208,11 +208,21 @@
           "probe": "swap the positions of the review queue and the ticket detail",
           "ops": 2,
           "accurate": true
+        },
+        {
+          "probe": "add a button labeled Export to the header",
+          "ops": 1,
+          "accurate": true
+        },
+        {
+          "probe": "add a dropdown labeled Filter to the sidebar",
+          "ops": 1,
+          "accurate": true
         }
       ],
-      "interpreted": 33,
-      "accurateTargets": 33,
-      "total": 33
+      "interpreted": 35,
+      "accurateTargets": 35,
+      "total": 35
     }
   },
   "fixtures": [
