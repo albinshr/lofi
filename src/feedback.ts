@@ -251,12 +251,30 @@ interface UiResolution {
   ambiguous?: boolean;
 }
 
+const UI_ORDINALS: Record<string, number> = {
+  first: 0, second: 1, third: 2, fourth: 3, fifth: 4, sixth: 5,
+  '1st': 0, '2nd': 1, '3rd': 2, '4th': 3, '5th': 4, '6th': 5
+};
+
 function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
   const phrase = normalizeUiWords(rawPhrase).replace(/\bsearch bar\b/g, 'search');
   if (!phrase) return {};
   const words = phrase.split(' ');
   const typeHint = UI_CONTROL_TYPES.has(words[words.length - 1]) ? words[words.length - 1] : null;
-  const core = typeHint && words.length > 1 ? words.slice(0, -1).join(' ') : typeHint ? '' : phrase;
+  let core = typeHint && words.length > 1 ? words.slice(0, -1).join(' ') : typeHint ? '' : phrase;
+  let ordinal: number | null = null;
+  const coreWords = core.split(' ');
+  if (coreWords.length > 0) {
+    if (coreWords[0] === 'last') {
+      ordinal = -1;
+      coreWords.shift();
+      core = coreWords.join(' ');
+    } else if (coreWords[0] in UI_ORDINALS) {
+      ordinal = UI_ORDINALS[coreWords[0]];
+      coreWords.shift();
+      core = coreWords.join(' ');
+    }
+  }
 
   let pool = artifact.nodes.filter((node) => node.source !== 'template' && node.label.trim());
   if (typeHint) {
@@ -280,6 +298,12 @@ function resolveUiTarget(artifact: Artifact, rawPhrase: string): UiResolution {
   if (scored.length === 0) return {};
   const best = Math.max(...scored.map((entry) => entry.score));
   const winners = scored.filter((entry) => entry.score === best);
+  if (ordinal !== null) {
+    const ordered = winners.map((entry) => entry.node).sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x);
+    const index = ordinal === -1 ? ordered.length - 1 : ordinal;
+    if (index < 0 || index >= ordered.length) return {};
+    return { node: ordered[index] };
+  }
   if (winners.length === 1) return { node: winners[0].node };
   return { ambiguous: true };
 }
@@ -346,6 +370,8 @@ function parseUiCorrections(
       uncertainty.push('move request is ambiguous; nothing moved');
     } else if (!targetResolution.node || !anchorResolution.node) {
       uncertainty.push(`move request targets a missing object: “${moveMatch[1].trim()}” or “${moveMatch[3].trim()}”`);
+    } else if (targetResolution.node.id === anchorResolution.node.id) {
+      uncertainty.push('move request positions an object relative to itself; nothing moved');
     } else {
       const moving = targetResolution.node;
       const anchor = anchorResolution.node;
@@ -434,24 +460,36 @@ function parseUiCorrections(
       uncertainty.push(`duplicate target “${duplicateMatch[1].trim()}” not found in the scene`);
     } else {
       const source = resolution.node;
-      const copy = makeNode(allocateNodeId(), source.primitive, {
-        x: source.bounds.x,
-        y: source.bounds.y + source.bounds.height + 12,
-        width: source.bounds.width,
-        height: source.bounds.height
-      }, {
-        role: source.role,
-        label: source.label,
-        parentId: source.parentId,
-        source: 'agent',
-        confidence: 0.8,
-        zIndex: source.zIndex + 1
-      });
-      addedNodes.push(copy);
-      ops.push({ op: 'addNode', node: copy });
-      targets.add(copy.id);
+      const descendantIds = collectDescendants(artifact, source.id);
+      const subtree = [source, ...descendantIds.map((id) => artifact.nodes.find((node) => node.id === id)!).filter(Boolean)];
+      const idMap = new Map<string, string>();
+      const dy = source.bounds.height + 12;
+      for (const original of subtree) {
+        const copy = makeNode(allocateNodeId(), original.primitive, {
+          x: original.bounds.x,
+          y: original.bounds.y + dy,
+          width: original.bounds.width,
+          height: original.bounds.height
+        }, {
+          role: original.role,
+          label: original.label,
+          source: 'agent',
+          confidence: 0.8,
+          zIndex: original.zIndex + 1
+        });
+        idMap.set(original.id, copy.id);
+        addedNodes.push(copy);
+      }
+      for (const original of subtree) {
+        const copy = addedNodes.find((node) => node.id === idMap.get(original.id))!;
+        const remapped = { ...copy, parentId: original.id === source.id ? original.parentId : original.parentId ? idMap.get(original.parentId) ?? original.parentId : original.parentId };
+        const index = addedNodes.indexOf(copy);
+        addedNodes[index] = remapped;
+        ops.push({ op: 'addNode', node: remapped });
+        targets.add(remapped.id);
+      }
       targets.add(source.id);
-      changes.push(`duplicated ${source.label || source.id}`);
+      changes.push(`duplicated ${source.label || source.id}${descendantIds.length ? ` with ${descendantIds.length} contained object(s)` : ''}`);
       actions.push(`duplicate ${source.label || source.id}`);
     }
   }

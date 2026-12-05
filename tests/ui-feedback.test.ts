@@ -218,4 +218,46 @@ describe('UI feedback refinement', () => {
     }
   });
 
+
+  it('rejects moving an object relative to itself', () => {
+    const preview = buildFeedbackRefinement(artifact(), 'move the search below the search');
+    expect(preview.patch.ops).toHaveLength(0);
+    expect(preview.uncertainty.length).toBeGreaterThan(0);
+  });
+
+
+  it('duplicates a container with its descendants', () => {
+    const scene = artifact();
+    const list = scene.nodes.find((node) => node.role === 'list')!;
+    const children = scene.nodes.filter((node) => node.parentId === list.id);
+    expect(children.length).toBeGreaterThan(0);
+    const before = scene.nodes.length;
+    const preview = buildFeedbackRefinement(scene, 'duplicate the review queue');
+
+    const applied = applyPatch(scene, preview.patch);
+    expect(applied.nodes.length).toBe(before + 1 + children.length);
+    const copy = applied.nodes.find((node) => node.id !== list.id && node.label === list.label && node.role === 'list')!;
+    const copiedChildren = applied.nodes.filter((node) => node.parentId === copy.id);
+    expect(copiedChildren.length).toBe(children.length);
+  });
+
+
+  it('resolves ordinal references in visual order', () => {
+    const scene = artifact();
+    const cards = scene.nodes.filter((node) => node.role === 'card').sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x);
+    expect(cards.length).toBeGreaterThanOrEqual(2);
+    const preview = buildFeedbackRefinement(scene, 'remove the second card');
+
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === cards[1].id)).toBe(true);
+    expect(preview.patch.ops.some((op) => op.op === 'remove' && op.id === cards[0].id)).toBe(false);
+  });
+
+  it('resolves the last ordinal reference', () => {
+    const scene = artifact();
+    const cards = scene.nodes.filter((node) => node.role === 'card').sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x);
+    const preview = buildFeedbackRefinement(scene, 'make the last card taller');
+
+    expect(preview.patch.ops.some((op) => op.op === 'resize' && op.id === cards[cards.length - 1].id)).toBe(true);
+  });
+
 });
